@@ -18,9 +18,6 @@
     "copyright": "Copyright Tiziano Bacocco, RDEM Systems and Nimbus Backup contributors. GNU GPL v3.",
     "comments": "Backup client for Proxmox Backup Server"
   },
-  "webview2": {
-    "installmethod": "download"
-  },
   "windows": {
     "hideConsole": false,
     "manifest": {
