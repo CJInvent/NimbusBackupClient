@@ -263,8 +263,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y gcc libgl1-mesa-dev xorg-dev
 
       # gofmt is in this repo's own pre-push checklist but nothing enforced it,
       # so 24 files had drifted — including seven carrying only the LEGACY
@@ -339,8 +339,8 @@ jobs:
       - name: Install dependencies
         working-directory: gui
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y gcc libgl1-mesa-dev xorg-dev
 
       - name: Resolve dependencies
         working-directory: gui
@@ -464,8 +464,8 @@ jobs:
       - name: Install dependencies
         working-directory: gui
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y gcc libgl1-mesa-dev xorg-dev
 
       - name: Resolve dependencies (controlplane)
         working-directory: controlplane
@@ -570,8 +570,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y gcc libgl1-mesa-dev xorg-dev
 
       - name: Test every workspace module
         env:
@@ -755,8 +755,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y gcc libgl1-mesa-dev xorg-dev
           # PINNED, like every other tool in this file.
           #
           # @latest made this job's result depend on two moving targets: the
@@ -1109,11 +1109,24 @@ jobs:
             Write-Host "::warning::Artifacts are unsigned ($($unsigned -join ', ')). Windows SmartScreen will warn users and AV heuristics flag unsigned installers. See docs/CODE-SIGNING.md."
           }
 
+      # Every Windows runner image (2022, 2025) preinstalls WiX 3.14 through
+      # Chocolatey (runner-images Install-Wix.ps1), so this only puts it on
+      # PATH. The install is a fallback for an image that drops it, retried:
+      # the Chocolatey community feed rate-limits and has no retry of its own.
       - name: Install WiX Toolset
         run: |
-          choco install wixtoolset -y
-          $env:PATH += ";C:\Program Files (x86)\WiX Toolset v3.14\bin"
-          echo "C:\Program Files (x86)\WiX Toolset v3.14\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $wixBin = 'C:\Program Files (x86)\WiX Toolset v3.14\bin'
+          $candle = Join-Path $wixBin 'candle.exe'
+          for ($i = 1; -not (Test-Path $candle) -and $i -le 3; $i++) {
+            if ($i -gt 1) { Start-Sleep -Seconds (20 * $i) }
+            Write-Host "WiX 3.14 not present; choco install, attempt $i of 3"
+            choco install wixtoolset -y --no-progress
+          }
+          if (-not (Test-Path $candle)) { throw "WiX 3.14 is not at $wixBin" }
+          $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          # candle.exe present is the success test; choco's own exit code
+          # (3010 = reboot required) must not decide the step.
+          exit 0
         shell: pwsh
 
       - name: Build MSI Installer
