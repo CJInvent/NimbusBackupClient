@@ -1,4 +1,5 @@
 import { useTranslation } from '../../i18n/i18nContext'
+import { diskLabel } from '../../lib/snapshots'
 import { formatBytes } from '../../lib/format'
 
 // Every partition of the chosen disk, with Browse files on the readable ones.
@@ -7,7 +8,7 @@ export default function PartitionTable({ r }) {
   return (
     <div style={{marginTop: '12px'}}>
       <p style={{margin: '0 0 6px', fontSize: '12px', fontWeight: 600}}>
-        {t('volumePartsOn')} <span className="mono">{String(r.imagePartitions.disk).replace('.img.fidx','')}</span>
+        {t('volumePartsOn')} <span>{diskLabel(t, r.imagePartitions.disk)}</span>
       </p>
       <table className="nc-part-table">
         <thead>

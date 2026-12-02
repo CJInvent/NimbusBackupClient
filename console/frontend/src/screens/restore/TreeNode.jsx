@@ -45,7 +45,7 @@ export default function TreeNode({ r, entry, childrenByDir, depth }) {
           <Sym name={entry.is_dir ? 'folder' : 'file'} />
         </span>
         <span
-          onClick={() => entry.is_dir && r.toggleDir(entry.path)}
+          onClick={(e) => { if (entry.is_dir) { e.stopPropagation(); r.toggleDir(entry.path) } }}
           style={{ flex: 1, cursor: entry.is_dir ? 'pointer' : 'default', fontSize: '14px' }}
         >
           {entry.path.split('/').pop() || entry.path}

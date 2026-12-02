@@ -5,9 +5,8 @@ import { useState } from 'react'
 // snapshots. Effects and handlers are in useRestore.
 export default function useRestoreState() {
   const [snapshots, setSnapshots] = useState([])
-  const [restoreBackupId, setRestoreBackupId] = useState('')
-  const [showSnapshots, setShowSnapshots] = useState(false)
-  const [restorePBSID, setRestorePBSID] = useState('')
+  const [snapshotsLoading, setSnapshotsLoading] = useState(false) // "Backups of this computer" being read
+  const [snapshotsLoaded, setSnapshotsLoaded] = useState(false)   // read at least once (the tab loads it on first open)
   const [selectedSnapshot, setSelectedSnapshot] = useState(null) // { id, unix, time }
   const [snapshotMeta, setSnapshotMeta] = useState(null)         // .nimbus_backup_meta.json sidecar (null if legacy)
   const [snapshotEntries, setSnapshotEntries] = useState([])     // flat list from backend
@@ -20,7 +19,6 @@ export default function useRestoreState() {
   const [imageCwd, setImageCwd] = useState('/')                  // current directory inside the image
   const [imageSort, setImageSort] = useState({ key: 'name', dir: 1 }) // dir: 1 asc, -1 desc
   const [selectedInfo, setSelectedInfo] = useState(new Map())    // path -> {size} for cross-directory selections
-  const [packageAsZip, setPackageAsZip] = useState(false)        // unified workflow: zip to a file instead of restoring to a folder
   const [expandedDirs, setExpandedDirs] = useState(new Set())     // expanded paths in tree
   const [selectedPaths, setSelectedPaths] = useState(new Set())   // selected entry paths
   const [lastClickedPath, setLastClickedPath] = useState(null) // shift-range anchor
@@ -55,12 +53,11 @@ export default function useRestoreState() {
   const [searchResult, setSearchResult] = useState(null)     // { hits, snapshots_*, truncated, cancelled }
 
   return {
-    snapshots, setSnapshots, restoreBackupId, setRestoreBackupId, showSnapshots, setShowSnapshots,
-    restorePBSID, setRestorePBSID, selectedSnapshot, setSelectedSnapshot, snapshotMeta, setSnapshotMeta,
+    snapshots, setSnapshots, snapshotsLoading, setSnapshotsLoading, snapshotsLoaded, setSnapshotsLoaded, selectedSnapshot, setSelectedSnapshot, snapshotMeta, setSnapshotMeta,
     snapshotEntries, setSnapshotEntries, imageDisk, setImageDisk, imageTruncated, setImageTruncated,
     browsingImage, setBrowsingImage, imagePartitions, setImagePartitions, imagePartIndex, setImagePartIndex,
     loadingParts, setLoadingParts, imageCwd, setImageCwd, imageSort, setImageSort,
-    selectedInfo, setSelectedInfo, packageAsZip, setPackageAsZip, expandedDirs, setExpandedDirs,
+    selectedInfo, setSelectedInfo, expandedDirs, setExpandedDirs,
     selectedPaths, setSelectedPaths, lastClickedPath, setLastClickedPath, restoreDestPath, setRestoreDestPath,
     restoreMode, setRestoreMode, restoreAllowCrossHost, setRestoreAllowCrossHost,
     restoreKeepTree, setRestoreKeepTree, restoreOptions, setRestoreOptions,

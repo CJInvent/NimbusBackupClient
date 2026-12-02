@@ -1,8 +1,8 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import SearchResults from './SearchResults'
 
-// File search across this backup ID's snapshots.
-export default function SearchPanel({ r, hostname }) {
+// File search across this computer's backups (standalone only; 3.9).
+export default function SearchPanel({ r }) {
   const { t } = useTranslation()
   return (
     <div style={{
@@ -13,7 +13,7 @@ export default function SearchPanel({ r, hostname }) {
       backgroundColor: 'var(--nc-panel-head)'
     }}>
       <p style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginTop: 0}}>
-        {t('searchHint').replace('{prefix}', (r.restoreBackupId || hostname || '?'))}
+        {t('searchHintThisComputer')}
       </p>
 
       <div style={{display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end'}}>

@@ -3,7 +3,7 @@ import { parseDateToUnix } from '../../lib/format'
 
 // File search across snapshots, and opening a hit. selectSnapshot is the
 // snapshot actions' handleSelectSnapshot.
-export default function makeSearchActions(r, { notify, t, hostname }, selectSnapshot) {
+export default function makeSearchActions(r, { notify, t }, selectSnapshot) {
   const handleSearch = async () => {
     if (!SearchFiles) {
       notify.error(t('errNoRuntime'))
@@ -13,14 +13,13 @@ export default function makeSearchActions(r, { notify, t, hostname }, selectSnap
       notify.error(t('searchQueryRequired'))
       return
     }
-    const prefix = (r.restoreBackupId || hostname || '').trim()
     r.setSearchRunning(true)
     r.setSearchResult(null)
     r.setSearchProgress({ percent: 0, message: '' })
     try {
       const res = await SearchFiles(
-        r.restorePBSID || '',
-        prefix,
+        '',
+        '', // this computer's backups: the service resolves them
         r.searchQuery,
         r.searchMode,
         parseDateToUnix(r.searchFrom, false),
@@ -46,7 +45,6 @@ export default function makeSearchActions(r, { notify, t, hostname }, selectSnap
   // Pre-fill the restore form from a search hit: select the hit's snapshot,
   // load its contents, and tick the matched entry.
   const handleRestoreHit = async (hit) => {
-    r.setRestoreBackupId(hit.backup_id)
     const iso = new Date(hit.snapshot_time * 1000).toISOString()
     const snap = {
       id: iso.slice(0, 19) + 'Z',
@@ -57,7 +55,6 @@ export default function makeSearchActions(r, { notify, t, hostname }, selectSnap
       // What is SHOWN is formatted from `unix` in the window's language.
       time: localStamp(hit.snapshot_time),
     }
-    r.setShowSnapshots(true)
     await selectSnapshot(snap)
     r.setSelectedPaths(new Set([hit.path]))
     const parts = hit.path.split('/')

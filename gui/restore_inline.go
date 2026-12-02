@@ -572,7 +572,7 @@ func buildPathRewriter(opts RestoreOptions, meta *api.BackupMeta) (pbscommon.Pat
 		}, nil
 
 	default:
-		return nil, fmt.Errorf("mode de restauration inconnu : %q", string(mode))
+		return nil, fmt.Errorf("%s :: %q", errRestoreModeUnknown, string(mode))
 	}
 }
 
@@ -680,7 +680,7 @@ func RestoreSnapshotInline(opts RestoreOptions) error {
 		var err error
 		meta, err = ReadSnapshotMetaInline(opts, false)
 		if err != nil {
-			return fmt.Errorf("lecture du sidecar pour restauration in-place: %w", err)
+			return fmt.Errorf("%s :: %w", errInPlaceMetaRead, err)
 		}
 		// Validate immediately so the user sees the cross-host / cross-OS
 		// refusal before any chunk is downloaded.

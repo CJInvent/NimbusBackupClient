@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useTranslation } from './i18n/i18nContext'
 import StorageIdentityPanel from './components/StorageIdentityPanel'
 import PathPicker from './components/PathPicker'
@@ -64,8 +64,7 @@ function App() {
   const run = useBackupRun(notify, jobs.setJobHistory, t)
   const pick = usePicker()
   const r = useRestore({
-    t, notify, config: app.config, hostname: app.hostname, systemInfo: app.systemInfo,
-    defaultPBSID: servers.defaultPBSID, openPicker: pick.openPicker, ask: dlg.ask,
+    t, notify, hostname: app.hostname, systemInfo: app.systemInfo, openPicker: pick.openPicker, ask: dlg.ask,
   })
 
   const srv = { ...servers, ...makeServerActions(servers, notify, t, dlg.ask) }
@@ -83,6 +82,13 @@ function App() {
     exchangeStatus: security.exchangeStatus, exchangeLogMode: security.exchangeLogMode,
     onSave: makeSaveMachineSettings({ app }, notify, t),
   } : null
+
+  // "Backups of this computer" is read the first time the Restore tab opens
+  // (3.9: the list is the first thing shown, not a button away).
+  const restoreOpen = activeTab === 'restore' && tabs.includes('restore')
+  useEffect(() => {
+    if (restoreOpen && !r.snapshotsLoaded && !r.snapshotsLoading) r.handleListSnapshots()
+  }, [restoreOpen])
 
   // null means "not asked yet" — render nothing rather than flashing the full
   // UI for a frame on a machine that turns out to be locked.
@@ -138,8 +144,7 @@ function App() {
         {tabs.includes('restore') && <RestoreScreen
           active={tab === 'restore'}
           r={r}
-          pbsServers={servers.pbsServers}
-          defaultPBSID={servers.defaultPBSID}
+          managed={ctx.managed}
           hostname={app.hostname}
           systemInfo={app.systemInfo}
         />}

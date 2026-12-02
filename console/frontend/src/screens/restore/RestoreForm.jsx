@@ -7,8 +7,8 @@ import RestoreOptions from './RestoreOptions'
 import RestoreButtons from './RestoreButtons'
 import TaskProgress from './TaskProgress'
 
-// Restore mode picker + destination + options + restore button
-export default function RestoreForm({ r, hostname, systemInfo }) {
+// How and where: the mode, the destination, the options, the two buttons.
+export default function RestoreForm({ r, managed, hostname, systemInfo }) {
   const { t } = useTranslation()
   const blocker = inPlaceBlocker(r.snapshotMeta, systemInfo)
   const isInPlace = r.restoreMode === 'original'
@@ -19,13 +19,13 @@ export default function RestoreForm({ r, hostname, systemInfo }) {
       {/* Mode picker */}
       <RestoreModePicker r={r} blocker={blocker} blockerTooltip={blockerTooltip} />
 
-      {isInPlace && <InPlaceWarning r={r} crossHost={crossHost} hostname={hostname} />}
+      {isInPlace && <InPlaceWarning r={r} crossHost={crossHost} managed={managed} hostname={hostname} />}
 
       {!isInPlace && <RestoreDestination r={r} />}
 
       <RestoreOptions r={r} isInPlace={isInPlace} />
 
-      <RestoreButtons r={r} isInPlace={isInPlace} crossHost={crossHost} />
+      <RestoreButtons r={r} isInPlace={isInPlace} blocked={isInPlace && crossHost && (managed || !r.restoreAllowCrossHost)} />
 
       {r.taskProg && <TaskProgress taskProg={r.taskProg} />}
     </div>

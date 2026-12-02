@@ -281,7 +281,7 @@ func (c *Config) Validate() error {
 		return errors.New(errAuthIDRequired)
 	}
 	if err := security.ValidateAuthID(c.AuthID); err != nil {
-		return fmt.Errorf("authentication ID invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidAuthID, err)
 	}
 
 	// Validate Secret (non-empty check)
@@ -294,27 +294,27 @@ func (c *Config) Validate() error {
 		return errors.New(errDatastoreRequired)
 	}
 	if err := security.ValidateDatastore(c.Datastore); err != nil {
-		return fmt.Errorf("datastore invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidDatastore, err)
 	}
 
 	// Validate BackupID if present
 	if c.BackupID != "" {
 		if err := security.ValidateBackupID(c.BackupID); err != nil {
-			return fmt.Errorf("backup ID invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidBackupID, err)
 		}
 	}
 
 	// Validate Certificate Fingerprint if present
 	if c.CertFingerprint != "" {
 		if err := security.ValidateFingerprint(c.CertFingerprint); err != nil {
-			return fmt.Errorf("empreinte certificat invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidFingerprint, err)
 		}
 	}
 
 	// Validate BackupDir if present
 	if c.BackupDir != "" {
 		if err := security.ValidatePath(c.BackupDir); err != nil {
-			return fmt.Errorf("chemin de backup invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidBackupDir, err)
 		}
 	}
 

@@ -70,8 +70,8 @@ export default function makeRestoreActions(r, { notify, t, openPicker, ask }) {
         // The pxar path cannot serve this — a vm snapshot has no
         // backup.pxar.didx, which is why the old code 400'd at PBS.
         await RestoreFilesFromVolume(
-          r.restorePBSID || '',
-          r.selectedSnapshot.backup_id || r.restoreBackupId,
+          '',
+          r.selectedSnapshot.backup_id,
           r.selectedSnapshot.id,
           r.selectedSnapshot.backup_type || 'vm',
           r.imageDisk,
@@ -90,8 +90,8 @@ export default function makeRestoreActions(r, { notify, t, openPicker, ask }) {
         return
       }
       await RestoreSnapshot(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.restoreDestPath,
         effectiveMode,
@@ -116,10 +116,10 @@ export default function makeRestoreActions(r, { notify, t, openPicker, ask }) {
   const handleDownloadSelection = async () => {
     if (!DownloadSelection || r.selectedPaths.size === 0) return
     const paths = Array.from(r.selectedPaths)
-    // The user explicitly ticked "Package as ZIP" — a single file becomes a
-    // one-entry zip, exactly as asked. (The old single->direct-file shortcut
-    // silently overrode the request.)
-    const defaultName = `${r.selectedSnapshot.backup_id}-${(r.selectedSnapshot.time || '').replace(/[: ]/g, '-')}.zip`
+    // Download as zip is its own button: a single file becomes a one-entry
+    // zip, exactly as asked.
+    // Named for when the backup was made, never for its backup ID (R1).
+    const defaultName = `backup-${(r.selectedSnapshot.time || '').replace(/[: ]/g, '-')}.zip`
     const dest = await openPicker({
       mode: 'save',
       initialPath: r.restoreDestPath || '',
@@ -149,25 +149,25 @@ export default function makeRestoreActions(r, { notify, t, openPicker, ask }) {
     try {
       if (r.imageDisk) {
         await DownloadFilesFromVolume(
-          r.restorePBSID || '',
-          r.selectedSnapshot.backup_id || r.restoreBackupId,
+          '',
+          r.selectedSnapshot.backup_id,
           r.selectedSnapshot.id,
           r.selectedSnapshot.backup_type || 'vm',
           r.imageDisk,
           r.imagePartIndex,
           paths,
           dest,
-          true, // always a zip — that is what the ticked option means
+          true, // always a zip: that is the button
           r.selectionBytes || 0
         )
       } else {
         await DownloadSelection(
-          r.restorePBSID || '',
-          r.selectedSnapshot.backup_id || r.restoreBackupId,
+          '',
+          r.selectedSnapshot.backup_id,
           r.selectedSnapshot.id,
           paths,
           dest,
-          true, // always a zip — that is what the ticked option means
+          true, // always a zip: that is the button
           r.selectionBytes || 0
         )
       }

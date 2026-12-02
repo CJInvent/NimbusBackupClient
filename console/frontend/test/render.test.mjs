@@ -173,6 +173,16 @@ test('R1: managed screens name no backup server, datastore, namespace or backup 
   assert.deepEqual(leaks, [])
 })
 
+// S10: "Backups of this computer" draws no backup id and no archive name
+// (drive-sata0.img.fidx is "Disk 1").
+test('R1: the managed restore screen names no backup id or archive', async () => {
+  const c = cases.find(x => x[0] === 'RestoreScreen (managed, a whole-disk backup open)')
+  const { text, html } = await render(c)
+  for (const s of ['bid-r1', 'img.fidx', 'drive-sata']) assert.ok(!html.includes(s), `${s} reached the restore screen`)
+  assert.match(text, /Disk 1/)
+  assert.match(text, /C:\\Users\\alice\\Documents/)
+})
+
 // Finding 4: an enrolled machine whose storage is not assigned yet shows a
 // neutral sentence, never the standalone welcome box.
 test('finding 4: storage not assigned yet is neutral, with no welcome box', async () => {

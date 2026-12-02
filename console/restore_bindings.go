@@ -174,6 +174,7 @@ func (c *Console) ListSnapshots(pbsID, backupID string) ([]map[string]interface{
 			"time":        s.BackupTime.Format("2006-01-02 15:04:05"),
 			"unix":        s.BackupTime.Unix(),
 			"files":       s.Files,
+			"source":      s.Source,
 		})
 	}
 	writeInfoLog(fmt.Sprintf("Returning %d snapshots", len(result)))

@@ -10,15 +10,8 @@ import makeRestoreActions from '../screens/restore/restoreActions'
 
 // The restore model: state (useRestoreState), what is derived from it, the
 // events it listens to, and its handlers. The restore screen renders it.
-export default function useRestore({ t, notify, config, hostname, systemInfo, defaultPBSID, openPicker, ask }) {
+export default function useRestore({ t, notify, hostname, systemInfo, openPicker, ask }) {
   const s = useRestoreState()
-
-  // Default the backup ID to look up to this machine's.
-  useEffect(() => {
-    if (!s.restoreBackupId && (config['backup-id'] || hostname)) {
-      s.setRestoreBackupId(config['backup-id'] || hostname)
-    }
-  }, [config['backup-id'], hostname])
 
   // When the selected snapshot has no sidecar (legacy) or its OS doesn't match
   // the current host, in-place is impossible. Snap the mode back to alternate
@@ -31,13 +24,6 @@ export default function useRestore({ t, notify, config, hostname, systemInfo, de
       s.setRestoreMode('alternate_abs')
     }
   }, [s.snapshotMeta, systemInfo.os, s.restoreMode])
-
-  // Sync restore PBS dropdown with default once it's loaded
-  useEffect(() => {
-    if (!s.restorePBSID && defaultPBSID) {
-      s.setRestorePBSID(defaultPBSID)
-    }
-  }, [defaultPBSID])
 
   // Listen to restore events
   useEffect(() => {
@@ -115,13 +101,12 @@ export default function useRestore({ t, notify, config, hostname, systemInfo, de
   //  - Image backups from FAT/exFAT: the format stores neither -> greyed.
   //  - Directory (pxar) backups: capture of perms/ADS isn't implemented yet
   //    on the backup side -> greyed, honestly labelled.
-  //  - ZIP packaging can't represent either -> greyed while ZIP is ticked.
+  // Download as zip is its own button and carries none of these.
   const restoreMatrix = useMemo(() => {
     const imgFs = s.imageDisk && s.imagePartitions
       ? (s.imagePartitions.rows.find(r => r.index === s.imagePartIndex)?.filesystem || '')
       : ''
     const m = {
-      zip:   { on: true, why: '' },
       mtime: { on: true, why: '' },
       acl:   { on: false, why: '' },
       ads:   { on: false, why: '' },
@@ -138,13 +123,8 @@ export default function useRestore({ t, notify, config, hostname, systemInfo, de
       m.acl = { on: false, why: t('naSidecar') }
       m.ads = { on: false, why: t('naSidecar') }
     }
-    if (s.packageAsZip) {
-      m.acl = { on: false, why: t('naZip') }
-      m.ads = { on: false, why: t('naZip') }
-      m.mtime = { on: false, why: t('naZip') }
-    }
     return m
-  }, [s.imageDisk, s.imagePartitions, s.imagePartIndex, s.packageAsZip])
+  }, [s.imageDisk, s.imagePartitions, s.imagePartIndex])
 
   // Folder size = sum of every file beneath it. Computed once per entry list
   // (a Map keyed by dir path) so the tree can show a size column for folders

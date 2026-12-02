@@ -64,7 +64,7 @@ func withImageProgress(sink func(pct float64, msg string, done, total int64, bps
 	ibSinkMu.Lock()
 	if ibSink != nil {
 		ibSinkMu.Unlock()
-		return errors.New("[NB-3430] another image operation is already running on this machine")
+		return errors.New(errImgBusy)
 	}
 	ibSink = sink
 	ibSinkMu.Unlock()

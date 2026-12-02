@@ -134,7 +134,24 @@ func datapathBrowseTarget(r browseGrantRequester) (*Config, error) {
 		return nil, err
 	}
 	browseTarget, browseLastUsed = t, time.Now()
+	labels := make(map[string]string, len(g.Sources))
+	for _, s := range g.Sources {
+		labels[s.ID] = s.Source
+	}
+	browseSources = labels
 	return t, nil
+}
+
+// browseSources is what the last browse grant said each of this machine's
+// groups is (backup-id -> "machine" or a directory). Guarded by browseMu.
+var browseSources map[string]string
+
+// browseSourceOf is the source the server named for a backup-id: "machine"
+// for the image backups, a directory otherwise, or "" when it named none.
+func browseSourceOf(backupID string) string {
+	browseMu.Lock()
+	defer browseMu.Unlock()
+	return browseSources[backupID]
 }
 
 // currentControlPlaneClientForGrants is the control-plane client as the one

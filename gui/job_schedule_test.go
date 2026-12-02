@@ -3,11 +3,13 @@ package main
 import (
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"controlplane"
+	"nimbusbackup/gui/api"
 )
 
 // GUI audit S8: a local job is named, unique on this machine, and scheduled
@@ -119,5 +121,40 @@ func TestManagedJobViewsAndRunningAnUnknownJob(t *testing.T) {
 		if err := a.RunJobNow(id); err == nil || !strings.Contains(err.Error(), "NB-1017") {
 			t.Errorf("RunJobNow(%s) = %v, want NB-1017", id, err)
 		}
+	}
+}
+
+// S10: "Backups of this computer". Direct to PBS, only this computer's
+// groups (its name whole or as the first part of a split group, a configured
+// id, its local jobs' ids); through the data path every group is its own and
+// carries the source the browse grant named.
+func TestThisComputersSnapshots(t *testing.T) {
+	isolateConfigDir(t)
+	host, _ := os.Hostname()
+	a := &App{config: &Config{BackupID: "LEGACY-ID"}}
+	if err := a.SaveScheduledJob(ScheduledJob{Name: "Docs", Schedule: "*-*-* 02:00", BackupID: "TYPED-ID"}); err != nil {
+		t.Fatal(err)
+	}
+	snaps := []api.SnapshotInfo{
+		{BackupID: host}, {BackupID: host + "_D_DATA"}, {BackupID: host + "0"}, {BackupID: "LEGACY-ID"},
+		{BackupID: "TYPED-ID"}, {BackupID: "OTHER-PC"},
+	}
+	got := a.thisComputersSnapshots(append([]api.SnapshotInfo(nil), snaps...), false)
+	var ids []string
+	for _, s := range got {
+		ids = append(ids, s.BackupID)
+	}
+	want := []string{host, host + "_D_DATA", "LEGACY-ID", "TYPED-ID"}
+	if strings.Join(ids, ",") != strings.Join(want, ",") {
+		t.Errorf("direct: %v, want %v (not another computer, not a longer name)", ids, want)
+	}
+
+	browseMu.Lock()
+	browseSources = map[string]string{"gabc": "machine", "gabc-1": `C:\Data`}
+	browseMu.Unlock()
+	t.Cleanup(func() { browseMu.Lock(); browseSources = nil; browseMu.Unlock() })
+	dp := a.thisComputersSnapshots([]api.SnapshotInfo{{BackupID: "gabc"}, {BackupID: "gabc-1"}, {BackupID: "gold"}}, true)
+	if len(dp) != 3 || dp[0].Source != "machine" || dp[1].Source != `C:\Data` || dp[2].Source != "" {
+		t.Errorf("data path: %+v", dp)
 	}
 }
