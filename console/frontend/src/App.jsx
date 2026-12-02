@@ -116,7 +116,7 @@ function App() {
           {tab === 'status' && <StatusPanel version={app.appVersion} hostname={app.hostname} managed={ctx.managed} />}
         </div>
 
-        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} config={app.config} appVersion={app.appVersion} status={status} />}
+        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} status={status} />}
 
         <BackupScreen active={tab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} status={status} />
 

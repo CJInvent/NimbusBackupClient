@@ -1224,3 +1224,15 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 .panel-run-tile.is-running { border-left-color: var(--nc-run); }
 .panel-run-title { font-weight: 600; }
 .panel-run-line { font-size: 0.85em; color: var(--nc-text-dim); font-variant-numeric: tabular-nums; }
+
+/* Setup (V4-GUI-AUDIT 3.4, 3.5). */
+.cp-card { margin-top: 16px; }
+.form-advanced { margin: 8px 0; }
+.form-advanced summary { cursor: pointer; color: var(--nc-text-dim); }
+.form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.form-tip { margin-top: 20px; }
+.server-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.server-tile { border-left: 4px solid var(--nc-border); }
+.server-tile.server-online { border-left-color: var(--nc-ok); }
+.server-tile.server-offline { border-left-color: var(--nc-err); }
+.server-line { font-size: 0.9em; color: var(--nc-text-dim); overflow-wrap: anywhere; }

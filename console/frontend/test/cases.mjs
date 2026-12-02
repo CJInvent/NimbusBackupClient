@@ -49,12 +49,14 @@ export const cases = [
 
   // servers
   ['ControlServerCard', `${S}/setup/ControlServerCard.jsx`, { cpStatus: { ...F.cpStatus, connected: false, last_error: 'dial tcp: timeout' }, cpForm: cp.cpForm, setCpForm: F.noop, onSave: F.noop }],
-  ['ServerWelcome', `${S}/setup/ServerWelcome.jsx`, { config: { baseurl: '' }, appVersion: '1.01.03' }],
+  ['ServerWelcome', `${S}/setup/ServerWelcome.jsx`, {}],
   ['ServerForm first', `${S}/setup/ServerForm.jsx`, { first: true, editingServer: null, serverFormData: F.emptyServer, setServerFormData: F.noop }],
   ['ServerForm editing', `${S}/setup/ServerForm.jsx`, { first: false, editingServer: 'pbs2', serverFormData: F.servers[1], setServerFormData: F.noop }],
-  ['ServerTable', `${S}/setup/ServerTable.jsx`, { pbsServers: F.servers, defaultPBSID: 'pbs1', serverStatus: { pbs1: 'testing' } }],
-  ['SetupScreen none', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [], defaultPBSID: '' }), cp, config: { baseurl: '' }, appVersion: '1.01.03', status }],
-  ['SetupScreen servers', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv(), cp, config: F.config, appVersion: '1.01.03', status: hidden }],
+  ['ServerTiles (one server)', `${S}/setup/ServerTiles.jsx`, { pbsServers: [F.servers[0]], defaultPBSID: 'pbs1', serverStatus: { pbs1: 'online' } }],
+  ['ServerTiles (an older configuration with two)', `${S}/setup/ServerTiles.jsx`, { pbsServers: F.servers, defaultPBSID: 'pbs1', serverStatus: { pbs1: 'testing' } }],
+  ['SetupScreen none', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [], defaultPBSID: '' }), cp: { ...cp, cpStatus: { configured: false } }, status }],
+  ['SetupScreen one server', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]] }), cp: { ...cp, cpStatus: { configured: false } }, status: hidden }],
+  ['SetupScreen editing', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]], editingServer: 'pbs1', serverFormData: F.servers[0] }), cp: { ...cp, cpStatus: { configured: false } }, status: hidden }],
 
   // backup
   ['BackupTypeField', `${S}/backup/BackupTypeField.jsx`, { backupType: 'machine', setBackupType: F.noop }],
