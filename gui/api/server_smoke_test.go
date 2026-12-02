@@ -15,6 +15,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -498,8 +499,10 @@ func TestSmokeControlPlaneRoutes(t *testing.T) {
 func TestSmokeBackupProgressRoundTrip(t *testing.T) {
 	ts, h := bootSmokeServer(t)
 
-	if code, _ := do(t, ts, http.MethodPost, "/backup", map[string]interface{}{"backup_type": "directory"}, withToken(testToken)); code != http.StatusBadRequest {
-		t.Errorf("POST /backup without backup_id = %d, want 400", code)
+	// The console sends no backup id (GUI audit 3.6): the machine's name
+	// keys the run.
+	if code, _ := do(t, ts, http.MethodPost, "/backup", map[string]interface{}{"backup_type": "directory"}, withToken(testToken)); code != http.StatusOK {
+		t.Errorf("POST /backup without backup_id = %d, want 200", code)
 	}
 
 	code, body := do(t, ts, http.MethodPost, "/backup", map[string]interface{}{
@@ -659,4 +662,48 @@ func pollRun(t *testing.T, ts *httptest.Server, runID string) Run {
 		t.Fatalf("decode run: %v (%s)", err, body)
 	}
 	return run
+}
+
+// twoStepHandler answers the handshake itself (manualBackupStarter): a
+// refusal must come back as /backup's own error, with no run registered.
+type twoStepHandler struct {
+	*stubHandler
+	refuse error
+	ran    chan string
+}
+
+func (h *twoStepHandler) PrepareManualBackup(string, []string) (string, error) {
+	if h.refuse != nil {
+		return "", h.refuse
+	}
+	return "req-1", nil
+}
+
+func (h *twoStepHandler) RunManualBackup(rid, _ string, _, _, _ []string, _ string, _ bool, _ string) error {
+	h.ran <- rid
+	return nil
+}
+
+func TestBackupRefusedByTheHandshakeIsTheRequestsError(t *testing.T) {
+	h := &twoStepHandler{stubHandler: newStub(), ran: make(chan string, 1),
+		refuse: Refuse(http.StatusConflict, errors.New("[NB-2015] your organization allows only the backups it manages on this computer"))}
+	s := NewServer("127.0.0.1:0", h, testToken)
+	ts := httptest.NewServer(s.authMiddleware(s.readOnlyMiddleware(s.mux)))
+	t.Cleanup(ts.Close)
+
+	code, body := do(t, ts, http.MethodPost, "/backup", map[string]interface{}{"backup_type": "directory", "backup_dirs": []string{"C:\\data"}}, withToken(testToken))
+	if code != http.StatusConflict || !strings.Contains(body, "[NB-2015]") {
+		t.Fatalf("a refused handshake = %d %s, want 409 with the code", code, body)
+	}
+	if n := s.runs.ActiveCount(); n != 0 {
+		t.Errorf("a refused backup left %d run(s) showing", n)
+	}
+
+	h.refuse = nil
+	if code, _ := do(t, ts, http.MethodPost, "/backup", map[string]interface{}{"backup_type": "directory"}, withToken(testToken)); code != http.StatusOK {
+		t.Fatalf("an answered handshake = %d", code)
+	}
+	if rid := <-h.ran; rid != "req-1" {
+		t.Errorf("the run started under %q, want the handshake's request id", rid)
+	}
 }

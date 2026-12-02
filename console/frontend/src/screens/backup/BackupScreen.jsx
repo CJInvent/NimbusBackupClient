@@ -1,88 +1,53 @@
 import { useTranslation } from '../../i18n/i18nContext'
-import BackupTypeField from './BackupTypeField'
-import BackupModeField from './BackupModeField'
-import ScheduleOptions from './ScheduleOptions'
-import DirectoryFields from './DirectoryFields'
-import MachineDisks from './MachineDisks'
-import BackupSettings from './BackupSettings'
 import BackupProgressCard from './BackupProgressCard'
-import BackupButtons from './BackupButtons'
-import ScheduledJobs from '../jobs/ScheduledJobs'
+import BackupNow from './BackupNow'
+import JobsSection from '../jobs/JobsSection'
 import JobHistory from '../history/JobHistory'
 
-// The Backup tab: the form (f: useBackupForm), the run in flight (run:
-// useBackupRun), the local scheduled jobs and the history (jobs:
-// useScheduler). act holds the backup, job and history actions.
-export default function BackupScreen({ active, f, run, jobs, app, security, act }) {
+// The Back up tab (3.6, 3.7): the run in flight with Stop, Back up now, the
+// jobs, and the history. On a managed machine whose organization restricts
+// unmanaged backups (and knows it does), neither Back up now with a choice
+// made here nor this computer's own jobs are drawn: only the organization's
+// jobs can be run (UX 8.1 rule 4). ctx is lib/context.js; now is useTargets
+// for Back up now; editor is useJobEditor; jobs is useScheduler.
+export default function BackupScreen({ active, ctx, now, editor, run, jobs, app, act }) {
   const { t } = useTranslation()
+  const busy = run.progress > 0 && run.progress < 100
+  const allowLocal = !(ctx.managed && ctx.restrictUnmanaged)
+  const lastRunOf = (name) => {
+    const r = jobs.jobHistory.find(h => h.name === name && h.status !== 'running')
+    return r ? r.timestamp : null
+  }
   return (
     <div className={`tab-content ${active ? 'active' : ''}`}>
       <h2>{t('backupTitle')}</h2>
 
-      <BackupTypeField backupType={f.backupType} setBackupType={f.setBackupType} />
+      {busy && (
+        <BackupProgressCard progress={run.progress} backupStats={run.backupStats} backupPhase={run.backupPhase} onStop={act.stopBackup} />
+      )}
 
-      {/* Backup Mode Toggle */}
-      <BackupModeField backupMode={f.backupMode} setBackupMode={f.setBackupMode} />
-
-      {/* Scheduling Options */}
-      {f.backupMode === 'scheduled' && (
-        <ScheduleOptions
-          editingJobId={f.editingJobId}
-          scheduleTime={f.scheduleTime}
-          setScheduleTime={f.setScheduleTime}
-          runAtStartup={f.runAtStartup}
-          setRunAtStartup={f.setRunAtStartup}
+      {allowLocal && (
+        <BackupNow
+          g={now}
+          useVSS={app.config.usevss}
+          setUseVSS={(v) => app.setConfig({ ...app.config, usevss: v })}
+          managed={ctx.managed}
+          busy={busy}
+          onStart={act.backUpNow}
         />
       )}
 
-      {f.backupType === 'directory' ? (
-        <DirectoryFields
-          backupDirs={f.backupDirs}
-          setBackupDirs={f.setBackupDirs}
-          excludeList={f.excludeList}
-          setExcludeList={f.setExcludeList}
-          config={app.config}
-          setConfig={app.setConfig}
-        />
-      ) : (
-        <MachineDisks
-          physicalDisks={f.physicalDisks}
-          disksLoading={f.disksLoading}
-          disksError={f.disksError}
-          selectedDrives={f.selectedDrives}
-          setSelectedDrives={f.setSelectedDrives}
-        />
-      )}
-
-      <BackupSettings
-        config={app.config}
-        setConfig={app.setConfig}
-        exchangeStatus={security.exchangeStatus}
-        exchangeLogMode={security.exchangeLogMode}
+      <JobsSection
+        managedJobs={jobs.managedJobs}
+        localJobs={jobs.scheduledJobs}
+        allowLocal={allowLocal}
+        editor={editor}
+        busy={busy}
+        lastRunOf={lastRunOf}
+        act={act}
       />
 
-      {run.progress > 0 && run.progress < 100 && (
-        <BackupProgressCard progress={run.progress} backupStats={run.backupStats} backupPhase={run.backupPhase} />
-      )}
-
-      <BackupButtons
-        backupMode={f.backupMode}
-        progress={run.progress}
-        editingJobId={f.editingJobId}
-        onStart={act.handleStartBackup}
-        onStop={act.handleStopBackup}
-        onCancelEdit={act.handleCancelJobEdit}
-      />
-
-      {/* Scheduled Jobs List */}
-      {f.backupMode === 'scheduled' && jobs.scheduledJobs.length > 0 && (
-        <ScheduledJobs scheduledJobs={jobs.scheduledJobs} onEdit={act.handleEditJob} onDelete={act.handleDeleteJob} />
-      )}
-
-      {/* Job History */}
-      {jobs.jobHistory.length > 0 && (
-        <JobHistory jobHistory={jobs.jobHistory} onRerun={act.handleRerun} />
-      )}
+      {jobs.jobHistory.length > 0 && <JobHistory jobHistory={jobs.jobHistory} onRerun={act.handleRerun} />}
     </div>
   )
 }

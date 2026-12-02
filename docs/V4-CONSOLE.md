@@ -210,6 +210,9 @@ over. "NEW" marks a route the service does not have yet (section 4).
 | `GetScheduledJobs` | `GET /jobs` | reads the file |
 | `SaveScheduledJob`, `UpdateScheduledJob`, `DeleteScheduledJob` | `POST /jobs/create`, `/jobs/update`, `/jobs/delete/{id}` (routes exist; this closes GUI audit finding 3) | writes the file |
 | `GetJobHistory` | **removed**; the history table reads `GetRecentRuns` (section 4.2) | reads the file |
+| `GetManagedJobs` | `GET /jobs/managed` — **NEW** (GUI audit S8): the organization's jobs, read-only, with their next run | none (managed jobs were not shown) |
+| `RunJobNow` | `POST /jobs/run/{id}` — **NEW** (S8): Back up now on a job, through the handshake; the refusal is the call's error | none |
+| `SaveBackupSettings` | `POST /config/save`, now only the four backup settings and standalone only (S8) | none (the Backup tab's fields were never saved) |
 | the 14 restore bindings | unchanged (already API) | API |
 | `CheckDownloadSpace` | `POST /restore/query` op `space` — **NEW op**, declared in `api/restore.go`'s table with the `file_restore` right, computed by the process that writes the bytes | local |
 | `ListDrives`, `ListFolders`, `CreateFolder`, `DefaultSaveDir` | stay in the console through C3; V4-LOCAL-API P3 moves them to `/fs/list` and `/fs/mkdir`, served as the caller (D1) | local |

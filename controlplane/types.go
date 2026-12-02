@@ -233,6 +233,16 @@ type Policy struct {
 	// The zero value is OFF: an older server that never sends this key never
 	// receives samples it would not accept.
 	RunProgressSeconds int `json:"run_progress_seconds"`
+
+	// This machine's backup settings, set by its organization: they replace
+	// the same fields of the local configuration once a policy has arrived
+	// (App.effectiveBackupSettings). UploadLimitMbps caps backup upload in
+	// megabits/s, 0 = none. ExchangeAware runs the Exchange post-backup
+	// tasks; ExchangeLogTruncation also truncates committed logs. The zero
+	// values are no cap and both off.
+	UploadLimitMbps       int  `json:"upload_limit_mbps"`
+	ExchangeAware         bool `json:"exchange_aware"`
+	ExchangeLogTruncation bool `json:"exchange_log_truncation"`
 }
 
 // ManagedJob is one server-defined backup job. Field names mirror

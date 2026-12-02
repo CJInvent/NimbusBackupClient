@@ -35,8 +35,7 @@ type (
 // server. Detection itself is platform-specific (see exchange_windows.go).
 func (a *App) GetExchangeStatus() ExchangeStatus {
 	installed, version := detectExchange()
-	aware := a.config != nil && a.config.ExchangeAware
-	truncate := a.config != nil && a.config.ExchangeLogTruncation
+	aware, truncate := a.exchangeSettings()
 	return ExchangeStatus{
 		Installed:           installed,
 		Version:             version,
@@ -57,4 +56,11 @@ func (a *App) QueryExchangeLogMode() ExchangeLogMode {
 	}
 	queried, accumulate, detail := getExchangeCircularLogging()
 	return ExchangeLogMode{Queried: queried, LogsAccumulate: accumulate, Detail: detail}
+}
+
+// exchangeSettings is the Exchange switches in force: the organization's once
+// a policy has arrived, else this computer's own (effectiveBackupSettings).
+func (a *App) exchangeSettings() (aware, truncate bool) {
+	_, aware, truncate = a.effectiveBackupSettings()
+	return aware, truncate
 }

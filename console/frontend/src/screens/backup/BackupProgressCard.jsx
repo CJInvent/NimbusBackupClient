@@ -4,14 +4,18 @@ import Sym from '../../components/Sym'
 
 const stat = {fontSize: '13px', color: 'var(--nc-text-dim)'}
 
-// The run in flight: percentage, ETA, rate, data, chunks, folder, phase.
-export default function BackupProgressCard({ progress, backupStats, backupPhase }) {
+// The run in flight, whatever started it: percentage, ETA, rate, data,
+// chunks, folder, phase, and Stop (3.6: Stop lives on the card of any run).
+export default function BackupProgressCard({ progress, backupStats, backupPhase, onStop }) {
   const { t } = useTranslation()
   return (
     <div style={{marginTop: '20px', marginBottom: '20px', padding: '15px', backgroundColor: 'var(--nc-panel-head)', borderRadius: '8px', border: '1px solid var(--nc-border)'}}>
       <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '10px'}}>
         <strong style={{fontSize: '15px'}}>{t('backupProgress')}</strong>
-        <span style={{fontSize: '18px', fontWeight: 'bold', color: 'var(--nc-accent)'}}>{progress}%</span>
+        <span style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
+          <span style={{fontSize: '18px', fontWeight: 'bold', color: 'var(--nc-accent)'}}>{progress}%</span>
+          {onStop && <button type="button" className="btn btn-secondary" onClick={onStop}>{t('stopBackup')}</button>}
+        </span>
       </div>
 
       <div className="progress" style={{height: '30px', marginBottom: '12px'}}>

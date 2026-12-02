@@ -104,6 +104,12 @@ func (f *fakeService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(api.RunsResponse{Runs: []api.Run{}, ServerTime: now})
 	case r.URL.Path == "/backup":
 		reply(api.BackupResponse{Success: true, JobID: "run-1-1"})
+	case r.URL.Path == "/config/save":
+		reply(map[string]any{"success": true})
+	case r.URL.Path == "/jobs/managed":
+		reply(api.ManagedJobsResponse{Jobs: []api.ManagedJobView{{ID: "managed-7", Name: "Nightly (org)", Schedule: "*-*-* 02:00"}}})
+	case strings.HasPrefix(r.URL.Path, "/jobs/run/"):
+		reply(map[string]any{"success": true})
 	case r.URL.Path == "/jobs":
 		reply(api.JobsResponse{Jobs: []api.ScheduledJob{{ID: "job-1", Name: "Nightly", ScheduleTime: "02:00"}}})
 	case r.URL.Path == "/pbs/servers":
@@ -232,6 +238,11 @@ var bindingCases = map[string]bindingCase{
 		return c.UpdateScheduledJob(api.ScheduledJob{ID: "job-1", Name: "Nightly", ScheduleTime: "03:00"})
 	}, want: []call{post("/jobs/update")}},
 	"DeleteScheduledJob": {call: func(c *Console) error { return c.DeleteScheduledJob("job-1") }, want: []call{del("/jobs/delete/job-1")}},
+	"SaveBackupSettings": {call: func(c *Console) error {
+		return c.SaveBackupSettings(map[string]any{"upload_limit_mbps": 20})
+	}, want: []call{post("/config/save")}},
+	"GetManagedJobs": {call: func(c *Console) error { return first(c.GetManagedJobs()) }, want: []call{get("/jobs/managed")}},
+	"RunJobNow":      {call: func(c *Console) error { return c.RunJobNow("managed-7") }, want: []call{post("/jobs/run/managed-7")}},
 
 	// PBS servers.
 	"ListPBSServers":  {call: func(c *Console) error { return first(c.ListPBSServers()) }, want: []call{get("/pbs/servers")}},
@@ -404,7 +415,7 @@ func TestTheServiceTypeIsNotBound(t *testing.T) {
 // without sending anything when the service cannot be reached.
 var writeBindings = []string{
 	"SaveControlServerConfig", "ApproveStorageIdentity", "StartBackup", "StopBackup",
-	"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob",
+	"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob", "RunJobNow", "SaveBackupSettings",
 	"AddPBSServer", "UpdatePBSServer", "DeletePBSServer", "SetDefaultPBSServer",
 	"TestPBSConnection", "GetServerFingerprint", "PinPBSServerFingerprint",
 	"CheckDownloadSpace", "ListSnapshots", "SearchFiles", "DownloadSelection",
@@ -502,7 +513,7 @@ func TestJobWritesAreRefusedWhileLocked(t *testing.T) {
 	t.Cleanup(ts.Close)
 	c := &Console{api: api.NewClientAt(ts.URL, writeTestToken(t))}
 
-	for _, name := range []string{"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob",
+	for _, name := range []string{"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob", "RunJobNow",
 		"AddPBSServer", "SaveControlServerConfig", "StartBackup"} {
 		err := bindingCases[name].call(c)
 		var se *api.StatusError

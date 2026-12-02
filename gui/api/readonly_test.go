@@ -51,6 +51,7 @@ func TestLockedAgentRefusesEveryMutatingRoute(t *testing.T) {
 		{http.MethodPost, "/jobs/create"},
 		{http.MethodPost, "/jobs/update"},
 		{http.MethodDelete, "/jobs/delete/abc"},
+		{http.MethodPost, "/jobs/run/abc"}, // Back up now on a job (GUI audit S8)
 		{http.MethodPost, "/pbs/fingerprint"},
 		{http.MethodPost, "/pbs/save"},
 		{http.MethodDelete, "/pbs/delete/abc"},
@@ -177,6 +178,8 @@ func TestReadOnlyAllowedIsPurelyAboutMethodAndPath(t *testing.T) {
 		{http.MethodGet, "/controlplane/save", false},
 		{http.MethodGet, "/backup", false},
 		{http.MethodGet, "/jobs", false},
+		{http.MethodGet, "/jobs/managed", false}, // the locked page lists no jobs (GUI audit 6)
+		{http.MethodPost, "/jobs/run/managed-1", false},
 		{http.MethodDelete, "/runs/run-1-2", false},
 	}
 	for _, c := range cases {

@@ -104,6 +104,30 @@ func (c *Client) GetScheduledJobs() ([]ScheduledJob, error) {
 	return out.Jobs, nil
 }
 
+// SaveBackupSettings saves this computer's own backup settings (usevss,
+// upload_limit_mbps, exchange_aware, exchange_log_truncation). A standalone
+// machine's only: an enrolled one's are its organization's.
+func (c *Client) SaveBackupSettings(settings map[string]any) error {
+	return c.postJSON("/config/save", settings, nil)
+}
+
+// GetManagedJobs is the organization's jobs on this machine, read-only.
+func (c *Client) GetManagedJobs() ([]ManagedJobView, error) {
+	var out ManagedJobsResponse
+	if err := c.getJSON("/jobs/managed", &out); err != nil {
+		return nil, err
+	}
+	if out.Jobs == nil {
+		out.Jobs = []ManagedJobView{}
+	}
+	return out.Jobs, nil
+}
+
+// RunJob asks the service to back a job up now; the error is why it may not.
+func (c *Client) RunJob(id string) error {
+	return c.postJSON("/jobs/run/"+url.PathEscape(id), struct{}{}, nil)
+}
+
 // CreateJob creates a new scheduled job (an api.ScheduledJob, or the same
 // fields as a map).
 func (c *Client) CreateJob(job any) error {

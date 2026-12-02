@@ -1,11 +1,10 @@
-// Load a failed run's folders and settings back into the backup form.
-export default function makeHistoryActions({ f, app }, notify, t) {
+// Load a past run's folders back into the Back up now form (its redesign as
+// "Run again" is GUI audit S11).
+export default function makeHistoryActions({ now }, notify, t) {
   const handleRerun = (job) => {
-    // Re-run failed job
-    f.setBackupDirs(job.backupDirs.join('\n'))
-    app.setConfig({...app.config, 'backup-id': job.backupId, usevss: job.useVSS})
+    now.load({ backupType: 'directory', backupDirs: job.backupDirs })
     notify.ok(t('configLoaded'))
-    window.scrollTo({top: 0, behavior: 'smooth'})
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   return { handleRerun }
 }

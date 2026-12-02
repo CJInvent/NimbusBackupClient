@@ -1266,3 +1266,26 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 /* ---- the in-app dialog (S7) ------------------------------------------------ */
 .nc-dialog { width: min(520px, 94vw); }
 .nc-dialog-body { padding: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---- Back up tab (S8): Back up now, and the jobs as tiles ---------------- */
+.card-title { margin: 0 0 12px; }
+.hint { font-size: 12.5px; color: var(--nc-text-dim); margin: 6px 0 0; }
+.job-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.job-tile {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 12px; min-width: 0;
+    background: var(--nc-panel-head);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+}
+.job-editor { grid-column: 1 / -1; }
+.job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.job-name { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.job-owner { flex: none; font-size: 11px; color: var(--nc-text-dim); border: 1px solid var(--nc-border); border-radius: 999px; padding: 1px 8px; }
+.job-owner-org { color: var(--nc-accent); border-color: color-mix(in srgb, var(--nc-accent) 45%, var(--nc-border)); }
+.job-meta { font-size: 12.5px; color: var(--nc-text-dim); overflow-wrap: anywhere; }
+.job-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.schedule-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.schedule-row select, .schedule-row input[type="time"] { width: auto; }
+.check-line { display: flex; align-items: center; gap: 6px; margin-top: 8px; }

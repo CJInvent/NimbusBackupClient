@@ -10,7 +10,7 @@ import { useTranslation } from '../../i18n/i18nContext'
 // and there is nothing for a file pattern to act on. So the control was
 // offered where it does nothing and hidden where it works. See
 // docs/V4-JOB-TARGETS.md section 4 in NimbusControl.
-export default function DirectoryFields({ backupDirs, setBackupDirs, excludeList, setExcludeList, config, setConfig }) {
+export default function DirectoryFields({ backupDirs, setBackupDirs, excludeList, setExcludeList }) {
   const { t } = useTranslation()
   return (
     <>
@@ -18,12 +18,7 @@ export default function DirectoryFields({ backupDirs, setBackupDirs, excludeList
         <label>{t('directoriesToBackup')}</label>
         <textarea
           value={backupDirs}
-          onChange={(e) => {
-            setBackupDirs(e.target.value)
-            // Update config.backupdir with first directory for compatibility
-            const dirs = e.target.value.split('\n').map(d => d.trim()).filter(d => d)
-            setConfig({...config, backupdir: dirs[0] || ''})
-          }}
+          onChange={(e) => setBackupDirs(e.target.value)}
           rows="4"
           placeholder="C:\Data&#10;C:\Users&#10;D:\Documents"
         />
