@@ -64,8 +64,10 @@ export const textOf = (html) => {
 const render = async ([name, file, props, language = 'en']) => {
   lang = language
   const { I18nProvider } = await vite.ssrLoadModule('/src/i18n/i18nContext.jsx')
-  const mod = await vite.ssrLoadModule(file)
-  const html = renderToStaticMarkup(createElement(I18nProvider, null, createElement(mod.default, props)))
+  // 'path.jsx#Name' renders a named export (several small screens in a file).
+  const [path, exp = 'default'] = file.split('#')
+  const mod = await vite.ssrLoadModule(path)
+  const html = renderToStaticMarkup(createElement(I18nProvider, null, createElement(mod[exp], props)))
   return { name, html, text: textOf(html) }
 }
 
@@ -90,9 +92,9 @@ test('every screen renders as its snapshot says', async () => {
 })
 
 test('every screen component has a render case', () => {
-  const covered = new Set(cases.map(c => c[1]))
+  const covered = new Set(cases.map(c => c[1].split('#')[0]))
   // Rendered inside another case rather than on their own.
-  const inside = new Set(['/src/screens/restore/TreeNode.jsx', '/src/screens/status/StatusPanel.jsx'])
+  const inside = new Set(['/src/screens/restore/TreeNode.jsx', '/src/screens/status/StatusPanel.jsx', '/src/screens/status/StorageTiles.jsx'])
   const files = walk(join(root, 'src', 'screens')).filter(f => f.endsWith('.jsx')).map(f => '/' + relative(root, f))
   const missing = files.filter(f => !covered.has(f) && !inside.has(f))
   assert.deepEqual(missing, [])
@@ -155,3 +157,56 @@ function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)])
 }
+
+// R1 (docs/V4-GUI-AUDIT.md S5): on a managed machine, no screen names the
+// backup server, its datastore, the namespace or the backup id. The managed
+// fixtures carry all four; none may reach the rendered text.
+test('R1: managed screens name no backup server, datastore, namespace or backup id', async () => {
+  const { R1_SECRETS } = await import('./fixtures.mjs')
+  const managed = cases.filter(c => /\(managed|^LockedView|^Enrolling|^ServiceDown/.test(c[0]) || (c[2] && c[2].managed))
+  assert.ok(managed.length >= 5, 'the gate has almost nothing to look at')
+  const leaks = []
+  for (const c of managed) {
+    const { name, html } = await render(c)
+    for (const s of R1_SECRETS) if (html.includes(s)) leaks.push(`${name}: ${s}`)
+  }
+  assert.deepEqual(leaks, [])
+})
+
+// Finding 4: an enrolled machine whose storage is not assigned yet shows a
+// neutral sentence, never the standalone welcome box.
+test('finding 4: storage not assigned yet is neutral, with no welcome box', async () => {
+  const c = cases.find(x => x[0] === 'StatusPanelView (managed, storage not assigned yet)')
+  const { text } = await render(c)
+  assert.match(text, /Backup storage has not been assigned yet/)
+  assert.doesNotMatch(text, /Welcome|first PBS server|PBS/)
+})
+
+// The seven-day rollup groups by THIS computer's days (3.2): a 22:00 run in
+// Chicago belongs to that evening, not to the next UTC day.
+test('the day rollup uses local days', async () => {
+  const before = process.env.TZ
+  process.env.TZ = 'America/Chicago'
+  try {
+    const { rollupByDay } = await vite.ssrLoadModule('/src/screens/status/statusFormat.js')
+    const days = rollupByDay([{ run_id: 'a', started_at: '2026-10-16T03:00:00Z', state: 'done', success: true }])
+    assert.equal(days[0].key, '2026-10-15')   // 22:00 on the 15th in Chicago
+  } finally {
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before
+  }
+})
+
+test('the machine context: each state, its tabs, and unknown policy is no restore', async () => {
+  const { machineContext, tabsFor } = await vite.ssrLoadModule('/src/lib/context.js')
+  const st = (cp, ro = false, up = true) => machineContext({ cpStatus: cp, readOnly: ro, serviceUp: up })
+  assert.equal(st({}).state, 'standalone')
+  assert.equal(st({ configured: true }).state, 'enrolling')
+  assert.equal(st({ configured: true, enrolled: true }).state, 'managed')
+  assert.equal(st({ configured: true, enrolled: true }, true).state, 'locked')
+  assert.equal(st({}, true).state, 'standalone', 'a standalone machine has no organization to lock it')
+  assert.equal(st({ configured: true, enrolled: true }, false, false).state, 'service-down')
+  assert.deepEqual(tabsFor(st({ configured: true, enrolled: true })), ['status', 'backup', 'about'], 'policy unknown: no Restore')
+  assert.deepEqual(tabsFor(st({ configured: true, enrolled: true, policy_known: true, policy_file_restore: true })), ['status', 'backup', 'restore', 'about'])
+  assert.deepEqual(tabsFor(st({})), ['status', 'backup', 'restore', 'setup', 'about'])
+})
+

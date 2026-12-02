@@ -1,3 +1,4 @@
+import { localDayKey } from '../../lib/context'
 // The status page's per-day rollup and reachability state.
 
 // Sizes, durations and dates come from lib/format (one module, V4-GUI-AUDIT
@@ -30,7 +31,7 @@ export function rollupByDay(runs) {
   for (const r of runs) {
     const d = new Date(r.started_at)
     if (Number.isNaN(d.getTime())) continue
-    const key = d.toISOString().slice(0, 10)
+    const key = localDayKey(d)
     const cur = days.get(key) || { key, total: 0, failed: 0, running: 0, last: null }
     cur.total++
     if (r.state !== 'done') cur.running++

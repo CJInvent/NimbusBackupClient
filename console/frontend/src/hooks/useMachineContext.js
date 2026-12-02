@@ -12,15 +12,22 @@ import usePolling from './usePolling'
 // fills in an address it does not have yet.
 export default function useMachineContext(onStatus) {
   const [cpStatus, setCpStatus] = useState(null)
+  // Does the service answer? A failed read used to be swallowed, so a stopped
+  // service looked like its last known state forever (3.4). Asked every 10 s
+  // so the window notices within seconds that it came back.
+  const [serviceUp, setServiceUp] = useState(true)
   usePolling(async (alive) => {
     try {
       const st = await GetControlServerStatus()
       if (GetStorageIdentityStatus) st.storage_identity = await GetStorageIdentityStatus()
       if (!alive()) return
+      setServiceUp(true)
       setCpStatus(st)
       onStatus(st)
-    } catch (e) { /* service unreachable — keep last known */ }
-  }, 30000, !!GetControlServerStatus)
+    } catch (e) {
+      if (alive()) setServiceUp(false)
+    }
+  }, 10000, !!GetControlServerStatus)
 
   // Is this console a status panel? Asked once at mount and then on the same
   // slow cadence as everything else, because an org locking a machine should
@@ -56,5 +63,5 @@ export default function useMachineContext(onStatus) {
     setCpStatus(s => ({ ...s, storage_identity: st }))
   }
 
-  return { cpStatus, setCpStatus, readOnly, approveStorage }
+  return { cpStatus, setCpStatus, readOnly, approveStorage, serviceUp }
 }
