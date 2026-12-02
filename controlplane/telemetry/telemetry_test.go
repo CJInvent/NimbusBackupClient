@@ -203,6 +203,52 @@ func TestRunVerdictSummary(t *testing.T) {
 	}
 }
 
+// The terminal verdict carries the whole run's evidence (§5.4), and a disk
+// read while the reader mostly waited on the workers is marked polluted so
+// the server leaves it out of drive health (§4.4).
+func TestEvidenceAndPollution(t *testing.T) {
+	r := NewRun(func() int64 { return 0 })
+	r.Workers = 8
+	r.start = time.Unix(0, 0)
+	r.SetDevice(&Device{ID: "v1:clean", Path: `\\.\PhysicalDrive0`})
+	clean := r.AddDisk("v1:clean", 4*gib, false)
+	for s := 0; s <= 20; s++ {
+		r.C.ReadNs.Add(int64(900 * time.Millisecond))
+		r.C.WorkerIdleNs.Add(int64(7 * time.Second))
+		clean.Record(int64(s)*(64<<20), 64<<20, 50*time.Millisecond, false)
+		r.SetProgress(int64(s)*64<<20, 8*gib)
+		r.Tick(time.Unix(int64(s), 0))
+	}
+	r.SetDevice(&Device{ID: "v1:busy", Path: `\\.\PhysicalDrive1`})
+	busy := r.AddDisk("v1:busy", 4*gib, false)
+	for s := 21; s <= 40; s++ {
+		// The reader spends most of each second blocked sending to workers.
+		r.C.ReadNs.Add(int64(200 * time.Millisecond))
+		r.C.ReaderBlockedNs.Add(int64(750 * time.Millisecond))
+		r.C.HashNs.Add(int64(7 * time.Second))
+		busy.Record(int64(s-21)*(64<<20), 64<<20, 20*time.Millisecond, false)
+		r.SetProgress(4*gib+int64(s-21)*64<<20, 8*gib)
+		r.Tick(time.Unix(int64(s), 0))
+	}
+	rep := r.Report(time.Unix(40, 0))
+	if len(rep.Disks) != 2 {
+		t.Fatalf("disks %+v", rep.Disks)
+	}
+	if rep.Disks[0].Polluted || !rep.Disks[1].Polluted || rep.Disks[1].ReaderBlocked < 0.5 {
+		t.Fatalf("pollution: clean %+v busy %+v", rep.Disks[0], rep.Disks[1])
+	}
+	ev := rep.Bottleneck.Evidence
+	if ev == nil || ev.ReadBps <= 0 || ev.ReaderBusy <= 0 || ev.HashShare <= 0 {
+		t.Fatalf("evidence %+v", ev)
+	}
+	b, _ := json.Marshal(rep)
+	for _, k := range []string{`"evidence":`, `"polluted":true`, `"reader_blocked":`, `"cpu_hot":`} {
+		if !strings.Contains(string(b), k) {
+			t.Fatalf("wire lacks %s: %s", k, b)
+		}
+	}
+}
+
 // The hot path's cost (§2.5): what the engine adds per chunk.
 func BenchmarkHotPathPerChunk(b *testing.B) {
 	r := NewRun(nil)

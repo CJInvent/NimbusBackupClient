@@ -29,6 +29,9 @@ type Regions struct {
 	errs        []int32
 	hist        [][histBuckets]uint32 // per region: chunk read time histogram
 	all         [histBuckets]uint64   // the whole disk's
+	// Confounders while this disk was read (§4.4), written by the sampler
+	// under Run.mu, not by the reader.
+	wallNs, blockedNs, hotNs int64
 }
 
 // NewRegions sizes the profile so a disk of any size stays within
@@ -96,6 +99,13 @@ type DiskProfile struct {
 	RunMedianReadBps int64        `json:"run_median_read_bps"`
 	VSS              bool         `json:"vss"`
 	Regions          []RegionStat `json:"regions"`
+	// ReaderBlocked and CPUHot are the shares of this disk's read time the
+	// reader spent waiting on the workers and the process spent above 95%
+	// CPU; Polluted (either above half) tells the server the read times
+	// describe the machine, not the disk, and are left out of drive health.
+	ReaderBlocked float64 `json:"reader_blocked"`
+	CPUHot        float64 `json:"cpu_hot"`
+	Polluted      bool    `json:"polluted"`
 }
 
 // Profile summarizes the disk. Regions never read (outside every partition,

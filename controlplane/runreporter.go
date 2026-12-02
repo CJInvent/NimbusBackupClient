@@ -389,8 +389,10 @@ func (r *RunReporter) StartProgress(run *telemetry.Run, cadence func() int) (sto
 		return func() {}
 	}
 	done := make(chan struct{})
+	exited := make(chan struct{})
 	var once sync.Once
 	go func() {
+		defer close(exited)
 		override := 0
 		warned := false
 		for {
@@ -431,7 +433,13 @@ func (r *RunReporter) StartProgress(run *telemetry.Run, cadence func() int) (sto
 			}
 		}
 	}()
-	return func() { once.Do(func() { close(done) }) }
+	// stop waits for the sender to exit, so no sample can follow the
+	// terminal report sent after it. The wait is bounded by one in-flight
+	// POST (ProgressTimeout).
+	return func() {
+		once.Do(func() { close(done) })
+		<-exited
+	}
 }
 
 // SendProgressNow sends one sample at once (a phase change, §3.3), with the
