@@ -13,12 +13,6 @@ const goFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   e.isDirectory() ? (e.name === 'node_modules' || e.name === 'frontend' ? [] : goFiles(join(dir, e.name)))
     : e.name.endsWith('.go') && !e.name.endsWith('_test.go') ? [join(dir, e.name)] : [])
 
-// The disk-image browser's codes put their figures inside the base rather
-// than after " :: ", so a translation would drop them; S10 (Restore)
-// restates them in the contract and words them. Nothing may join this list.
-const PENDING_S10 = new Set(['3401', '3402', '3403', '3410', '3412', '3413', '3414', '3415', '3416', '3419',
-  '3420', '3421', '3424', '3425', '3426', '3427', '3428', '3429', '3430'])
-
 test('every coded error has a translation in all three languages', () => {
   const codes = new Set()
   for (const f of [...goFiles(join(repo, 'gui')), ...goFiles(join(repo, 'console'))]) {
@@ -26,7 +20,7 @@ test('every coded error has a translation in all three languages', () => {
   }
   assert.ok(codes.size > 30, `found only ${codes.size} codes; the scan no longer matches the sources`)
   const missing = []
-  for (const c of [...codes].sort().filter((c) => !PENDING_S10.has(c))) {
+  for (const c of [...codes].sort()) {
     for (const lang of ['en', 'fr', 'es']) if (!translations[lang]['err_NB' + c]) missing.push(`${lang}:NB-${c}`)
   }
   assert.deepEqual(missing, [])

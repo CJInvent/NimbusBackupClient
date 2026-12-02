@@ -65,7 +65,7 @@ func (a *App) downloadSelection(p api.DownloadParams, progress api.RestoreProgre
 	tmpParent := os.TempDir()
 	if sc, serr := evaluateSpace(tmpParent, needed); serr == nil {
 		if !sc.Fits {
-			return fmt.Errorf("[NB-3401] not enough space on the temporary drive (%s): need %s, only %s free",
+			return fmt.Errorf("%s :: %s: need %s, only %s free", errTempSpace,
 				tmpParent, formatBytesGo(needed), formatBytesGo(sc.FreeBytes))
 		}
 	} else {
@@ -73,10 +73,10 @@ func (a *App) downloadSelection(p api.DownloadParams, progress api.RestoreProgre
 	}
 	sc, err := evaluateSpace(p.DestPath, needed)
 	if err != nil {
-		return fmt.Errorf("[NB-3402] cannot check free space for %s: %v", p.DestPath, err)
+		return fmt.Errorf("%s :: %s: %v", errDestPrepare, p.DestPath, err)
 	}
 	if !sc.Fits {
-		return fmt.Errorf("[NB-3403] not enough space on the destination drive: need %s, only %s free — download blocked",
+		return fmt.Errorf("%s :: need %s, only %s free", errDestSpace,
 			formatBytesGo(needed), formatBytesGo(sc.FreeBytes))
 	}
 

@@ -104,7 +104,7 @@ func planSelection(fs imagebrowse.Filesystem, includePaths []string) ([]string, 
 		return nil, 0, err
 	}
 	if len(files) == 0 {
-		return nil, 0, ibFail(errors.New("[NB-3420] the selection contains no files"))
+		return nil, 0, ibFail(errors.New(errNothingSelected))
 	}
 	var total int64
 	for _, f := range files {
@@ -148,16 +148,16 @@ func streamVolumeZip(fs imagebrowse.Filesystem, files []string, totalBytes int64
 		entry, err := zw.CreateHeader(hdr)
 		if err != nil {
 			_ = zw.Close()
-			return count, prog.done, fmt.Errorf("[NB-3430] zip entry %s: %w", name, err)
+			return count, prog.done, fmt.Errorf("%s :: %s: %w", errZipWrite, name, err)
 		}
 		if _, err := fs.ExtractFile(f, &countingWriter{w: entry, t: prog}); err != nil {
 			_ = zw.Close()
-			return count, prog.done, fmt.Errorf("[NB-3421] extract %s: %w", f, err)
+			return count, prog.done, fmt.Errorf("%s :: %s: %w", errFileWrite, f, err)
 		}
 		count++
 	}
 	if err := zw.Close(); err != nil {
-		return count, prog.done, fmt.Errorf("[NB-3430] finalize zip: %w", err)
+		return count, prog.done, fmt.Errorf("%s :: %w", errZipWrite, err)
 	}
 	return count, prog.done, nil
 }

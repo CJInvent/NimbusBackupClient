@@ -48,15 +48,6 @@ export default function RestoreOptions({ r, isInPlace }) {
         />
         {t('optionADS')}
       </label>
-      <label style={{display: 'flex', alignItems: 'center', gap: '6px'}}
-             title={t('zipHint')}>
-        <input
-          type="checkbox"
-          checked={r.packageAsZip}
-          onChange={(e) => r.setPackageAsZip(e.target.checked)}
-        />
-        {t('optionZip')}
-      </label>
     </div>
   )
 }

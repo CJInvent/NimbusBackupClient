@@ -1,4 +1,5 @@
 import { useTranslation } from '../../i18n/i18nContext'
+import { diskLabel } from '../../lib/snapshots'
 import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
 import Sym from '../../components/Sym'
 
@@ -9,7 +10,7 @@ export default function ImageDirectory({ r }) {
   return (
     <>
       <div style={{padding: '6px 10px', borderBottom: '1px solid var(--nc-border-soft)', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap'}}>
-        <span style={{color: 'var(--nc-accent)', fontWeight: 600}}>{String(r.imageDisk).replace('.img.fidx','')} · {t('partition')} {r.imagePartIndex}</span>
+        <span style={{color: 'var(--nc-accent)', fontWeight: 600}}>{diskLabel(t, r.imageDisk)} · {t('partition')} {r.imagePartIndex}</span>
         <button className="btn" style={{padding: '1px 8px', fontSize: '11px'}}
           onClick={r.handleBackToParts}>
           {t('volumeBackToParts')}

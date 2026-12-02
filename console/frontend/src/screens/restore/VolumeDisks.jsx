@@ -1,5 +1,5 @@
 import { useTranslation } from '../../i18n/i18nContext'
-import { snapshotDisks } from '../../lib/snapshots'
+import { snapshotDisks, diskLabel } from '../../lib/snapshots'
 import PartitionTable from './PartitionTable'
 import Sym from '../../components/Sym'
 
@@ -14,7 +14,7 @@ export default function VolumeDisks({ r }) {
       {/* Step 1 — pick a disk */}
       {snapshotDisks(r.selectedSnapshot).map((d, i) => (
         <div key={i} style={{display: 'flex', alignItems: 'center', gap: '10px', padding: '3px 0'}}>
-          <span className="mono" style={{fontSize: '12px'}}><Sym name="disk" /> {String(d).replace('.img.fidx','')}</span>
+          <span style={{fontSize: '13px'}}><Sym name="disk" /> {diskLabel(t, d)}</span>
           <button className="btn" style={{padding: '2px 10px', fontSize: '12px'}} disabled={r.loadingParts} onClick={() => r.handleListPartitions(d)}>
             {t('volumeShowParts')}
           </button>

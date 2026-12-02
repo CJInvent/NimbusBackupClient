@@ -69,19 +69,18 @@ export const partitions = { disk: 'drive-sata0.img.fidx', rows: [
   { index: 3, name: 'Recovery', type: 'Recovery', filesystem: 'ntfs', used_known: false, allocated_bytes: 600e6, browsable: false, reason: 'BitLocker-encrypted' },
 ] }
 export const meta = { original_path: 'C:\\', hostname: 'LAPTOP-9', os: 'windows', vss_used: true, backup_time: '2026-10-15T07:00:00Z', client_version: '1.01.02' }
-export const matrix = (zip = false) => zip
-  ? { zip: { on: true, why: '' }, mtime: { on: false, why: 'ZIP' }, acl: { on: false, why: 'ZIP' }, ads: { on: false, why: 'ZIP' } }
-  : { zip: { on: true, why: '' }, mtime: { on: true, why: '' }, acl: { on: false, why: 'sidecar' }, ads: { on: false, why: 'sidecar' } }
+export const matrix = () => ({ mtime: { on: true, why: '' }, acl: { on: false, why: 'sidecar' }, ads: { on: false, why: 'sidecar' } })
 export const searchResult = { hits: [
   { backup_id: 'DESKTOP-01', snapshot_time: 1792047600, path: 'Users/alice/report.docx', origin_path: 'C:\\Users\\alice\\report.docx', is_dir: false, size: 1288410 },
   { backup_id: 'DESKTOP-01', snapshot_time: 1791961200, path: 'Users/alice', is_dir: true },
 ], snapshots_searched: 2, snapshots_assembled: 0, snapshots_in_range: 2, snapshots_skipped: 1, truncated: true, cancelled: false }
 
 export const restore = (over = {}) => withHandlers({
-  snapshots: [fileSnap, volumeSnap], restoreBackupId: 'DESKTOP-01', showSnapshots: true, restorePBSID: 'pbs1',
+  snapshots: [fileSnap, volumeSnap, { ...fileSnap, id: '2026-10-13T07:00:00Z', unix: 1791874800, backup_id: 'gk2m9q4x7v1p3s8n-1', source: 'C:\\Users\\alice\\Documents' }],
+  snapshotsLoading: false, snapshotsLoaded: true,
   selectedSnapshot: fileSnap, snapshotMeta: meta, snapshotEntries: entries, imageDisk: null, imageTruncated: false,
   browsingImage: false, imagePartitions: null, imagePartIndex: 0, loadingParts: false, imageCwd: '/',
-  imageSort: { key: 'name', dir: 1 }, selectedInfo: new Map(), packageAsZip: false,
+  imageSort: { key: 'name', dir: 1 }, selectedInfo: new Map(),
   expandedDirs: new Set(['Users']), selectedPaths: new Set(['Users/alice/report.docx']), lastClickedPath: null,
   restoreDestPath: 'C:\\Restore', restoreMode: 'alternate_abs', restoreAllowCrossHost: false, restoreKeepTree: false,
   restoreOptions: { overwrite: false, timestamps: true, acls: false, ads: false }, restoreLoading: false,
@@ -102,5 +101,11 @@ export const R1_SECRETS = ['pbs-r1.internal.example', 'ds-r1-acme', 'ns-r1/acme/
 export const r1Conns = { server_time: NOW,
   control_plane: { configured: true, connected: true, server_host: 'nimbus.example.com', last_success: NOW },
   pbs: [{ id: 'p1', name: 'pbs-r1.internal.example', host: 'pbs-r1.internal.example', datastore: 'ds-r1-acme', namespace: 'ns-r1/acme/desk', reachable: true, checked_at: NOW }] }
+// "Backups of this computer" on a managed machine: opaque backup ids and
+// archive names, none of which may be drawn (S10).
+export const r1Snaps = [
+  { id: '2026-10-15T07:00:00Z', backup_id: 'bid-r1-desk01-1', unix: 1792047600, time: '2026-10-15 02:00:00', backup_type: 'host', files: ['root.pxar.didx'], source: 'C:\\Users\\alice\\Documents' },
+  { id: '2026-10-14T07:00:00Z', backup_id: 'bid-r1-desk01', unix: 1791961200, time: '2026-10-14 02:00:00', backup_type: 'vm', files: ['drive-sata0.img.fidx', 'drive-sata1.img.fidx'], source: 'machine' },
+]
 export const r1Run = { ...run, job_name: '', backup_id: 'bid-r1-desk01' }
 export const r1Recent = recent.map((r) => ({ ...r, job_name: '', backup_id: 'bid-r1-desk01' }))

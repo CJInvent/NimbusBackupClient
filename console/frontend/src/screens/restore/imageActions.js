@@ -16,8 +16,8 @@ export default function makeImageActions(r, { notify, t }) {
     notify.progress(t('volumeReadingParts'))
     try {
       const parts = await ListVolumePartitions(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         disk
@@ -55,8 +55,8 @@ export default function makeImageActions(r, { notify, t }) {
     notify.progress(t('volumeReadingTree'))
     try {
       const res = await ListVolumeFiles(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         disk,
@@ -94,8 +94,8 @@ export default function makeImageActions(r, { notify, t }) {
     if (!ListVolumeDirectory || !r.selectedSnapshot || !r.imageDisk) return
     try {
       const rows = await ListVolumeDirectory(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         r.imageDisk,

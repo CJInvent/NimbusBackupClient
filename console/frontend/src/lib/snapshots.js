@@ -86,3 +86,25 @@ export const crossHostMismatch = (snapshotMeta, hostname) => {
   const norm = s => (s || '').toLowerCase().split('.')[0]
   return norm(snapshotMeta.hostname) !== norm(hostname)
 }
+
+// A disk inside a whole-disk backup, by its place: "Disk 1", "Disk 2". The
+// archive is named drive-sata<n>.img.fidx in the order the job listed its
+// disks; the name itself is a storage detail and is not shown (GUI audit
+// 3.9, R1).
+export const diskNumber = (archive) => {
+  const m = String(archive || '').match(/drive-[a-z]+(\d+)\.img\.fidx$/)
+  return m ? Number(m[1]) + 1 : null
+}
+export const diskLabel = (t, archive) => {
+  const n = diskNumber(archive)
+  return n ? t('diskN').replace('{n}', n) : t('diskUnknown')
+}
+
+// What a backup is of, in words: a folder, or the whole disk(s). source is
+// what the service learned from the server (data path mode); without it the
+// type alone says.
+export const backupKindLabel = (t, snap) => {
+  if (isVolumeSnapshot(snap)) return t('typeWholeDisk')
+  if (snap && snap.source && snap.source !== 'machine') return snap.source
+  return t('typeFilesFolders')
+}

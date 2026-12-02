@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S9 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S9 as built").
-S10 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S10 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S10 as built").
+S11 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -1013,6 +1013,61 @@ mode toggle is gone.
   the handshake answers 409 with the code and registers no run, and an
   answered one runs under the request id. Front end: every handshake code
   reads in en, fr and es with its detail kept; a refused notice in French.
+
+**S10 as built (2026-12-02).** The Restore tab starts at "Backups of this
+computer" and asks for nothing first.
+
+* **The list is the first thing shown**, read when the tab first opens
+  (Refresh beside it), newest first. No storage server picker (standalone
+  keeps one server, Q2; an older configuration with several restores from
+  its default), no Backup ID field, no "List snapshots" button, no beta box,
+  no instructions box for the old flow.
+* **"This computer's" is the service's to resolve**: a snapshots query
+  that names no backup-id. Through the data path the listing is the
+  machine's own namespace already, and the browse grant now comes with what
+  each group is (NimbusControl `041edc9`: `sources`, the machine's id and
+  each directory it has backed up, display data beside the grant), so each
+  card says "C:\Users\alice\Documents" or "Whole disk (image)". Direct to
+  PBS, a datastore may hold other computers, so only this computer's groups
+  are kept: its name (whole, or as the first part of a split group
+  `NAME_...`; `NAME0` is another computer), a configured id, and its local
+  jobs' ids. Search with no prefix uses the same filter.
+* **Cards**: when, and what it is of. No backup id anywhere; a download's
+  default file name is the backup's time, not its id.
+* **Disks** in a whole-disk backup are "Disk 1", "Disk 2", by their place
+  in the job (`drive-sata<n>.img.fidx` is not shown). Deviation: "(boot)"
+  is not added, because a snapshot does not record which target was the
+  boot drive; the partition table beside it shows the EFI and Windows
+  partitions.
+* **Search** is standalone only (Q1: on a managed machine finding files
+  across backups is the server's browse); its option reads "Include backups
+  not yet indexed (slower)" and it searches this computer's backups.
+* **Another computer's backup in place**: a standalone computer may still
+  do it deliberately (the box); a managed one is told it is done from the
+  management portal and the button is blocked (Q1).
+* **Two buttons**: "Restore to folder" (or "Restore in place") and
+  "Download as zip", which needs a selection and says so. The "Package as
+  zip" box that silently turned Restore into Download is gone, and the
+  option matrix no longer greys options for it.
+* **Fixed**: clicking a folder's name toggled it twice (found in S2); the
+  origin banner's time is formatted in the window's language; tooltips
+  and headings no longer say PBS or snapshot.
+* **Codes**: the disk-image and download errors (NB-3401 to 3431) put their
+  paths and sizes after " :: " now, so they translate without losing them,
+  and have en/fr/es text; another-image-operation-running got its own code
+  (NB-3431, it shared 3430 with zip failures). French error strings left in
+  the service (search patterns, restore modes, the configuration's field
+  checks) are coded English (NB-1020 to 1024, 3016 to 3018).
+* **Not here**: the Elevate button and the caller-scoped browse are
+  V4-LOCAL-API P3 and P4.
+* **Tests.** Go: this computer's snapshots direct (other computers and
+  longer names excluded) and through the data path (sources attached); the
+  browse grant's sources parsed. NimbusControl: the browse grant's sources
+  and `BackupIds::known`. Front end: R1 over the managed restore screen with
+  a whole-disk backup open (no backup id, no archive name; "Disk 1" and the
+  directory shown), render cases for the header (managed: no search), the
+  list loading and empty, the managed cross-computer block, the two
+  buttons.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

@@ -43,7 +43,10 @@ type SearchOptions struct {
 	CertFingerprint string
 	DataPath        *pbscommon.DataPath
 
-	HostPrefix      string
+	HostPrefix string
+	// Only, when set, keeps the backup-ids it accepts: "this computer's"
+	// when the request names no prefix (GUI audit S10).
+	Only            func(backupID string) bool
 	Query           string
 	Mode            api.SearchMatchMode
 	From            time.Time
@@ -107,7 +110,7 @@ func buildMatcher(mode api.SearchMatchMode, query string) (entryMatcher, error) 
 		if hasGlob(query) {
 			re, err := compileGlob(query)
 			if err != nil {
-				return nil, fmt.Errorf("motif de recherche invalide: %v", err)
+				return nil, fmt.Errorf("%s :: %v", errInvalidRegex, err)
 			}
 			return func(path string) bool { return re.MatchString(path) }, nil
 		}
@@ -118,7 +121,7 @@ func buildMatcher(mode api.SearchMatchMode, query string) (entryMatcher, error) 
 		if hasGlob(query) {
 			re, err := compileGlob(query)
 			if err != nil {
-				return nil, fmt.Errorf("motif de recherche invalide: %v", err)
+				return nil, fmt.Errorf("%s :: %v", errInvalidRegex, err)
 			}
 			return func(path string) bool { return re.MatchString(baseName(path)) }, nil
 		}
@@ -126,7 +129,7 @@ func buildMatcher(mode api.SearchMatchMode, query string) (entryMatcher, error) 
 		return func(path string) bool { return strings.Contains(strings.ToLower(baseName(path)), q) }, nil
 
 	default:
-		return nil, fmt.Errorf("mode de recherche inconnu: %q", string(mode))
+		return nil, fmt.Errorf("%s :: %q", errSearchModeUnknown, string(mode))
 	}
 }
 
@@ -182,7 +185,7 @@ func SearchFilesInline(opts SearchOptions) (*api.SearchResult, error) {
 	snaps, err := ListSnapshotsInline(opts.BaseURL, opts.AuthID, opts.Secret,
 		opts.Datastore, opts.Namespace, opts.CertFingerprint, opts.HostPrefix, opts.DataPath)
 	if err != nil {
-		return nil, fmt.Errorf("liste des snapshots: %v", err)
+		return nil, fmt.Errorf("%s :: %v", errSnapshotList, err)
 	}
 
 	type target struct {
@@ -191,6 +194,9 @@ func SearchFilesInline(opts SearchOptions) (*api.SearchResult, error) {
 	}
 	targets := make([]target, 0, len(snaps))
 	for _, s := range snaps {
+		if opts.Only != nil && !opts.Only(s.BackupID) {
+			continue
+		}
 		if !opts.From.IsZero() && s.BackupTime.Before(opts.From) {
 			continue
 		}
