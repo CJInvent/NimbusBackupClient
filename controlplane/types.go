@@ -325,6 +325,13 @@ type CheckinResponse struct {
 	// an older server, which reads as false.
 	OrgSuspended bool `json:"org_suspended"`
 
+	// OrganizationName and Branding say who manages this machine
+	// (NimbusControl AGENT-API.md; docs/V4-GUI-AUDIT.md 2 and 4.12):
+	// display only. Branding is nil from an older server, which means the
+	// neutral built-in name and mark with no contact.
+	OrganizationName string    `json:"organization_name"`
+	Branding         *Branding `json:"branding,omitempty"`
+
 	// LogAckSeq is the highest log sequence the server has stored for this
 	// machine. The agent trims its queue up to it. It acknowledges what is
 	// STORED, not what this request carried, so a batch whose response was
@@ -490,4 +497,17 @@ type RunEvent struct {
 type CommandResult struct {
 	OK     bool                   `json:"ok"`
 	Result map[string]interface{} `json:"result,omitempty"`
+}
+
+// Branding is the MSP's branding and support contact, as the control server
+// sends it at every check-in. An empty field is not drawn. The logo is named
+// by its SHA-256 (nil = none) and fetched from /branding/logo only when the
+// cached copy's hash differs.
+type Branding struct {
+	ProductName  string  `json:"product_name"`
+	Accent       string  `json:"accent"`
+	LogoSHA256   *string `json:"logo_sha256"`
+	SupportEmail string  `json:"support_email"`
+	SupportPhone string  `json:"support_phone"`
+	SupportURL   string  `json:"support_url"`
 }

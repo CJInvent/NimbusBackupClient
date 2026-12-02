@@ -1,14 +1,21 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import HeaderControls from '../../components/HeaderControls'
+import BrandMark from '../../components/BrandMark'
+import { brandOf } from '../../lib/brand'
 
-export default function Header() {
+// The window's header: the MSP's name and mark on a managed machine, the
+// neutral ones otherwise; under it, whose computer this is.
+export default function Header({ brand = brandOf(null) }) {
   const { t } = useTranslation()
   return (
     <div className="header">
-      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-        <div>
-          <h1>🛡️ {t('appTitle')}</h1>
-          <p>{t('appSubtitle')}</p>
+      <div className="header-row">
+        <div className="header-brand">
+          <BrandMark brand={brand} size={36} />
+          <div>
+            <h1>{brand.name}</h1>
+            <p>{brand.org ? t('managedFor', { org: brand.org }) : t('appSubtitle')}</p>
+          </div>
         </div>
         <HeaderControls />
       </div>

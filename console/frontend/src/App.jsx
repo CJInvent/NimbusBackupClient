@@ -22,6 +22,7 @@ import makeJobActions from './screens/jobs/jobActions'
 import makeHistoryActions from './screens/history/historyActions'
 
 import Header from './screens/frame/Header'
+import useBrand from './hooks/useBrand'
 import OrgSuspendedBanner from './screens/frame/OrgSuspendedBanner'
 import ReleaseBanners from './screens/frame/ReleaseBanners'
 import SecurityWarnings from './screens/frame/SecurityWarnings'
@@ -41,6 +42,7 @@ function App() {
   const { status, showStatus } = useStatusMessage(t)
   const cpf = useControlServerForm()
   const { cpStatus, setCpStatus, readOnly, approveStorage } = useMachineContext(cpf.prefill)
+  const brand = useBrand(cpStatus)
   const f = useBackupForm()
   const app = useAppData(f.setBackupDirs)
   const security = useSecurity()
@@ -68,12 +70,12 @@ function App() {
   // UI for a frame on a machine that turns out to be locked.
   if (readOnly === null) return null
   if (readOnly) {
-    return <LockedView cpStatus={cpStatus} version={app.appVersion} hostname={app.config['backup-id']} />
+    return <LockedView cpStatus={cpStatus} version={app.appVersion} hostname={app.config['backup-id']} brand={brand} />
   }
 
   return (
     <>
-      <Header />
+      <Header brand={brand} />
 
       <OrgSuspendedBanner cpStatus={cpStatus} />
       <ReleaseBanners status={cpStatus} />
@@ -110,7 +112,7 @@ function App() {
           status={status}
         />
 
-        <AboutScreen active={activeTab === 'about'} appVersion={app.appVersion} />
+        <AboutScreen active={activeTab === 'about'} appVersion={app.appVersion} brand={brand} />
       </div>
     </>
   )

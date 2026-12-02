@@ -242,6 +242,16 @@ jobs:
         working-directory: console/frontend
         run: npm run build
 
+      # GUI audit S3: no upstream vendor or tracking parameter in what ships
+      # beside the console either: the installer, its documents and the
+      # binaries' metadata (the console's own sources are checked by
+      # scripts/vendor-audit.mjs, in npm test and prebuild).
+      - name: No upstream vendor in the installer or metadata (S3)
+        run: |
+          if grep -rniE 'rdem|utm_' installer/ console/wails.json console/*.go; then
+            echo "::error::the installer or the console's metadata names the upstream vendor"; exit 1
+          fi
+
   # S2 — compile views. Until V4-CONSOLE C3 gui/ was one package built twice,
   # split by the `service` tag and by windows/!windows, so a symbol had to
   # exist in four combinations. The console is its own module now and the tag
@@ -1020,11 +1030,11 @@ jobs:
               "ProductVersion": { "Major": $($p[0]), "Minor": $($p[1]), "Patch": $($p[2]), "Build": 0 }
             },
             "StringFileInfo": {
-              "CompanyName": "RDEM Systems",
+              "CompanyName": "Nimbus Backup",
               "FileDescription": "Nimbus Backup Service",
               "FileVersion": "$ver",
               "InternalName": "NimbusBackupSVC",
-              "LegalCopyright": "Copyright (c) 2024-2026 RDEM Systems",
+              "LegalCopyright": "Free software under the GNU GPL v3",
               "OriginalFilename": "NimbusBackupSVC.exe",
               "ProductName": "Nimbus Backup",
               "ProductVersion": "$ver"

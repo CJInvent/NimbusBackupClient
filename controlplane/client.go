@@ -107,6 +107,35 @@ func (c *Client) http() *http.Client {
 	return c.httpc
 }
 
+// MaxLogoBytes bounds a fetched logo, as the server bounds an upload.
+const MaxLogoBytes = 2 << 20
+
+// FetchLogo downloads the MSP's logo from /branding/logo over the same pinned
+// connection as every other call (the route is public, so no credentials are
+// sent). The caller checks the bytes against the hash the check-in named.
+func (c *Client) FetchLogo(ctx context.Context) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.BaseURL, "/")+"/branding/logo", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("controlplane: logo: HTTP %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, MaxLogoBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxLogoBytes {
+		return nil, errors.New("controlplane: logo larger than 2 MiB")
+	}
+	return b, nil
+}
+
 // Enroll redeems a one-time token for an identity. On success the caller
 // MUST persist resp.AgentID + resp.Secret via the secure store before
 // making any other call.

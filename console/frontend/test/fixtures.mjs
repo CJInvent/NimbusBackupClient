@@ -79,3 +79,8 @@ export const restore = (over = {}) => withHandlers({
   searchTo: '', searchAssembleMissing: false, searchRunning: false, searchProgress: { percent: 0, message: '' },
   searchResult: null, selectionBytes: 1288410, restoreMatrix: matrix(), entrySize: (e) => e.size || 0, ...over,
 })
+
+// The MSP's branding as brandOf() returns it (lib/brand.js), for a managed machine.
+export const brand = { name: 'Acme Backup', org: 'Acme Dental', logo: 'data:image/png;base64,iVBORw0KGgo=', accent: '#336699',
+  email: 'help@msp.example', phone: '+1 936 555 0100', url: 'https://msp.example/help' }
+export const brandBare = { ...brand, email: '', phone: '', url: '', logo: '' }

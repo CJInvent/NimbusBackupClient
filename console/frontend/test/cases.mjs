@@ -18,6 +18,8 @@ const image = { selectedSnapshot: F.volumeSnap, snapshotMeta: null, imageDisk: '
 export const cases = [
   // frame
   ['Header', `${S}/frame/Header.jsx`, {}],
+  ['Header (managed, branded)', `${S}/frame/Header.jsx`, { brand: F.brand }],
+  ['Header (managed, fr)', `${S}/frame/Header.jsx`, { brand: F.brand }, 'fr'],
   ['OrgSuspendedBanner', `${S}/frame/OrgSuspendedBanner.jsx`, { cpStatus: { org_suspended: true } }],
   ['SecurityWarnings', `${S}/frame/SecurityWarnings.jsx`, { warnings: ['Windows Defender real-time protection is off'] }],
   ['Tabs', `${S}/frame/Tabs.jsx`, { activeTab: 'backup', onSelect: F.noop }],
@@ -100,4 +102,6 @@ export const cases = [
   ['AboutLists', `${S}/about/AboutLists.jsx`, {}],
   ['AboutScreen', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }],
   ['AboutScreen (es)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }, 'es'],
+  ['AboutScreen (managed, branded)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', brand: F.brand }],
+  ['AboutSupport (full contact)', `${S}/about/AboutSupport.jsx`, { brand: F.brand }],
 ]

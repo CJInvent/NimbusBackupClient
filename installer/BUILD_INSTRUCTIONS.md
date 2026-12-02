@@ -61,7 +61,7 @@ Get-EventLog -LogName Application -Source NimbusBackup -Newest 10
 
 Le MSI peut être distribué via :
 - GitHub Releases
-- Site web RDEM Systems
+- Le serveur de contrôle NimbusControl (programme d'installation par organisation)
 - Téléchargement direct
 
 ## Structure finale
