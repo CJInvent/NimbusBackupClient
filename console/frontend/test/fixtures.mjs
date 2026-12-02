@@ -26,10 +26,12 @@ export const recent = [
 export const conns = { server_time: NOW, control_plane: { configured: true, connected: true, server_host: 'nimbus.example.com', last_success: NOW }, pbs: [{ id: 'p1', name: 'Main', host: 'pbs.example', datastore: 'ds1', reachable: true, checked_at: NOW }, { id: 'p2', name: 'Offsite', host: 'pbs2.example', datastore: 'ds2', reachable: null }] }
 
 export const job = { id: 'j1', name: 'Backup DESKTOP-01', scheduleTime: '02:00', runAtStartup: true, backupDirs: ['C:\\Data'], diskTargets: [], backupId: 'DESKTOP-01', useVSS: true, backupType: 'directory', excludeList: ['*.tmp'] }
+const row = (over) => ({ runId: '7f0c6f9e-1111-4222-8333-444455556666', jobId: 'j1', manual: false, trigger: 'schedule', startedAt: '2026-10-15T07:00:00Z',
+  endedAt: '2026-10-15T07:40:00Z', bytes: 47e9, backupType: 'directory', backupDirs: ['C:\\Data'], diskTargets: [], excludeList: [], useVSS: true, ...over })
 export const history = [
-  { id: 'h1', name: 'Backup DESKTOP-01', status: 'success', timestamp: '2026-10-15T07:40:00Z', message: 'Backup complete', backupDirs: ['C:\\Data'] },
-  { id: 'h2', name: 'Backup DESKTOP-01', status: 'failed', timestamp: '2026-10-14T07:05:00Z', message: '[NB-1001] base :: detail here', backupDirs: ['C:\\Data'] },
-  { id: 'h3', name: 'Backup DESKTOP-01', status: 'running', timestamp: '2026-10-16T16:50:00Z', message: '', backupDirs: ['C:\\Data'] },
+  row({ id: 'h1', name: 'Backup DESKTOP-01', status: 'success', timestamp: '2026-10-15T07:40:00Z', message: 'Backup complete' }),
+  row({ id: 'h2', name: 'Manual backup', manual: true, jobId: '', trigger: 'manual', status: 'failed', timestamp: '2026-10-14T07:05:00Z', startedAt: '2026-10-14T07:00:00Z', endedAt: '2026-10-14T07:05:00Z', message: '[NB-1001] base :: detail here', bytes: 0 }),
+  row({ id: 'h3', name: 'Backup DESKTOP-01', status: 'running', timestamp: '2026-10-16T16:50:00Z', startedAt: '2026-10-16T16:50:00Z', endedAt: '', message: '' }),
 ]
 export const disks = [{ path: '\\\\.\\PhysicalDrive0', target: 'boot', sizeText: '1.0 TB' }, { path: '\\\\.\\PhysicalDrive1', target: 'device:abc', sizeText: '2.0 TB' }]
 export const backupStats = { startTime: Date.parse('2026-10-16T16:50:00Z'), eta: 1400, byteRate: 83e6, bytesDone: 50e9, bytesTotal: 120e9, newChunks: 1200, reusedChunks: 8800, failedChunks: 3, currentDir: 'C:\\Users\\alice' }

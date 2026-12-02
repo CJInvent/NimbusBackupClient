@@ -329,7 +329,8 @@ func TestARunsRequestIsKeptForTheHistory(t *testing.T) {
 	}
 	id := r.Begin(TriggerManual, "", "Manual backup", "WS-01", "directory")
 	dirs := []string{`C:\Users`, `D:\Data`}
-	r.SetRequest(id, dirs, true)
+	r.SetRequest(id, dirs, []string{"boot"}, []string{"*.tmp"}, true)
+	r.SetRunUUID(id, "7f0c6f9e-1111-4222-8333-444455556666")
 	dirs[0] = "changed by the caller"
 	r.Complete(id, false, "PBS HTTP 403")
 
@@ -338,9 +339,13 @@ func TestARunsRequestIsKeptForTheHistory(t *testing.T) {
 	if len(run.BackupDirs) != 2 || run.BackupDirs[0] != `C:\Users` || !run.UseVSS {
 		t.Errorf("after restart the run's request reads %+v / vss %v", run.BackupDirs, run.UseVSS)
 	}
+	if len(run.DiskTargets) != 1 || run.DiskTargets[0] != "boot" || len(run.ExcludeList) != 1 ||
+		run.RunUUID != "7f0c6f9e-1111-4222-8333-444455556666" {
+		t.Errorf("after restart: targets %v, exclusions %v, run uuid %q", run.DiskTargets, run.ExcludeList, run.RunUUID)
+	}
 
 	// Ignored once done, like every other setter.
-	r2.SetRequest(id, []string{"X:"}, false)
+	r2.SetRequest(id, []string{"X:"}, nil, nil, false)
 	if run, _ := r2.Get(id); run.BackupDirs[0] != `C:\Users` {
 		t.Error("SetRequest changed a finished run")
 	}

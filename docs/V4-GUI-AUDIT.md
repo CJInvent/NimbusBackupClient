@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S10 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S10 as built").
-S11 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S11 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S11 as built").
+S12 and S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -1068,6 +1068,35 @@ computer" and asks for nothing first.
   directory shown), render cases for the header (managed: no search), the
   list loading and empty, the managed cross-computer block, the two
   buttons.
+
+**S11 as built (2026-12-02).** The history is the service's run registry
+(the status page's source too; C2 already stopped reading the file), the
+newest ten, as tiles.
+
+* **A tile** shows the run's state symbol, its name ("Manual backup" in the
+  window's language for a run with no job) and when; a failed one its
+  localized error. Opened: started, ended, how long, how it started (in
+  words), data read, the result (a success reads "Backup finished." in the
+  window's language rather than the engine's English line; a failure its
+  coded error), and the **Run ID** with **Copy**.
+* **The Run ID** is the id the management server knows the run by: the
+  registry now records the control plane's `run_uuid` (`SetRunUUID`), so
+  the person and their provider name the same run; a standalone run shows
+  the registry's own id. "Run ID" in all three languages; no "Backup Job
+  ID" anywhere.
+* **Run again**, for any finished run, sends the same request: a job's run
+  backs that job up now (`RunJobNow`, the organization's or this
+  computer's, through the handshake); a manual run sends what it was asked
+  to take. The registry now keeps a disk run's targets as asked ("boot",
+  not the resolved device path) and a folder run's exclusions, so the
+  repeat is the same backup; a validation failure records its request too.
+  A run whose job is gone says so.
+* **Run names**: the portal already shows a console run as "Manual backup"
+  with "A person at the machine" as how it started, so no server change.
+* **Tests.** Go: the request (targets, exclusions) and the Run ID survive a
+  restart. Front end: the row mapping (Run ID from `run_uuid`, no backup id,
+  lists always lists), the duration, "Run ID" present and "Backup Job ID"
+  absent in en/fr/es, the opened tile.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

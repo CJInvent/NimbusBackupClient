@@ -47,7 +47,7 @@ export default function BackupScreen({ active, ctx, now, editor, run, jobs, app,
         act={act}
       />
 
-      {jobs.jobHistory.length > 0 && <JobHistory jobHistory={jobs.jobHistory} onRerun={act.handleRerun} />}
+      {jobs.jobHistory.length > 0 && <JobHistory jobHistory={jobs.jobHistory} onRunAgain={act.runAgain} onCopy={act.copyRunId} busy={busy} />}
     </div>
   )
 }

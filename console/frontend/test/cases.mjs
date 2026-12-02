@@ -93,7 +93,10 @@ export const cases = [
   ['ExchangeOptions (logs accumulate)', `${S}/setup/ExchangeOptions.jsx`, { config: { exchange_aware: true }, setConfig: F.noop, ...security }],
   ['MachineSettings (Exchange)', `${S}/setup/MachineSettings.jsx`, { config: { upload_limit_mbps: 20, exchange_aware: true }, setConfig: F.noop, ...security }],
   ['MachineSettings (no Exchange, fr)', `${S}/setup/MachineSettings.jsx`, { config: { upload_limit_mbps: 0 }, setConfig: F.noop, exchangeStatus: { installed: false }, exchangeLogMode: {} }, 'fr'],
-  ['JobHistory', `${S}/history/JobHistory.jsx`, { jobHistory: F.history }],
+  ['JobHistory', `${S}/history/JobHistory.jsx`, { jobHistory: F.history, busy: false }],
+  ['RunTile (open, fr)', `${S}/history/RunTile.jsx`, { run: F.history[0], open: true, busy: false }, 'fr'],
+  ['RunTile (failed manual, open)', `${S}/history/RunTile.jsx`, { run: F.history[1], open: true, busy: false }],
+  ['RunTile (running)', `${S}/history/RunTile.jsx`, { run: F.history[2], open: false, busy: true }],
 
   // restore
   ['SearchPanel running', `${S}/restore/SearchPanel.jsx`, { r: F.restore({ searchRunning: true, searchProgress: { percent: 40, message: 'snapshot 2 of 5' } }) }],
