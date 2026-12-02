@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"controlplane"
+	"controlplane/telemetry"
 	"errors"
 	"fmt"
 	"io"
@@ -465,6 +466,23 @@ var machineStatsFn func(bytesDone, bytesTotal, newChunks, reusedChunks uint64)
 type chunkCounters struct {
 	newChunks    atomic.Uint64
 	reusedChunks atomic.Uint64
+	// doneBase is the bytes of the disks already finished in this run, and
+	// runTotal every target disk's size (0 = not known), so live progress
+	// is the whole machine's rather than restarting per disk.
+	doneBase atomic.Uint64
+	runTotal uint64
+}
+
+// machineTelemetry is the running machine backup's measurements
+// (docs/V4-RUN-TELEMETRY.md), set while the backup lock is held like
+// machineStatsFn; nil when no control plane measures this run.
+var machineTelemetry *telemetry.Run
+
+// since adds the time from t0 to a stage counter; c may be nil.
+func since(c *atomic.Int64, t0 time.Time) {
+	if c != nil {
+		c.Add(int64(time.Since(t0)))
+	}
 }
 
 func uploadWorker(client *pbscommon.PBSClient, counters *chunkCounters, filename string, totalSize uint64, ch chan []byte, readerErr <-chan error, progress func(float64, string)) error {
@@ -511,6 +529,12 @@ func uploadWorker(client *pbscommon.PBSClient, counters *chunkCounters, filename
 
 	CS := MachineChunkState{}
 	CS.Init(newchunk, reusechunk, knownChunks)
+	// Stage timers (docs/V4-RUN-TELEMETRY.md §5.2): atomic adds at points
+	// the loop already visits; no new lock, nothing allocated per chunk.
+	var idleC, hashC, dedupC, uploadC *atomic.Int64
+	if tel := machineTelemetry; tel != nil {
+		idleC, hashC, dedupC, uploadC = &tel.C.WorkerIdleNs, &tel.C.HashNs, &tel.C.DedupNs, &tel.C.UploadNs
+	}
 	wrid, err := client.CreateFixedIndex(pbscommon.FixedIndexCreateReq{
 		ArchiveName: filename,
 		Size:        int64(totalSize),
@@ -538,6 +562,7 @@ func uploadWorker(client *pbscommon.PBSClient, counters *chunkCounters, filename
 		defer func() { errch <- workerErr }()
 		for {
 			var seg PosSeg
+			tIdle := time.Now()
 			select {
 			case <-stop:
 				return
@@ -547,20 +572,27 @@ func uploadWorker(client *pbscommon.PBSClient, counters *chunkCounters, filename
 				}
 				seg = next
 			}
+			since(idleC, tIdle)
+			tHash := time.Now()
 			digest := client.ChunkDigest(seg.Data)
 			shahash := hex.EncodeToString(digest[:])
+			since(hashC, tHash)
 
+			tDedup := time.Now()
 			assignmentMutex.Lock()
 			CS.indexHashData[seg.Pos] = digest[:]
 			digests[int64(seg.Pos)] = digest[:]
 
 			_, exists := knownChunks.GetOrInsert(shahash, true)
 			assignmentMutex.Unlock()
+			since(dedupC, tDedup)
 
 			if exists {
 				reusechunk.Add(1)
 			} else {
+				tUp := time.Now()
 				uploadErr := client.UploadFixedCompressedChunk(wrid, shahash, seg.Data)
+				since(uploadC, tUp)
 				if uploadErr != nil {
 					workerErr = uploadErr
 					return
@@ -589,7 +621,12 @@ func uploadWorker(client *pbscommon.PBSClient, counters *chunkCounters, filename
 				progress(0.1+percent*0.85, "")
 			}
 			if machineStatsFn != nil {
-				machineStatsFn(processedSnapshot, totalSize, newchunk.Load(), reusechunk.Load())
+				// The whole machine's progress: finished disks plus this one.
+				done, of := processedSnapshot, totalSize
+				if counters.runTotal > 0 {
+					done, of = counters.doneBase.Load()+processedSnapshot, counters.runTotal
+				}
+				machineStatsFn(done, of, newchunk.Load(), reusechunk.Load())
 			}
 			// Chunk-cadence diagnostics: one line per 256 chunks (~1 GB).
 			if chunkcountSnapshot%256 == 0 {
@@ -843,6 +880,37 @@ func backupWindowsDisk(ctx context.Context, client *pbscommon.PBSClient, counter
 			close(ch)
 		}
 
+		// This disk's measurements: which device is being read, the read
+		// time of each region (§4), the reader's own stage timers (§5.2).
+		// An unidentifiable device gets no profile; the run still reports.
+		tel := machineTelemetry
+		var regions *telemetry.Regions
+		var readC, blockedC *atomic.Int64
+		if tel != nil {
+			readC, blockedC = &tel.C.ReadNs, &tel.C.ReaderBlockedNs
+			devID := ""
+			if sid, idErr := storagePathID(diskdev); idErr == nil {
+				devID = sid.ID
+			}
+			anyVSS := false
+			for _, P := range parts {
+				anyVSS = anyVSS || P.RequiresVSS
+			}
+			tel.SetDevice(&telemetry.Device{ID: devID, Path: diskdev})
+			regions = tel.AddDisk(devID, total, anyVSS)
+		}
+		timedRead := func(off uint64, read func() (int, error)) (int, error) {
+			t0 := time.Now()
+			n, rerr := read()
+			d := time.Since(t0)
+			if readC != nil {
+				readC.Add(int64(d))
+			}
+			regions.Record(int64(off), n, d, rerr != nil)
+			tel.SetPosition(int64(off) + int64(n))
+			return n, rerr
+		}
+
 		go func() {
 			// Chunk assembly WITHOUT the old append/re-slice churn: `buffer =
 			// append(buffer, ...)` + `buffer = buffer[CHUNK:]` re-copied every
@@ -853,7 +921,9 @@ func backupWindowsDisk(ctx context.Context, client *pbscommon.PBSClient, counter
 			fill := 0
 			send := func(force bool) {
 				if fill == int(pbscommon.PBS_FIXED_CHUNK_SIZE) || (force && fill > 0) {
+					tSend := time.Now()
 					ch <- chunk[:fill]
+					since(blockedC, tSend)
 					chunk = make([]byte, pbscommon.PBS_FIXED_CHUNK_SIZE)
 					fill = 0
 				}
@@ -892,7 +962,9 @@ func backupWindowsDisk(ctx context.Context, client *pbscommon.PBSClient, counter
 							failRead(err)
 							return
 						}
-						nbytes, err := F.Read(block[:min(uint64(len(block)), P.EndByte-pos)])
+						nbytes, err := timedRead(pos, func() (int, error) {
+							return F.Read(block[:min(uint64(len(block)), P.EndByte-pos)])
+						})
 						if err != nil {
 							failRead(fmt.Errorf("raw read at %d failed: %w", pos, err))
 							return
@@ -943,7 +1015,9 @@ func backupWindowsDisk(ctx context.Context, client *pbscommon.PBSClient, counter
 							failRead(err)
 							return
 						}
-						nbytes, err := io.ReadFull(snapshotFile, block[:min(uint64(len(block)), remaining)])
+						nbytes, err := timedRead(pos, func() (int, error) {
+							return io.ReadFull(snapshotFile, block[:min(uint64(len(block)), remaining)])
+						})
 						if err != nil {
 							failRead(fmt.Errorf("snapshot truncated at %d: read %d of %d bytes, %d left of snapshot length %d: %w",
 								pos, nbytes, min(uint64(len(block)), remaining), remaining, l, err))
@@ -1081,6 +1155,25 @@ func RunMachineBackup(opts BackupOptions) error {
 		defer func() { machineStatsFn = nil }()
 	}
 
+	// Measurements for the control plane (nil-safe throughout): eight
+	// pipeline workers, the PBS client's wire-byte counter, and every target
+	// disk's size up front so progress and the ETA cover the whole machine.
+	tel := opts.Telemetry
+	if tel != nil {
+		tel.Workers = 8
+		tel.SetUploadedFunc(func() int64 { return int64(client.UploadedBytes()) })
+		machineTelemetry = tel
+		defer func() { machineTelemetry = nil }()
+	}
+	for _, dev := range opts.BackupDirs {
+		n, lenErr := GetDiskLength(dev)
+		if lenErr != nil || n <= 0 {
+			counters.runTotal = 0
+			break
+		}
+		counters.runTotal += uint64(n)
+	}
+
 	// Encryption, if the gate resolved a key. Same rule as the directory
 	// engine: a failure here fails the backup rather than falling through to
 	// an unencrypted run.
@@ -1149,8 +1242,11 @@ func RunMachineBackup(opts BackupOptions) error {
 			return fail(fmt.Sprintf("Failed to backup PhysicalDrive%d: %v", idx, err))
 		}
 		totalBytes += diskBytes
+		counters.doneBase.Add(uint64(diskBytes))
 	}
 
+	tel.SetPhase(telemetry.PhaseFinalizing)
+	tel.SetDevice(nil)
 	progress(0.95, "Finalizing backup...")
 
 	// BEFORE the manifest — the manifest records the files it has seen, so a

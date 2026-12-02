@@ -1,6 +1,9 @@
 // Package controlplane implements the NimbusControl agent contract
-// (NimbusControl docs/AGENT-API.md, v1). Standard library only.
+// (NimbusControl docs/AGENT-API.md, v1). Standard library only (telemetry is
+// this module's own measuring package).
 package controlplane
+
+import "controlplane/telemetry"
 
 // EnrollRequest — POST /api/agent/v1/enroll (one-time token).
 type EnrollRequest struct {
@@ -224,6 +227,12 @@ type Policy struct {
 	// this must not have its machines contact a third party. Display-only on
 	// the server; see alternate_wan.go.
 	ReportAlternateWAN bool `json:"report_alternate_wan"`
+
+	// RunProgressSeconds is how often a running backup sends a live progress
+	// sample (POST /runs/{uuid}/progress, docs/V4-RUN-TELEMETRY.md §3.3).
+	// The zero value is OFF: an older server that never sends this key never
+	// receives samples it would not accept.
+	RunProgressSeconds int `json:"run_progress_seconds"`
 }
 
 // ManagedJob is one server-defined backup job. Field names mirror
@@ -455,6 +464,13 @@ type RunReport struct {
 	PBSBackupTime *int64 `json:"pbs_backup_time"`
 	ErrorSummary  string `json:"error_summary,omitempty"`
 	LogTail       string `json:"log_tail,omitempty"` // <=16 KB
+
+	// Telemetry is the terminal summary (docs/V4-RUN-TELEMETRY.md §4.3,
+	// §5.4): the run's average speeds, its bottleneck verdict and, for an
+	// image backup, each disk's read profile. omitempty IS right here:
+	// absent means "this client reports none", which an older client, a
+	// failed run and a non-terminal report all honestly are.
+	Telemetry *telemetry.Report `json:"telemetry,omitempty"`
 }
 
 // RunEvent — POST /api/agent/v1/runs/{uuid}/events. One granular milestone

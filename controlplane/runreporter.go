@@ -4,6 +4,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"controlplane/telemetry"
 )
 
 // RunReporter tracks one backup run's lifecycle and posts phase changes.
@@ -102,6 +104,8 @@ type RunTotals struct {
 	// had. Their sum is the run's chunk count.
 	ChunksNew    int64
 	ChunksReused int64
+	// Telemetry is the run's terminal measurement summary, or nil.
+	Telemetry *telemetry.Report
 }
 
 // NewRun starts tracking a run. backupType: "directory" | "machine".
@@ -173,6 +177,7 @@ func i64(v int64) *int64 { return &v }
 func (t RunTotals) into(rep *RunReport) {
 	rep.BytesTotal, rep.BytesUploaded = i64(t.BytesTotal), i64(t.BytesUploaded)
 	rep.ChunksNew, rep.ChunksReused = i64(t.ChunksNew), i64(t.ChunksReused)
+	rep.Telemetry = t.Telemetry
 }
 
 func (r *RunReporter) Preparing() { r.post(StatusPreparing, nil) }
@@ -359,4 +364,87 @@ func clipHead(s string, n int) string {
 		cut--
 	}
 	return s[:cut] + ell
+}
+
+// ProgressTimeout bounds one progress sample's POST (§3.3): a sample that has
+// to wait is stale on arrival, so it is dropped rather than retried.
+const ProgressTimeout = 5 * time.Second
+
+// progressFloor and progressOffWait are the cadence floor and how often an
+// "off" cadence is looked at again. Variables only so tests need not wait.
+var (
+	progressUnit    = time.Second
+	progressFloor   = 5 * time.Second
+	progressOffWait = 30 * time.Second
+)
+
+// StartProgress sends the run's live samples (docs/V4-RUN-TELEMETRY.md §3.3)
+// from its own goroutine, never behind the reporter's queue, until the
+// returned stop is called or the run reports a terminal state. cadence is
+// read before every send (the check-in may change it; 0 = off, floor 5 s);
+// the server's answer may lower it for this run. A failure drops the sample
+// and is logged at most once: telemetry never costs a backup.
+func (r *RunReporter) StartProgress(run *telemetry.Run, cadence func() int) (stop func()) {
+	if r == nil || run == nil || cadence == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		override := 0
+		warned := false
+		for {
+			secs := cadence()
+			if override > 0 {
+				secs = override
+			}
+			wait := time.Duration(secs) * progressUnit
+			if secs <= 0 {
+				wait = progressOffWait // off: look again later, send nothing
+			} else if wait < progressFloor {
+				wait = progressFloor
+			}
+			select {
+			case <-done:
+				return
+			case <-time.After(wait):
+			}
+			r.mu.Lock()
+			term := r.terminal
+			r.mu.Unlock()
+			if term {
+				return
+			}
+			if secs <= 0 {
+				continue
+			}
+			res, err := r.c.PostRunProgress(r.base.RunUUID, run.Sample(time.Now()))
+			if err != nil {
+				if !warned {
+					logf(LogWarn, "run %s: live progress not delivered (dropped, the backup is unaffected): %v", r.base.RunUUID, err)
+					warned = true
+				}
+				continue
+			}
+			if res.ProgressSeconds > 0 {
+				override = res.ProgressSeconds
+			}
+		}
+	}()
+	return func() { once.Do(func() { close(done) }) }
+}
+
+// SendProgressNow sends one sample at once (a phase change, §3.3), with the
+// same drop-on-failure rule.
+func (r *RunReporter) SendProgressNow(run *telemetry.Run, cadence func() int) {
+	if r == nil || run == nil || cadence == nil || cadence() <= 0 {
+		return
+	}
+	r.mu.Lock()
+	term := r.terminal
+	r.mu.Unlock()
+	if term {
+		return
+	}
+	go func() { _, _ = r.c.PostRunProgress(r.base.RunUUID, run.Sample(time.Now())) }()
 }

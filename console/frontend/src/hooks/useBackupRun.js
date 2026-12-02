@@ -102,13 +102,17 @@ export default function useBackupRun(showStatus, setJobHistory) {
       const elapsed = Math.max(0, (serverNow - startTime) / 1000)
       const done = run.bytes_done || 0
       const total = run.bytes_total || 0
-      const byteRate = elapsed > 3 && done > 0 ? done / elapsed : 0
-      // Padded x1.15 and rendered as ">=", same as the event path: the whole
-      // disk must be READ however much of it is reused, so an estimate that
-      // errs should err high.
-      const eta = byteRate > 0 && total > done
-        ? Math.round(((total - done) / byteRate) * 1.15)
-        : null
+      // The service's sampler measures the read rate and the ETA (the same
+      // numbers the portal shows: docs/V4-RUN-TELEMETRY.md §6.1 item 8).
+      // The average below is only a fallback for a service too old to send
+      // them; a missing ETA stays missing rather than becoming a guess.
+      const measured = typeof run.read_bps === 'number'
+      const byteRate = measured
+        ? run.read_bps
+        : (elapsed > 3 && done > 0 ? done / elapsed : 0)
+      const eta = measured
+        ? (typeof run.eta_seconds === 'number' ? run.eta_seconds : null)
+        : (byteRate > 0 && total > done ? Math.round(((total - done) / byteRate) * 1.15) : null)
 
       setBackupStats(prev => ({
         ...prev,

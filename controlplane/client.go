@@ -3,6 +3,7 @@ package controlplane
 import (
 	"bytes"
 	"context"
+	"controlplane/telemetry"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
@@ -185,6 +186,30 @@ func (c *Client) ReportRun(r RunReport) error {
 // never a replacement for it.
 func (c *Client) PostRunEvent(runUUID string, ev RunEvent) error {
 	return c.post("/api/agent/v1/runs/"+runUUID+"/events", ev, nil, true)
+}
+
+// ProgressResult is the server's answer to a progress sample.
+type ProgressResult struct {
+	Applied         bool `json:"applied"`
+	ProgressSeconds int  `json:"progress_seconds,omitempty"`
+}
+
+// PostRunProgress sends one live sample (POST /api/agent/v1/runs/{uuid}/
+// progress). ONE attempt, bounded by ProgressTimeout: a late sample is worth
+// nothing, and the backup must never wait on it.
+func (c *Client) PostRunProgress(runUUID string, p *telemetry.Progress) (ProgressResult, error) {
+	var out ProgressResult
+	if p == nil {
+		return out, nil
+	}
+	body, err := json.Marshal(p)
+	if err != nil {
+		return out, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), ProgressTimeout)
+	defer cancel()
+	err = c.onceCtx(ctx, "/api/agent/v1/runs/"+runUUID+"/progress", body, &out, true)
+	return out, err
 }
 
 // PostCommandResult completes a command (idempotence contract: only 'sent'
