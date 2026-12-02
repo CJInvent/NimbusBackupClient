@@ -33,7 +33,7 @@ export default function RestoreSource({ r, pbsServers, defaultPBSID, hostname })
             type="text"
             value={r.restoreBackupId || hostname}
             onChange={(e) => r.setRestoreBackupId(e.target.value)}
-            placeholder={hostname || "hostname ou ID personnalisé"}
+            placeholder={hostname || t('restoreSourcePlaceholder')}
           />
         </div>
       </div>

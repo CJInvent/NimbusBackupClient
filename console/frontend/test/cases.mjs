@@ -18,6 +18,8 @@ const image = { selectedSnapshot: F.volumeSnap, snapshotMeta: null, imageDisk: '
 export const cases = [
   // frame
   ['Header', `${S}/frame/Header.jsx`, {}],
+  ['FontChoice (default)', '/src/components/FontChoice.jsx', { value: 'default', onChange: F.noop }],
+  ['FontChoice (easy-read, fr)', '/src/components/FontChoice.jsx', { value: 'easyread', onChange: F.noop }, 'fr'],
   ['Header (managed, branded)', `${S}/frame/Header.jsx`, { brand: F.brand }],
   ['Header (managed, fr)', `${S}/frame/Header.jsx`, { brand: F.brand }, 'fr'],
   ['OrgSuspendedBanner', `${S}/frame/OrgSuspendedBanner.jsx`, { cpStatus: { org_suspended: true } }],

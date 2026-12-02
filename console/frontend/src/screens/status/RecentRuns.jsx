@@ -1,5 +1,6 @@
 import { useTranslation } from '../../i18n/i18nContext'
-import { fmtDuration, fmtWhen, rollupByDay } from './statusFormat'
+import { fmtDuration, rollupByDay } from './statusFormat'
+import { formatDateTime } from '../../lib/format'
 
 // A machine backing up hourly has ~168 runs in a week. The table shows a
 // per-day rollup with the worst outcome of each day, and the most recent runs
@@ -7,7 +8,7 @@ import { fmtDuration, fmtWhen, rollupByDay } from './statusFormat'
 const DETAIL_ROWS = 10
 
 export default function RecentRuns({ recent }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const days = rollupByDay(recent)
   const detail = recent.slice(0, DETAIL_ROWS)
   return (
@@ -44,7 +45,7 @@ export default function RecentRuns({ recent }) {
           <tbody>
             {detail.map(r => (
               <tr key={r.run_id}>
-                <td>{fmtWhen(r.started_at)}</td>
+                <td>{formatDateTime(r.started_at, language)}</td>
                 <td>{r.job_name || r.backup_id || '—'}</td>
                 <td>{r.trigger || '—'}</td>
                 <td>{r.state !== 'done'

@@ -1,9 +1,10 @@
 import { useTranslation } from '../../i18n/i18nContext'
+import { formatDateTime } from '../../lib/format'
 
 // The control server this machine reports to: its state, and the form that
 // sets the address, the one-time enrollment token and the fingerprint.
 export default function ControlServerCard({ cpStatus, cpForm, setCpForm, onSave }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return (
     <div className="card" style={{marginTop: '16px'}}>
       <label style={{fontWeight: 'bold'}}>{t('controlServerSection')}</label>
@@ -16,7 +17,7 @@ export default function ControlServerCard({ cpStatus, cpForm, setCpForm, onSave 
             {cpStatus.connected ? t('controlServerConnected') : t('controlServerDisconnected')}
             {cpStatus.enrolled ? ` · ${t('controlServerAgentId')} ${cpStatus.agent_id}` : ` · ${t('controlServerNotEnrolled')}`}
           </span>
-          {cpStatus.last_checkin && <span className="hint-text">{t('controlServerLastCheckin')}: {new Date(cpStatus.last_checkin).toLocaleString()}</span>}
+          {cpStatus.last_checkin && <span className="hint-text">{t('controlServerLastCheckin')}: {formatDateTime(cpStatus.last_checkin, language)}</span>}
           {!cpStatus.connected && cpStatus.last_error && <span className="hint-text">{cpStatus.last_error}</span>}
         </div>
       )}

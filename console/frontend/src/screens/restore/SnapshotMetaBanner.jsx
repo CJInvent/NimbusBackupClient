@@ -17,11 +17,11 @@ export default function SnapshotMetaBanner({ snapshotMeta }) {
       columnGap: '12px',
       rowGap: '4px'
     }}>
-      <strong>{t('metaOriginalPath') || 'Source d\'origine'}</strong>
+      <strong>{t('metaOriginalPath')}</strong>
       <span style={{fontFamily: 'monospace'}}>{snapshotMeta.original_path || '—'}</span>
-      <strong>{t('metaHostname') || 'Machine'}</strong>
+      <strong>{t('metaHostname')}</strong>
       <span>{snapshotMeta.hostname || '—'}{snapshotMeta.os ? ` (${snapshotMeta.os})` : ''}{snapshotMeta.vss_used ? ' · VSS' : ''}</span>
-      <strong>{t('metaBackupTime') || 'Sauvegardé le'}</strong>
+      <strong>{t('metaBackupTime')}</strong>
       <span>{snapshotMeta.backup_time || '—'}{snapshotMeta.client_version ? ` · client ${snapshotMeta.client_version}` : ''}</span>
     </div>
   )

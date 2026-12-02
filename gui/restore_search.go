@@ -219,7 +219,7 @@ func SearchFilesInline(opts SearchOptions) (*api.SearchResult, error) {
 		}
 		if opts.OnProgress != nil {
 			opts.OnProgress(float64(i)/float64(denom),
-				fmt.Sprintf("Recherche dans %s (%s) — %d/%d", tg.backupID, tg.at.Format("2006-01-02 15:04"), i+1, len(targets)))
+				fmt.Sprintf("%s :: %s (%s) %d/%d", msgSearching, tg.backupID, tg.at.Format("2006-01-02 15:04"), i+1, len(targets)))
 		}
 
 		ropts := RestoreOptions{
@@ -300,7 +300,7 @@ func SearchFilesInline(opts SearchOptions) (*api.SearchResult, error) {
 	}
 
 	if opts.OnProgress != nil {
-		opts.OnProgress(1.0, fmt.Sprintf("Done: %d result(s)", len(result.Hits)))
+		opts.OnProgress(1.0, fmt.Sprintf("%s :: %d", msgSearchFinish, len(result.Hits)))
 	}
 	writeBackupLog(fmt.Sprintf("Search done: %d hits, %d searched, %d assembled, %d skipped, truncated=%v cancelled=%v",
 		len(result.Hits), result.SnapshotsSearched, result.SnapshotsAssembled, result.SnapshotsSkipped, result.Truncated, result.Cancelled))

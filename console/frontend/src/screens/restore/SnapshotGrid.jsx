@@ -1,9 +1,10 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { isVolumeSnapshot } from '../../lib/snapshots'
+import { formatDateTime, fromUnix } from '../../lib/format'
 
 // The snapshots found for the backup ID, one card each.
 export default function SnapshotGrid({ r }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return (
     <div style={{marginTop: '20px'}}>
       <h3>{t('availableSnapshots')}</h3>
@@ -19,7 +20,7 @@ export default function SnapshotGrid({ r }) {
                 className={'card selectable' + (isActive ? ' nc-selected' : '')}
                 onClick={() => r.handleSelectSnapshot(snap)}
               >
-                <h3>📸 {snap.time}</h3>
+                <h3>📸 {formatDateTime(fromUnix(snap.unix), language)}</h3>
                 <p style={{color: 'var(--nc-text-dim)', fontSize: '14px', marginTop: '5px'}}>
                   {snap.backup_id}<br/>
                   {isVolumeSnapshot(snap)

@@ -1,9 +1,9 @@
 import { useTranslation } from '../../i18n/i18nContext'
-import { formatBytes } from '../../lib/format'
+import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
 
 // What a search found, each hit with "Restore this".
 export default function SearchResults({ r }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const searchResult = r.searchResult
   return (
     <div style={{marginTop: '14px'}}>
@@ -54,7 +54,7 @@ export default function SearchResults({ r }) {
                   {hit.origin_path || hit.path}
                 </div>
                 <div style={{color: 'var(--nc-text-dim)', fontSize: '11px'}}>
-                  {hit.backup_id} · {new Date(hit.snapshot_time * 1000).toLocaleString()}
+                  {hit.backup_id} · {formatDateTime(fromUnix(hit.snapshot_time), language)}
                   {hit.is_dir ? '' : ` · ${formatBytes(hit.size)}`}
                 </div>
               </div>

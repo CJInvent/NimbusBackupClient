@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Dropdown from './Dropdown'
 import { useTranslation } from '../i18n/i18nContext'
+import FontChoice from './FontChoice'
+import { storedFont, saveFont, applyFont } from '../lib/font'
 
 const THEME_KEY = 'nimbus.theme'
 const ACCENT_KEY = 'nimbus.accent'
@@ -42,10 +44,12 @@ export default function HeaderControls() {
   const [theme, setThemeState] = useState(() => localStorage.getItem(THEME_KEY) || 'auto')
   const [accent, setAccentState] = useState(() => localStorage.getItem(ACCENT_KEY) || 'orange')
   const [fontSize, setFontSizeState] = useState(() => localStorage.getItem(FONTSIZE_KEY) || 'small')
+  const [font, setFontState] = useState(storedFont)
 
   useEffect(() => { applyTheme(theme) }, [theme])
   useEffect(() => { applyAccent(accent) }, [accent])
   useEffect(() => { applyFontSize(fontSize) }, [fontSize])
+  useEffect(() => { applyFont(font) }, [font])
 
   const setTheme = (v) => {
     setThemeState(v)
@@ -103,9 +107,11 @@ export default function HeaderControls() {
   ]
 
   const languageOptions = [
-    { value: 'fr', label: 'Français', icon: '🇫🇷' },
-    { value: 'en', label: 'English',  icon: '🇬🇧' },
-    { value: 'es', label: 'Español',  icon: '🇪🇸' },
+    // Each language in its own name (a reader of it finds it); no flags: a
+    // flag is a country, not a language (V4-GUI-AUDIT Appendix B).
+    { value: 'fr', label: 'Français' }, // i18n-ok: a language's own name
+    { value: 'en', label: 'English' },
+    { value: 'es', label: 'Español' }, // i18n-ok: a language's own name
   ]
 
   return (
@@ -123,6 +129,7 @@ export default function HeaderControls() {
         onChange={setFontSize}
         ariaLabel={t('fontSizeLabel')}
         renderTrigger={(sel) => sel?.icon}
+        footer={<FontChoice value={font} onChange={(v) => { setFontState(v); saveFont(v) }} />}
       />
       <Dropdown
         value={language}

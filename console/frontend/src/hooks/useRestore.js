@@ -1,3 +1,4 @@
+import { localizeMessage } from '../lib/messages'
 import { useEffect, useMemo } from 'react'
 import { EventsOn } from '../lib/bindings'
 import useRestoreState from './useRestoreState'
@@ -73,7 +74,7 @@ export default function useRestore({ t, showStatus, config, hostname, systemInfo
   useEffect(() => {
     if (!EventsOn) return
     const unsub = EventsOn('search:progress', (data) => {
-      s.setSearchProgress({ percent: Math.round((data.percent || 0) * 100), message: data.message || '' })
+      s.setSearchProgress({ percent: Math.round((data.percent || 0) * 100), message: localizeMessage(t, data.message || '') })
     })
     return () => { if (unsub) unsub() }
   }, [])

@@ -43,7 +43,7 @@ export default function makeImageActions(r, { showStatus, t }) {
       // The Go binding isn't present — surface it unmistakably rather than
       // silently doing nothing (this is what "the button does nothing" looked
       // like: an early return with no feedback).
-      const msg = '❌ ' + (t('volumeBindingMissing') || 'Image browsing is unavailable in this build (backend method not found).')
+      const msg = '❌ ' + t('volumeBindingMissing')
       showStatus(msg, 'error')
       try { window.alert(msg) } catch (e) { /* no-op */ }
       return
@@ -77,7 +77,7 @@ export default function makeImageActions(r, { showStatus, t }) {
       if (entries.length === 0) {
         // Succeeded but empty — say so explicitly instead of snapping back to
         // the disk list, which reads as "nothing happened".
-        showStatus('⚠️ ' + (t('volumeEmptyTree') || 'No files found on this partition.'), 'info')
+        showStatus('⚠️ ' + t('volumeEmptyTree'), 'info')
       } else {
         showStatus(`✅ ${entries.length} ${t('entriesLoaded')}`, 'success')
       }

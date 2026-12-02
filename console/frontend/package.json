@@ -9,10 +9,11 @@
     "i18n-audit": "node scripts/i18n-audit.mjs",
     "prebuild": "node scripts/i18n-audit.mjs && node scripts/vendor-audit.mjs",
     "postbuild": "node scripts/check-dist.mjs",
-    "test": "node scripts/vendor-audit.mjs && node --test test/render.test.mjs test/history.test.mjs test/vendor.test.mjs",
+    "test": "node scripts/vendor-audit.mjs && node --test test/render.test.mjs test/history.test.mjs test/vendor.test.mjs test/i18n-audit.test.mjs test/font.test.mjs",
     "vendor-audit": "node scripts/vendor-audit.mjs"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
     "@fontsource/opendyslexic": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

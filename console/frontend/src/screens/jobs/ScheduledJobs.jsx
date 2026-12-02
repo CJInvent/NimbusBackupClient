@@ -18,7 +18,7 @@ export default function ScheduledJobs({ scheduledJobs, onEdit, onDelete }) {
             <div>
               <strong>{job.name}</strong>
               <div style={{fontSize: '14px', color: 'var(--nc-text-dim)', marginTop: '5px'}}>
-                ⏰ {job.scheduleTime} {job.runAtStartup && '• 🚀 Au démarrage'}
+                ⏰ {job.scheduleTime} {job.runAtStartup && `• 🚀 ${t('jobRunsAtStartup')}`}
               </div>
               <div style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginTop: '3px'}}>
                 📁 {job.backupDirs.join(', ')}

@@ -1,9 +1,10 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { localizeMessage } from '../../lib/messages'
+import { formatDateTime } from '../../lib/format'
 
 // The six most recent runs, with Run again on a failed one.
 export default function JobHistory({ jobHistory, onRerun }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return (
     <div className="card" style={{marginTop: '30px'}}>
       <h3 style={{marginTop: 0}}>📜 {t('backupHistory')}</h3>
@@ -25,7 +26,7 @@ export default function JobHistory({ jobHistory, onRerun }) {
                   <strong>{job.name}</strong>
                 </div>
                 <div style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginTop: '5px', marginLeft: '30px'}}>
-                  🕐 {new Date(job.timestamp).toLocaleString('fr-FR')}
+                  🕐 {formatDateTime(job.timestamp, language)}
                 </div>
                 {job.message && (
                   <div style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginTop: '5px', marginLeft: '30px'}}>

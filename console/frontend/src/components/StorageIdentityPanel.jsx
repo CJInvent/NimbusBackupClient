@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from '../i18n/i18nContext'
+import { formatBytes } from '../lib/format'
 
 // onApprove reaches the service (useMachineContext.approveStorage); the panel
 // only renders (docs/V4-GUI-AUDIT.md section 4.11).
 export default function StorageIdentityPanel({ status, onApprove, readOnly = false }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const [selected, setSelected] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -37,12 +38,12 @@ export default function StorageIdentityPanel({ status, onApprove, readOnly = fal
         <label>
           {!status.joined && !readOnly && <input type="checkbox" checked={selected.includes(target)} disabled={busy}
             onChange={e => setSelected(e.target.checked ? [...selected, target] : selected.filter(v => v !== target))} />}
-          {d.boot ? t('storageBoot') : t('storageDevice')} {d.model ? d.model + ' · ' : ''}{Number(d.size_bytes).toLocaleString()} B
+          {d.boot ? t('storageBoot') : t('storageDevice')} {d.model ? d.model + ' · ' : ''}{formatBytes(d.size_bytes)}
         </label>
         <details><summary>{t('storageEvidence')}</summary>
           <p>{d.identity_strength === 'strong' ? t('storageIdentityStrong') : d.identity_strength === 'weak' ? t('storageIdentityWeak') : t('storageIdentityNone')}</p>
           <p><code>{d.id}</code></p>
-          <p><code>{d.disk_id}</code></p><p><code>{d.path}</code> · {t('size')}: {Number(d.size_bytes).toLocaleString()}</p>
+          <p><code>{d.disk_id}</code></p><p><code>{d.path}</code> · {t('size')}: {formatBytes(d.size_bytes)}</p>
           {(d.partitions || []).map(p => <p key={p.id}><code>{p.id}</code></p>)}
         </details>
       </div>

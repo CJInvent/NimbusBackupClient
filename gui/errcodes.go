@@ -56,4 +56,10 @@ const (
 	// the local API skipped it.
 	errDestPathInvalid    = "[NB-3013] destination path refused"
 	errServerNameRequired = "[NB-1008] PBS server name required"
+	// Shown in the console with the id after " :: " (localizeMessage).
+	errServerNotFound = "[NB-1012] PBS server not found"
+	// The file search's progress line: a code and its figures, worded by the
+	// console in the window's language (docs/V4-GUI-AUDIT.md Appendix B).
+	msgSearching    = "[NB-3014] searching"
+	msgSearchFinish = "[NB-3015] search finished"
 )
