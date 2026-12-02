@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3, S3b, S4 and
-S5 are built (`feat/v4-finish-client`; section 5, "S3 as built" to "S5 as
-built"). S6 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S6 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S6 as built").
+S7 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -852,6 +852,26 @@ the installer and the metadata; the console speaks for the MSP.
 * **Taken from S6:** a managed machine has no Setup tab any more (it is not
   in `tabsFor`). S6 keeps the standalone form's reduction and 3.4's
   management-server card.
+
+**S6 as built (2026-12-02).** Setup is a standalone machine's tab only
+(S5 took it away from managed machines).
+
+* **Management server (3.4).** Titled "Management server", with what it is
+  for; the address and the one-time enrollment token, the fingerprint under
+  Advanced; a connection line only once an address is set, its error
+  localized. No agent id. Once enrolled the machine is managed and the tab
+  is gone, so nothing here can change an enrolled identity.
+* **Backup storage (3.5, Q2).** One server: name, address, "API token ID",
+  secret (the French "keep the current token" placeholder is a key now),
+  datastore; namespace and fingerprint under Advanced. No Server ID (still
+  generated from the name), no description, no "Multi-PBS" box. The
+  configured server is a tile (test, edit, delete), and the form shows only
+  while there is none or one is being edited. An older configuration holding
+  more than one keeps a tile each and "Use for backups" in place of the
+  default star.
+* 31 catalog keys the old forms and table used are gone.
+* **Left for S7:** the delete confirmation and the certificate pin prompt are
+  still native dialogs; S7 replaces every one.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its
