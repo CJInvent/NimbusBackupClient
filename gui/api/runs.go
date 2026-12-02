@@ -105,6 +105,14 @@ type Run struct {
 	ReusedChunks uint64 `json:"reused_chunks"`
 	FailedChunks uint64 `json:"failed_chunks"`
 
+	// The run's measured rates and estimate, from the same sampler the
+	// control plane receives (docs/V4-RUN-TELEMETRY.md §6.1 item 8), so the
+	// machine and the portal cannot disagree. Nil until measured; a nil ETA
+	// means not yet estimable (the console shows none rather than a guess).
+	ReadBps    *int64 `json:"read_bps,omitempty"`
+	UploadBps  *int64 `json:"upload_bps,omitempty"`
+	EtaSeconds *int64 `json:"eta_seconds,omitempty"`
+
 	Success bool   `json:"success"`
 	Error   string `json:"error,omitempty"`
 
@@ -243,6 +251,17 @@ func (r *RunRegistry) Stats(runID string, bytesDone, bytesTotal, newChunks, reus
 	run.BytesTotal = bytesTotal
 	run.NewChunks = newChunks
 	run.ReusedChunks = reusedChunks
+}
+
+// Live records the sampler's current rates and ETA for a running run.
+func (r *RunRegistry) Live(runID string, readBps, uploadBps, etaSeconds *int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	run, ok := r.runs[runID]
+	if !ok || run.State == RunDone {
+		return
+	}
+	run.ReadBps, run.UploadBps, run.EtaSeconds = readBps, uploadBps, etaSeconds
 }
 
 // SetBackupID fills in the backup id once the engine has resolved it — the
