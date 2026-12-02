@@ -5,11 +5,11 @@ export default function ScheduleOptions({ editingJobId, scheduleTime, setSchedul
   const { t } = useTranslation()
   return (
     <div className="card" style={{marginTop: '20px', padding: '20px'}}>
-      <h3 style={{marginTop: 0}}>⏰ {t('schedulingConfig')}</h3>
+      <h3 style={{marginTop: 0}}>{t('schedulingConfig')}</h3>
 
       {editingJobId && (
         <div className="info-box" style={{backgroundColor: 'var(--nc-warn-bg)', borderColor: 'var(--nc-warn-border)', marginBottom: '15px'}}>
-          ✏️ <strong>{t('editMode')}</strong> - {t('editModeText')}
+           <strong>{t('editMode')}</strong> - {t('editModeText')}
         </div>
       )}
 
@@ -31,12 +31,12 @@ export default function ScheduleOptions({ editingJobId, scheduleTime, setSchedul
             onChange={(e) => setRunAtStartup(e.target.checked)}
             style={{width: '20px', height: '20px', cursor: 'pointer'}}
           />
-          <span>🚀 {t('runAtStartup')}</span>
+          <span>{t('runAtStartup')}</span>
         </label>
       </div>
 
       <div className="info-box" style={{backgroundColor: 'color-mix(in srgb, var(--nc-accent) 8%, var(--nc-panel-head))'}}>
-        💡 {t('schedulingInfo')} <strong>{scheduleTime}</strong>
+         {t('schedulingInfo')} <strong>{scheduleTime}</strong>
         {runAtStartup && <><br/>{t('andAtStartup')}</>}
       </div>
     </div>

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from './i18n/i18nContext'
 import StorageIdentityPanel from './components/StorageIdentityPanel'
 import PathPicker from './components/PathPicker'
+import Dialog from './components/Dialog'
 
-import useStatusMessage from './hooks/useStatusMessage'
+import useNotices from './hooks/useNotices'
+import useDialog from './hooks/useDialog'
 import useControlServerForm from './hooks/useControlServerForm'
 import useMachineContext from './hooks/useMachineContext'
 import useAppData from './hooks/useAppData'
@@ -28,6 +30,7 @@ import OrgSuspendedBanner from './screens/frame/OrgSuspendedBanner'
 import ReleaseBanners from './screens/frame/ReleaseBanners'
 import SecurityWarnings from './screens/frame/SecurityWarnings'
 import Tabs from './screens/frame/Tabs'
+import Notice from './screens/frame/Notice'
 import LockedView from './screens/status/LockedView'
 import StatusPanel from './screens/status/StatusPanel'
 import { ServiceDown, Enrolling, SetupPanel } from './screens/status/StateScreens'
@@ -43,7 +46,8 @@ import AboutScreen from './screens/about/AboutScreen'
 function App() {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState('status')
-  const { status, showStatus } = useStatusMessage(t)
+  const { notice, notify } = useNotices(t)
+  const dlg = useDialog()
   const cpf = useControlServerForm()
   const { cpStatus, setCpStatus, readOnly, approveStorage, serviceUp } = useMachineContext(cpf.prefill)
   const ctx = machineContext({ cpStatus, readOnly, serviceUp })
@@ -54,22 +58,22 @@ function App() {
   const security = useSecurity()
   const servers = usePbsServers()
   const jobs = useScheduler()
-  const run = useBackupRun(showStatus, jobs.setJobHistory)
+  const run = useBackupRun(notify, jobs.setJobHistory, t)
   const pick = usePicker()
   const r = useRestore({
-    t, showStatus, config: app.config, hostname: app.hostname, systemInfo: app.systemInfo,
-    defaultPBSID: servers.defaultPBSID, openPicker: pick.openPicker,
+    t, notify, config: app.config, hostname: app.hostname, systemInfo: app.systemInfo,
+    defaultPBSID: servers.defaultPBSID, openPicker: pick.openPicker, ask: dlg.ask,
   })
 
-  const srv = { ...servers, ...makeServerActions(servers, showStatus, t) }
+  const srv = { ...servers, ...makeServerActions(servers, notify, t, dlg.ask) }
   const cp = {
     cpStatus, cpForm: cpf.cpForm, setCpForm: cpf.setCpForm,
-    saveControlServer: makeSaveControlServer({ cpForm: cpf.cpForm, setCpForm: cpf.setCpForm, setCpStatus }, showStatus, t),
+    saveControlServer: makeSaveControlServer({ cpForm: cpf.cpForm, setCpForm: cpf.setCpForm, setCpStatus }, notify, t),
   }
   const act = {
-    ...makeBackupActions({ f, run, jobs, app }, showStatus, t),
-    ...makeJobActions({ f, jobs, app, setActiveTab }, showStatus, t),
-    ...makeHistoryActions({ f, app }, showStatus, t),
+    ...makeBackupActions({ f, run, jobs, app }, notify, t),
+    ...makeJobActions({ f, jobs, app, setActiveTab }, notify, t),
+    ...makeHistoryActions({ f, app }, notify, t),
   }
 
   // null means "not asked yet" — render nothing rather than flashing the full
@@ -94,6 +98,8 @@ function App() {
       <ReleaseBanners status={cpStatus} />
       <StorageIdentityPanel status={cpStatus?.storage_identity} onApprove={approveStorage} />
 
+      <Dialog dialog={dlg.dialog} onAnswer={dlg.answer} />
+
       {pick.picker && (
         <PathPicker
           mode={pick.picker.mode}
@@ -110,15 +116,16 @@ function App() {
         <SecurityWarnings warnings={security.securityWarnings} />
 
         <Tabs tabs={tabs} activeTab={tab} onSelect={setActiveTab} />
+        <Notice notice={notice} onDismiss={notify.dismiss} />
 
         <div className={`tab-content ${tab === 'status' ? 'active' : ''}`}>
           {ctx.standalone && <SetupPanel onSetup={() => setActiveTab('setup')} />}
           {tab === 'status' && <StatusPanel version={app.appVersion} hostname={app.hostname} managed={ctx.managed} />}
         </div>
 
-        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} status={status} />}
+        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} />}
 
-        <BackupScreen active={tab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} status={status} />
+        <BackupScreen active={tab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} />
 
         {tabs.includes('restore') && <RestoreScreen
           active={tab === 'restore'}
@@ -127,7 +134,6 @@ function App() {
           defaultPBSID={servers.defaultPBSID}
           hostname={app.hostname}
           systemInfo={app.systemInfo}
-          status={status}
         />}
 
         <AboutScreen active={tab === 'about'} appVersion={app.appVersion} brand={brand} />

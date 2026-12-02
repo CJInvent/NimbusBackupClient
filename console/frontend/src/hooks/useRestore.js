@@ -10,7 +10,7 @@ import makeRestoreActions from '../screens/restore/restoreActions'
 
 // The restore model: state (useRestoreState), what is derived from it, the
 // events it listens to, and its handlers. The restore screen renders it.
-export default function useRestore({ t, showStatus, config, hostname, systemInfo, defaultPBSID, openPicker }) {
+export default function useRestore({ t, notify, config, hostname, systemInfo, defaultPBSID, openPicker, ask }) {
   const s = useRestoreState()
 
   // Default the backup ID to look up to this machine's.
@@ -62,7 +62,7 @@ export default function useRestore({ t, showStatus, config, hostname, systemInfo
     })
     const unsubC = EventsOn('restore:complete', (data) => {
       s.setRestoreLoading(false)
-      showStatus(data.success ? `✅ ${data.message}` : `❌ ${data.message}`, data.success ? 'success' : 'error')
+      if (data.success) notify.ok(data.message); else notify.error(data.message)
     })
     return () => {
       if (unsubP) unsubP()
@@ -167,7 +167,7 @@ export default function useRestore({ t, showStatus, config, hostname, systemInfo
   const entrySize = (entry) => entry.is_dir ? (dirSizes.get(entry.path) || 0) : (entry.size || 0)
 
   const r = { ...s, selectionBytes, restoreMatrix, entrySize }
-  const ctx = { showStatus, t, hostname, openPicker }
+  const ctx = { notify, t, hostname, openPicker, ask }
   const snaps = makeSnapshotActions(r, ctx)
   return {
     ...r,

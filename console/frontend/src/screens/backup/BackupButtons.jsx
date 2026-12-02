@@ -8,8 +8,8 @@ export default function BackupButtons({ backupMode, progress, editingJobId, onSt
       {!(backupMode === 'oneshot' && progress > 0 && progress < 100) && (
         <button className="btn" onClick={onStart}>
           {backupMode === 'oneshot'
-            ? `🚀 ${t('startBackup')}`
-            : (editingJobId ? `✏️ ${t('updateSchedule')}` : `💾 ${t('saveSchedule')}`)
+            ? t('startBackup')
+            : (editingJobId ? t('updateSchedule') : t('saveSchedule'))
           }
         </button>
       )}
@@ -18,7 +18,7 @@ export default function BackupButtons({ backupMode, progress, editingJobId, onSt
       )}
       {backupMode === 'scheduled' && editingJobId && (
         <button className="btn btn-secondary" onClick={onCancelEdit}>
-          ✖️ {t('cancel')}
+           {t('cancel')}
         </button>
       )}
     </>

@@ -3,14 +3,14 @@ import { parseDateToUnix } from '../../lib/format'
 
 // File search across snapshots, and opening a hit. selectSnapshot is the
 // snapshot actions' handleSelectSnapshot.
-export default function makeSearchActions(r, { showStatus, t, hostname }, selectSnapshot) {
+export default function makeSearchActions(r, { notify, t, hostname }, selectSnapshot) {
   const handleSearch = async () => {
     if (!SearchFiles) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
     if (!r.searchQuery.trim()) {
-      showStatus('❌ ' + t('searchQueryRequired'), 'error')
+      notify.error(t('searchQueryRequired'))
       return
     }
     const prefix = (r.restoreBackupId || hostname || '').trim()
@@ -29,9 +29,9 @@ export default function makeSearchActions(r, { showStatus, t, hostname }, select
       )
       r.setSearchResult(res)
       const n = (res && res.hits) ? res.hits.length : 0
-      showStatus(`✅ ${t('searchDone').replace('{n}', n)}`, 'success')
+      notify.ok(t('searchDone').replace('{n}', n))
     } catch (err) {
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     } finally {
       r.setSearchRunning(false)
     }

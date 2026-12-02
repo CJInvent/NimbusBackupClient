@@ -13,7 +13,7 @@ export default function InPlaceWarning({ r, crossHost, hostname }) {
       fontSize: '13px'
     }}>
       <div style={{color: 'var(--nc-err)', marginBottom: '6px'}}>
-        ⚠️ {t('inPlaceWarning').replace('{path}', r.snapshotMeta?.original_path || '?')}
+         {t('inPlaceWarning').replace('{path}', r.snapshotMeta?.original_path || '?')}
       </div>
       {crossHost && (
         <label style={{display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--nc-text)'}}>

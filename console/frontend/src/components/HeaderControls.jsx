@@ -68,9 +68,9 @@ export default function HeaderControls() {
 
   // Base modes only — accents are the swatch row below (footer slot).
   const themeOptions = [
-    { value: 'auto',  label: t('themeAuto'),  icon: '💻' },
-    { value: 'light', label: t('themeLight'), icon: '☀️' },
-    { value: 'dark',  label: t('themeDark'),  icon: '🌙' },
+    { value: 'auto',  label: t('themeAuto') },
+    { value: 'light', label: t('themeLight') },
+    { value: 'dark',  label: t('themeDark') },
   ]
 
   // The swatch row rendered inside the Theme dropdown menu.

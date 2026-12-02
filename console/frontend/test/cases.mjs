@@ -2,8 +2,6 @@
 import * as F from './fixtures.mjs'
 
 const S = '/src/screens'
-const status = { message: 'Saved', type: 'success', visible: true }
-const hidden = { message: '', type: '', visible: false }
 const srv = (over = {}) => F.withHandlers({ pbsServers: F.servers, defaultPBSID: 'pbs1', editingServer: null, serverFormData: F.emptyServer, serverStatus: { pbs1: 'online', pbs2: 'offline' }, ...over })
 const cp = { cpStatus: F.cpStatus, cpForm: { url: 'https://nimbus.example.com', token: '', fp: '' }, setCpForm: F.noop, saveControlServer: F.noop }
 const app = { config: F.config, setConfig: F.noop, hostname: 'DESKTOP-01' }
@@ -33,7 +31,11 @@ export const cases = [
   ['ReleaseBanners update', `${S}/frame/ReleaseBanners.jsx`, { status: { update_pending: '1.01.04' } }],
   ['ReleaseBanners older line', `${S}/frame/ReleaseBanners.jsx`, { status: { agent_line: 'older', agent_line_needs: '1.02.00' } }],
   ['ReleaseBanners newer line (fr)', `${S}/frame/ReleaseBanners.jsx`, { status: { agent_line: 'newer', agent_line_needs: '1.00.07' } }, 'fr'],
-  ['StatusNotice', `${S}/frame/StatusNotice.jsx`, { status, show: true }],
+  ['Notice (result)', `${S}/frame/Notice.jsx`, { notice: { kind: 'result', tone: 'ok', message: 'Server added' }, onDismiss: F.noop }],
+  ['Notice (progress)', `${S}/frame/Notice.jsx`, { notice: { kind: 'progress', tone: 'info', message: 'Reading partitions' }, onDismiss: F.noop }],
+  ['Notice (error, fr)', `${S}/frame/Notice.jsx`, { notice: { kind: 'error', tone: 'error', message: '[NB-1012] server not found' }, onDismiss: F.noop }, 'fr'],
+  ['Dialog (danger)', '/src/components/Dialog.jsx', { dialog: { title: 'Delete this backup server?', message: 'Do you really want to delete the PBS server "pbs1"?', confirmLabel: 'Delete server', danger: true }, onAnswer: F.noop }],
+  ['Dialog (default words, es)', '/src/components/Dialog.jsx', { dialog: { message: 'Continue?' }, onAnswer: F.noop }, 'es'],
 
   // status page
   ['ConnectionTile ok', `${S}/status/ConnectionTile.jsx`, { title: 'Main', state: 'ok', lines: ['pbs.example', null, 'ds1'] }],
@@ -54,9 +56,9 @@ export const cases = [
   ['ServerForm editing', `${S}/setup/ServerForm.jsx`, { first: false, editingServer: 'pbs2', serverFormData: F.servers[1], setServerFormData: F.noop }],
   ['ServerTiles (one server)', `${S}/setup/ServerTiles.jsx`, { pbsServers: [F.servers[0]], defaultPBSID: 'pbs1', serverStatus: { pbs1: 'online' } }],
   ['ServerTiles (an older configuration with two)', `${S}/setup/ServerTiles.jsx`, { pbsServers: F.servers, defaultPBSID: 'pbs1', serverStatus: { pbs1: 'testing' } }],
-  ['SetupScreen none', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [], defaultPBSID: '' }), cp: { ...cp, cpStatus: { configured: false } }, status }],
-  ['SetupScreen one server', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]] }), cp: { ...cp, cpStatus: { configured: false } }, status: hidden }],
-  ['SetupScreen editing', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]], editingServer: 'pbs1', serverFormData: F.servers[0] }), cp: { ...cp, cpStatus: { configured: false } }, status: hidden }],
+  ['SetupScreen none', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [], defaultPBSID: '' }), cp: { ...cp, cpStatus: { configured: false } } }],
+  ['SetupScreen one server', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]] }), cp: { ...cp, cpStatus: { configured: false } } }],
+  ['SetupScreen editing', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]], editingServer: 'pbs1', serverFormData: F.servers[0] }), cp: { ...cp, cpStatus: { configured: false } } }],
 
   // backup
   ['BackupTypeField', `${S}/backup/BackupTypeField.jsx`, { backupType: 'machine', setBackupType: F.noop }],
@@ -69,11 +71,11 @@ export const cases = [
   ['MachineDisks none', `${S}/backup/MachineDisks.jsx`, { physicalDisks: [], disksLoading: false, disksError: '', selectedDrives: [] }],
   ['BackupSettings', `${S}/backup/BackupSettings.jsx`, { config: F.config, setConfig: F.noop, ...security }],
   ['ExchangeOptions', `${S}/backup/ExchangeOptions.jsx`, { config: { exchange_aware: true }, setConfig: F.noop, ...security }],
-  ['BackupProgressCard', `${S}/backup/BackupProgressCard.jsx`, { ...runBusy, status: { message: 'Stopping', type: 'info', visible: true } }],
+  ['BackupProgressCard', `${S}/backup/BackupProgressCard.jsx`, runBusy],
   ['BackupButtons running', `${S}/backup/BackupButtons.jsx`, { backupMode: 'oneshot', progress: 42, editingJobId: null }],
   ['BackupButtons editing', `${S}/backup/BackupButtons.jsx`, { backupMode: 'scheduled', progress: 0, editingJobId: 'j1' }],
-  ['BackupScreen', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form(), run: runBusy, jobs, app, security, act, status: hidden }],
-  ['BackupScreen scheduled machine', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form({ backupType: 'machine', backupMode: 'scheduled', editingJobId: 'j1' }), run: runIdle, jobs, app, security: { exchangeStatus: { installed: false }, exchangeLogMode: {} }, act, status }],
+  ['BackupScreen', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form(), run: runBusy, jobs, app, security, act }],
+  ['BackupScreen scheduled machine', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form({ backupType: 'machine', backupMode: 'scheduled', editingJobId: 'j1' }), run: runIdle, jobs, app, security: { exchangeStatus: { installed: false }, exchangeLogMode: {} }, act }],
   ['ScheduledJobs', `${S}/jobs/ScheduledJobs.jsx`, { scheduledJobs: [F.job] }],
   ['JobHistory', `${S}/history/JobHistory.jsx`, { jobHistory: F.history }],
 
@@ -105,8 +107,8 @@ export const cases = [
   ['TaskProgress indeterminate', `${S}/restore/TaskProgress.jsx`, { taskProg: { pct: 0, msg: 'Planning', done: 0, total: 0, bps: 0, eta: null, indet: true } }],
   ['RestoreForm in place', `${S}/restore/RestoreForm.jsx`, { r: F.restore({ restoreMode: 'original', taskProg: { pct: 100, msg: 'Done', done: 1, total: 1, bps: 0, eta: 0, indet: false } }), hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }],
   ['RestoreForm alternate', `${S}/restore/RestoreForm.jsx`, { r: F.restore({ snapshotMeta: null }), hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }],
-  ['RestoreScreen', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ showSearch: true, searchResult: F.searchResult }), pbsServers: F.servers, defaultPBSID: 'pbs1', hostname: 'DESKTOP-01', systemInfo: { os: 'windows' }, status }],
-  ['RestoreScreen (fr)', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ selectedSnapshot: null, showSnapshots: false }), pbsServers: F.servers, defaultPBSID: 'pbs1', hostname: 'DESKTOP-01', systemInfo: { os: 'windows' }, status: hidden }, 'fr'],
+  ['RestoreScreen', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ showSearch: true, searchResult: F.searchResult }), pbsServers: F.servers, defaultPBSID: 'pbs1', hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }],
+  ['RestoreScreen (fr)', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ selectedSnapshot: null, showSnapshots: false }), pbsServers: F.servers, defaultPBSID: 'pbs1', hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }, 'fr'],
 
   // about
   ['AboutLists', `${S}/about/AboutLists.jsx`, {}],

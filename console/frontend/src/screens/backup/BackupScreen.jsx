@@ -9,12 +9,11 @@ import BackupProgressCard from './BackupProgressCard'
 import BackupButtons from './BackupButtons'
 import ScheduledJobs from '../jobs/ScheduledJobs'
 import JobHistory from '../history/JobHistory'
-import StatusNotice from '../frame/StatusNotice'
 
 // The Backup tab: the form (f: useBackupForm), the run in flight (run:
 // useBackupRun), the local scheduled jobs and the history (jobs:
 // useScheduler). act holds the backup, job and history actions.
-export default function BackupScreen({ active, f, run, jobs, app, security, act, status }) {
+export default function BackupScreen({ active, f, run, jobs, app, security, act }) {
   const { t } = useTranslation()
   return (
     <div className={`tab-content ${active ? 'active' : ''}`}>
@@ -63,7 +62,7 @@ export default function BackupScreen({ active, f, run, jobs, app, security, act,
       />
 
       {run.progress > 0 && run.progress < 100 && (
-        <BackupProgressCard progress={run.progress} backupStats={run.backupStats} backupPhase={run.backupPhase} status={status} />
+        <BackupProgressCard progress={run.progress} backupStats={run.backupStats} backupPhase={run.backupPhase} />
       )}
 
       <BackupButtons
@@ -84,8 +83,6 @@ export default function BackupScreen({ active, f, run, jobs, app, security, act,
       {jobs.jobHistory.length > 0 && (
         <JobHistory jobHistory={jobs.jobHistory} onRerun={act.handleRerun} />
       )}
-
-      <StatusNotice status={status} show={active} />
     </div>
   )
 }

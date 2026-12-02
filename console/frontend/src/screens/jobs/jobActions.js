@@ -2,7 +2,7 @@ import { DeleteScheduledJob } from '../../lib/bindings'
 
 // Edit and delete a local scheduled job: f (useBackupForm), jobs
 // (useScheduler), app (useAppData), setActiveTab.
-export default function makeJobActions({ f, jobs, app, setActiveTab }, showStatus, t) {
+export default function makeJobActions({ f, jobs, app, setActiveTab }, notify, t) {
   const handleEditJob = (job) => {
     // Load job data into form for editing
     f.setEditingJobId(job.id)
@@ -16,7 +16,7 @@ export default function makeJobActions({ f, jobs, app, setActiveTab }, showStatu
     f.setExcludeList(job.excludeList.join('\n'))
     // Switch to backup tab to show the form
     setActiveTab('backup')
-    showStatus(`✏️ ${t('editModeInfo')}`, 'info')
+    notify.progress(t('editModeInfo'))
     window.scrollTo({top: 0, behavior: 'smooth'})
   }
 
@@ -24,13 +24,13 @@ export default function makeJobActions({ f, jobs, app, setActiveTab }, showStatu
     try {
       await DeleteScheduledJob(job.id)
       jobs.setScheduledJobs(jobs.scheduledJobs.filter(j => j.id !== job.id))
-      showStatus(t('statusJobDeleted'), 'success')
+      notify.ok(t('statusJobDeleted'))
       // Cancel edit mode if deleting the job being edited
       if (f.editingJobId === job.id) {
         f.setEditingJobId(null)
       }
     } catch (err) {
-      showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+      notify.error(`${t('errPrefix')}: ${err}`)
     }
   }
 

@@ -22,7 +22,7 @@ export default function RestoreSource({ r, pbsServers, defaultPBSID, hostname })
             {pbsServers.length === 0 && <option value="">{t('noPBSServer')}</option>}
             {pbsServers.map(s => (
               <option key={s.id} value={s.id}>
-                {s.name} {s.id === defaultPBSID ? '⭐' : ''}
+                {s.name}{s.id === defaultPBSID ? ` (${t('default')})` : ''}
               </option>
             ))}
           </select>
@@ -38,14 +38,14 @@ export default function RestoreSource({ r, pbsServers, defaultPBSID, hostname })
         </div>
       </div>
 
-      <button className="btn" onClick={r.handleListSnapshots}>📋 {t('listSnapshots')}</button>
+      <button className="btn" onClick={r.handleListSnapshots}>{t('listSnapshots')}</button>
       <button
         className="btn"
         type="button"
         onClick={() => r.setShowSearch(v => !v)}
         style={{marginLeft: '8px'}}
       >
-        🔎 {t('searchTitle')}
+         {t('searchTitle')}
       </button>
     </>
   )

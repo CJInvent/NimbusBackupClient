@@ -11,11 +11,11 @@ export default function RestoreButtons({ r, isInPlace, crossHost }) {
         disabled={r.restoreLoading || r.downloading || (r.packageAsZip && r.selectedPaths.size === 0) || (isInPlace && crossHost && !r.restoreAllowCrossHost)}
         title={r.packageAsZip ? t('zipButtonHint') : ''}
       >
-        {r.restoreLoading || r.downloading ? `⏳ ${t('restoring')}` : `▶️ ${t('restore')}`}
+        {r.restoreLoading || r.downloading ? t('restoring') : t('restore')}
       </button>
       {(r.restoreLoading || r.downloading) && (
         <button className="btn btn-danger" onClick={r.handleCancelRestore}>
-          ✖ {t('cancel')}
+           {t('cancel')}
         </button>
       )}
     </div>

@@ -5,7 +5,7 @@ export default function AboutLists() {
   return (
     <div className="grid" style={{marginTop: '30px', textAlign: 'left'}}>
       <div className="card">
-        <h3>✅ {t('features')}</h3>
+        <h3>{t('features')}</h3>
         <ul style={{lineHeight: 2, marginLeft: '20px'}}>
           <li>{t('featuresList.directories')}</li>
           <li>{t('featuresList.machine')}</li>
@@ -17,7 +17,7 @@ export default function AboutLists() {
       </div>
 
       <div className="card">
-        <h3>🚀 {t('technology')}</h3>
+        <h3>{t('technology')}</h3>
         <ul style={{lineHeight: 2, marginLeft: '20px'}}>
           <li>{t('techList.wails')}</li>
           <li>{t('techList.performance')}</li>

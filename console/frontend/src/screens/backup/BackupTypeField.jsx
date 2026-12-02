@@ -6,8 +6,8 @@ export default function BackupTypeField({ backupType, setBackupType }) {
     <div className="form-group">
       <label>{t('backupType')}</label>
       <select value={backupType} onChange={(e) => setBackupType(e.target.value)}>
-        <option value="directory">📁 {t('backupTypeDirectory')}</option>
-        <option value="machine">💾 {t('backupTypeMachine')}</option>
+        <option value="directory">{t('backupTypeDirectory')}</option>
+        <option value="machine">{t('backupTypeMachine')}</option>
       </select>
     </div>
   )

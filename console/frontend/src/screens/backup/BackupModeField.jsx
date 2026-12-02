@@ -12,16 +12,16 @@ export default function BackupModeField({ backupMode, setBackupMode }) {
           className={backupMode === 'oneshot' ? 'active' : ''}
           onClick={() => setBackupMode('oneshot')}
         >
-          <span className="compact-text-long">⚡ {t('oneshotMode')}</span>
-          <span className="compact-text-short">⚡ {t('oneshotModeShort')}</span>
+          <span className="compact-text-long">{t('oneshotMode')}</span>
+          <span className="compact-text-short">{t('oneshotModeShort')}</span>
         </button>
         <button
           type="button"
           className={backupMode === 'scheduled' ? 'active' : ''}
           onClick={() => setBackupMode('scheduled')}
         >
-          <span className="compact-text-long">📅 {t('scheduledMode')}</span>
-          <span className="compact-text-short">📅 {t('scheduledModeShort')}</span>
+          <span className="compact-text-long">{t('scheduledMode')}</span>
+          <span className="compact-text-short">{t('scheduledModeShort')}</span>
         </button>
       </div>
     </div>

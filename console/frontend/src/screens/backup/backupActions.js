@@ -3,10 +3,10 @@ import { StartBackup, StopBackup, SaveScheduledJob, UpdateScheduledJob } from '.
 // The backup form's handlers, made per render over the current state:
 // f (useBackupForm), run (useBackupRun), jobs (useScheduler), app
 // (useAppData).
-export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) {
+export default function makeBackupActions({ f, run, jobs, app }, notify, t) {
   const handleStartBackup = async () => {
     if (!StartBackup) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
@@ -14,19 +14,19 @@ export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) 
     const dirList = f.backupDirs.split('\n').map(d => d.trim()).filter(d => d)
 
     if (f.backupType === 'directory' && dirList.length === 0) {
-      showStatus('❌ ' + t('errNeedDirectory'), 'error')
+      notify.error(t('errNeedDirectory'))
       return
     }
 
     if (f.backupType === 'machine' && f.selectedDrives.length === 0) {
-      showStatus('❌ ' + t('errNeedDisk'), 'error')
+      notify.error(t('errNeedDisk'))
       return
     }
 
     // Scheduled mode - save or update job instead of executing immediately
     if (f.backupMode === 'scheduled') {
       if (!SaveScheduledJob || !UpdateScheduledJob) {
-        showStatus('❌ ' + t('errNoScheduler'), 'error')
+        notify.error(t('errNoScheduler'))
         return
       }
 
@@ -49,20 +49,20 @@ export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) 
           // Update existing job
           await UpdateScheduledJob(jobData)
           jobs.setScheduledJobs(jobs.scheduledJobs.map(j => j.id === f.editingJobId ? jobData : j))
-          showStatus(`✅ ${t('scheduleUpdated').replace('{time}', f.scheduleTime)}`, 'success')
+          notify.ok(t('scheduleUpdated').replace('{time}', f.scheduleTime))
           f.setEditingJobId(null)
         } else {
           // Create new job
           await SaveScheduledJob(jobData)
           jobs.setScheduledJobs([...jobs.scheduledJobs, jobData])
-          showStatus(`✅ ${t('scheduleCreated').replace('{time}', f.scheduleTime)}`, 'success')
+          notify.ok(t('scheduleCreated').replace('{time}', f.scheduleTime))
         }
         // Reset form after save
         f.setScheduleTime('02:00')
         f.setRunAtStartup(false)
         f.setBackupDirs('')
       } catch (err) {
-        showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+        notify.error(`${t('errPrefix')}: ${err}`)
       }
       return
     }
@@ -83,13 +83,13 @@ export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) 
       // Backup started in background - progress will be shown via events
     } catch (err) {
       run.setProgress(0)
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     }
   }
 
   const handleStopBackup = async () => {
     if (!StopBackup) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
     // Ask the backend to stop; it winds the engine down cleanly (releases the
@@ -97,9 +97,9 @@ export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) 
     // backup:complete event arrives, so we only surface a one-off "stopping" note.
     try {
       await StopBackup()
-      showStatus(`🛑 ${t('statusBackupStopping')}`, 'info')
+      notify.progress(t('statusBackupStopping'))
     } catch (err) {
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     }
   }
 
@@ -111,7 +111,7 @@ export default function makeBackupActions({ f, run, jobs, app }, showStatus, t) 
     f.setBackupDirs('')
     f.setExcludeList('')
     f.setBackupType('directory')
-    showStatus(`✖️ ${t('statusEditCancelled')}`, 'info')
+    notify.progress(t('statusEditCancelled'))
   }
 
   return { handleStartBackup, handleStopBackup, handleCancelJobEdit }

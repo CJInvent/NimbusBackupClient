@@ -41,7 +41,7 @@ export default function PartitionTable({ r }) {
                     <button className="btn btn-primary" style={{padding: '2px 10px', fontSize: '12px'}}
                       disabled={r.browsingImage}
                       onClick={() => r.handleBrowseImageDisk(r.imagePartitions.disk, p.index)}>
-                      {r.browsingImage ? '⏳ ' : '📂 '}{t('volumeBrowseFiles')}
+                      {t('volumeBrowseFiles')}
                     </button>
                   </span>
                 ) : (

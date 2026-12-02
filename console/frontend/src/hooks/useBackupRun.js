@@ -34,7 +34,7 @@ const idleStats = () => ({
 // Three seconds: fast enough that the Start button still feels immediate
 // once events are gone, slow enough to be nothing on a machine that is busy
 // reading a disk.
-export default function useBackupRun(showStatus, setJobHistory) {
+export default function useBackupRun(notify, setJobHistory, t) {
   const [progress, setProgress] = useState(0)
   const [backupPhase, setBackupPhase] = useState('')   // current engine phase, shown once in the card
   const [backupStats, setBackupStats] = useState(idleStats())
@@ -63,7 +63,8 @@ export default function useBackupRun(showStatus, setJobHistory) {
               setBackupPhase('')
               setProgress(done.success ? 100 : 0)
               setBackupStats({ startTime: null, lastUpdate: null, lastPercent: 0, speed: 0, eta: null, bytesDone: 0, bytesTotal: 0, newChunks: 0, reusedChunks: 0, failedChunks: 0, currentDir: '' })
-              showStatus(done.success ? '✅ ' + (done.message || 'Backup complete') : '❌ ' + (done.error || done.message || 'Backup failed'), done.success ? 'success' : 'error')
+              if (done.success) notify.ok(done.message || t('runSucceeded'))
+              else notify.error(done.error || done.message || t('runFailed'))
               // Job history is NOT appended here. The service's run
               // registry is the history (lib/history.js), and the history
               // poll reads it -- appending locally as well double-counted

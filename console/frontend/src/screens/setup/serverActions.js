@@ -12,7 +12,7 @@ const isCertError = (err) => /\[NB-1011\]/.test(String(err))
 
 // The storage-server handlers, made per render over the current state
 // (s: usePbsServers) as they were when they lived in App.jsx.
-export default function makeServerActions(s, showStatus, t) {
+export default function makeServerActions(s, notify, t, ask) {
   const loadPBSServers = async () => {
     try {
       if (ListPBSServers) {
@@ -25,13 +25,13 @@ export default function makeServerActions(s, showStatus, t) {
       }
     } catch (err) {
       console.error('Failed to load PBS servers:', err)
-      showStatus(`❌ ${t('statusServerLoadError')} ${err}`, 'error')
+      notify.error(`${t('statusServerLoadError')} ${err}`)
     }
   }
 
   const handleAddPBSServer = async () => {
     if (!AddPBSServer) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
@@ -42,73 +42,79 @@ export default function makeServerActions(s, showStatus, t) {
       }
 
       await AddPBSServer(s.serverFormData)
-      showStatus(`✅ ${t('statusServerAdded')}`, 'success')
+      notify.ok(t('statusServerAdded'))
 
       // Reset form and reload
       s.setServerFormData(emptyServerForm())
       s.setEditingServer(null)
       await loadPBSServers()
     } catch (err) {
-      showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+      notify.error(`${t('errPrefix')}: ${err}`)
     }
   }
 
   const handleUpdatePBSServer = async () => {
     if (!UpdatePBSServer) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
     try {
       await UpdatePBSServer(s.serverFormData)
-      showStatus(`✅ ${t('statusServerUpdated')}`, 'success')
+      notify.ok(t('statusServerUpdated'))
 
       // Reset form and reload
       s.setServerFormData(emptyServerForm())
       s.setEditingServer(null)
       await loadPBSServers()
     } catch (err) {
-      showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+      notify.error(`${t('errPrefix')}: ${err}`)
     }
   }
 
   const handleDeletePBSServer = async (id) => {
     if (!DeletePBSServer) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
-    if (!confirm(t('confirmDeleteServer').replace('{id}', id))) {
+    const yes = await ask({
+      title: t('deleteServerTitle'),
+      message: t('confirmDeleteServer').replace('{id}', id),
+      confirmLabel: t('deleteServerGo'),
+      danger: true,
+    })
+    if (!yes) {
       return
     }
 
     try {
       await DeletePBSServer(id)
-      showStatus(`✅ ${t('statusServerDeleted')}`, 'success')
+      notify.ok(t('statusServerDeleted'))
       await loadPBSServers()
     } catch (err) {
-      showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+      notify.error(`${t('errPrefix')}: ${err}`)
     }
   }
 
   const handleSetDefaultPBS = async (id) => {
     if (!SetDefaultPBSServer) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
     try {
       await SetDefaultPBSServer(id)
       s.setDefaultPBSID(id)
-      showStatus(`✅ ${t('statusServerSetDefault').replace('{id}', id)}`, 'success')
+      notify.ok(t('statusServerSetDefault').replace('{id}', id))
     } catch (err) {
-      showStatus(`❌ ${t('errPrefix')}: ${err}`, 'error')
+      notify.error(`${t('errPrefix')}: ${err}`)
     }
   }
 
   const handleTestPBSConnection = async (id) => {
     if (!TestPBSConnection) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
 
@@ -116,7 +122,7 @@ export default function makeServerActions(s, showStatus, t) {
       s.setServerStatus(prev => ({ ...prev, [id]: 'testing' }))
       await TestPBSConnection(id)
       s.setServerStatus(prev => ({ ...prev, [id]: 'online' }))
-      showStatus(`✅ ${t('statusConnectionSuccess').replace('{id}', id)}`, 'success')
+      notify.ok(t('statusConnectionSuccess').replace('{id}', id))
     } catch (err) {
       const server = s.pbsServers.find(x => x.id === id)
       // Self-signed cert + no fingerprint yet: offer to discover and pin it (TOFU).
@@ -124,22 +130,27 @@ export default function makeServerActions(s, showStatus, t) {
           GetServerFingerprint && PinPBSServerFingerprint) {
         try {
           const fp = await GetServerFingerprint(server.baseurl)
-          if (window.confirm(t('tofuConfirm').replace('{host}', server.baseurl).replace('{fp}', fp))) {
+          const pin = await ask({
+            title: t('tofuTitle'),
+            message: t('tofuConfirm').replace('{host}', server.baseurl).replace('{fp}', fp),
+            confirmLabel: t('tofuPin'),
+          })
+          if (pin) {
             await PinPBSServerFingerprint(id, fp)
             await loadPBSServers()
             await TestPBSConnection(id)
             s.setServerStatus(prev => ({ ...prev, [id]: 'online' }))
-            showStatus(`✅ ${t('statusFingerprintPinned')}`, 'success')
+            notify.ok(t('statusFingerprintPinned'))
             return
           }
         } catch (fpErr) {
-          showStatus(`❌ ${t('statusFingerprintFailed')} ${fpErr}`, 'error')
+          notify.error(`${t('statusFingerprintFailed')} ${fpErr}`)
           s.setServerStatus(prev => ({ ...prev, [id]: 'offline' }))
           return
         }
       }
       s.setServerStatus(prev => ({ ...prev, [id]: 'offline' }))
-      showStatus(`❌ ${t('statusConnectionFailed')} ${err}`, 'error')
+      notify.error(`${t('statusConnectionFailed')} ${err}`)
     }
   }
 

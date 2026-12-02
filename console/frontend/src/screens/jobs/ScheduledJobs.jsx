@@ -5,7 +5,7 @@ export default function ScheduledJobs({ scheduledJobs, onEdit, onDelete }) {
   const { t } = useTranslation()
   return (
     <div className="card" style={{marginTop: '30px'}}>
-      <h3 style={{marginTop: 0}}>📅 {t('scheduledJobs')}</h3>
+      <h3 style={{marginTop: 0}}>{t('scheduledJobs')}</h3>
       {scheduledJobs.map(job => (
         <div key={job.id} style={{
           padding: '15px',
@@ -18,10 +18,10 @@ export default function ScheduledJobs({ scheduledJobs, onEdit, onDelete }) {
             <div>
               <strong>{job.name}</strong>
               <div style={{fontSize: '14px', color: 'var(--nc-text-dim)', marginTop: '5px'}}>
-                ⏰ {job.scheduleTime} {job.runAtStartup && `• 🚀 ${t('jobRunsAtStartup')}`}
+                 {job.scheduleTime} {job.runAtStartup && `• ${t('jobRunsAtStartup')}`}
               </div>
               <div style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginTop: '3px'}}>
-                📁 {job.backupDirs.join(', ')}
+                 {job.backupDirs.join(', ')}
               </div>
             </div>
             <div style={{display: 'flex', gap: '10px'}}>
@@ -30,14 +30,14 @@ export default function ScheduledJobs({ scheduledJobs, onEdit, onDelete }) {
                 style={{padding: '8px 15px', fontSize: '14px'}}
                 onClick={() => onEdit(job)}
               >
-                ✏️ {t('editJob')}
+                 {t('editJob')}
               </button>
               <button
                 className="btn btn-secondary"
                 style={{padding: '8px 15px', fontSize: '14px'}}
                 onClick={() => onDelete(job)}
               >
-                🗑️ {t('deleteJob')}
+                 {t('deleteJob')}
               </button>
             </div>
           </div>
