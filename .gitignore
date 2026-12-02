@@ -64,3 +64,9 @@ GEMINI_IDEAS.md
 # 20 MB Linux ELF ends up in a Windows client's history.
 /gui/gui
 /gui/gui.exe
+
+# Binaries a local `go build` leaves behind (scripts/fork-distance-check.sh
+# refuses any tracked binary).
+/console/console
+/gui/gui
+*.exe
