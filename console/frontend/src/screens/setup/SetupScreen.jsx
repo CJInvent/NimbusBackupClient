@@ -3,11 +3,13 @@ import ControlServerCard from './ControlServerCard'
 import ServerWelcome from './ServerWelcome'
 import ServerForm from './ServerForm'
 import ServerTiles from './ServerTiles'
+import MachineSettings from './MachineSettings'
 
 // The Setup tab, standalone only (3.4, 3.5): connect to a management server,
 // or set up this computer's own backup storage (one server, CJ's Q2). srv is
-// usePbsServers with its actions; cp is the management-server card's state.
-export default function SetupScreen({ active, srv, cp }) {
+// usePbsServers with its actions; cp is the management-server card's state;
+// settings carries this computer's backup settings (MachineSettings).
+export default function SetupScreen({ active, srv, cp, settings }) {
   const { t } = useTranslation()
   const none = srv.pbsServers.length === 0
   return (
@@ -37,6 +39,7 @@ export default function SetupScreen({ active, srv, cp }) {
           onCancel={srv.handleCancelEdit}
         />
       )}
+      {settings && <MachineSettings {...settings} />}
     </div>
   )
 }

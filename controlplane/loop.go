@@ -227,6 +227,24 @@ func (a *Agent) CurrentPolicy() Policy {
 	return p
 }
 
+// ReceivedPolicy is the policy in force and whether the server has delivered
+// one at all (in this process, and not expired under PolicyMaxAge). A
+// setting the organization owns applies only when this says so; before it,
+// the machine's own configuration stands.
+func (a *Agent) ReceivedPolicy() (Policy, bool) {
+	p, ok := a.policy.Load().(Policy)
+	if !ok {
+		return Policy{}, false
+	}
+	if a.PolicyMaxAge > 0 {
+		at, ok := a.policyAt.Load().(time.Time)
+		if !ok || time.Since(at) > a.PolicyMaxAge {
+			return Policy{}, false
+		}
+	}
+	return p, true
+}
+
 // backupKeyBox wraps the advertisement so a stored nil pointer is
 // distinguishable from an empty atomic.Value. See the field comment.
 type backupKeyBox struct{ ad *BackupKeyAd }

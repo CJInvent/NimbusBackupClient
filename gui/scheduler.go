@@ -58,11 +58,21 @@ func (a *App) SaveScheduledJob(job ScheduledJob) error {
 		writeErrorLog(fmt.Sprintf("Error loading existing jobs: %v", err))
 	}
 
+	job.Name = strings.TrimSpace(job.Name)
+	if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
+		return err
+	}
+	// The service names a new job; an id the caller sent is kept only when
+	// no stored job has it.
+	if job.ID == "" || jobIndex(jobs, job.ID) >= 0 {
+		job.ID = fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+
 	// Set enabled by default
 	job.Enabled = true
 
 	// Calculate next run
-	job.NextRun = calculateNextRun(job.ScheduleTime)
+	job.NextRun = nextRunFor(job, time.Now())
 
 	// Add new job
 	jobs = append(jobs, job)
@@ -129,22 +139,19 @@ func (a *App) UpdateScheduledJob(job ScheduledJob) error {
 	}
 
 	// Find and update the job
-	found := false
-	for i, j := range jobs {
-		if j.ID == job.ID {
-			// Preserve enabled state
-			job.Enabled = j.Enabled
-			// Recalculate next run with new schedule time
-			job.NextRun = calculateNextRun(job.ScheduleTime)
-			jobs[i] = job
-			found = true
-			break
-		}
+	i := jobIndex(jobs, job.ID)
+	if i < 0 {
+		return fmt.Errorf("%s :: %s", errJobNotFound, job.ID)
 	}
-
-	if !found {
-		return fmt.Errorf("job with ID %s not found", job.ID)
+	job.Name = strings.TrimSpace(job.Name)
+	if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
+		return err
 	}
+	// Preserve what the service owns: enabled, and when it last ran.
+	job.Enabled = jobs[i].Enabled
+	job.LastRun = jobs[i].LastRun
+	job.NextRun = nextRunFor(job, time.Now())
+	jobs[i] = job
 
 	// Save to file
 	jobsPath, err := getScheduledJobsPath()
@@ -196,29 +203,14 @@ func (a *App) DeleteScheduledJob(jobID string) error {
 	return atomicWriteFile(jobsPath, data, 0600)
 }
 
-// calculateNextRun calculates the next run time based on schedule time (HH:MM)
-func calculateNextRun(scheduleTime string) string {
-	parts := strings.Split(scheduleTime, ":")
-	if len(parts) != 2 {
-		return ""
+// jobIndex is the position of the job with this id, or -1.
+func jobIndex(jobs []ScheduledJob, id string) int {
+	for i, j := range jobs {
+		if j.ID == id {
+			return i
+		}
 	}
-
-	now := time.Now()
-	var hour, min int
-	if _, err := fmt.Sscanf(scheduleTime, "%d:%d", &hour, &min); err != nil {
-		writeErrorLog(fmt.Sprintf("Error parsing schedule time %s: %v", scheduleTime, err))
-		return ""
-	}
-
-	// Schedule for today at the specified time
-	nextRun := time.Date(now.Year(), now.Month(), now.Day(), hour, min, 0, 0, now.Location())
-
-	// If time has already passed today, schedule for tomorrow
-	if nextRun.Before(now) {
-		nextRun = nextRun.Add(24 * time.Hour)
-	}
-
-	return nextRun.Format(time.RFC3339)
+	return -1
 }
 
 // executeJob runs one job's backup. requestID is empty when the LOCAL
@@ -325,7 +317,7 @@ func (a *App) executeJob(job ScheduledJob, requestID string, trigger api.RunTrig
 	for i, j := range jobs {
 		if j.ID == job.ID {
 			jobs[i].LastRun = time.Now().Format(time.RFC3339)
-			jobs[i].NextRun = calculateNextRun(j.ScheduleTime)
+			jobs[i].NextRun = nextRunFor(j, time.Now())
 			break
 		}
 	}

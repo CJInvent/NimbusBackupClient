@@ -228,6 +228,9 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 	// --- Assemble --------------------------------------------------------
 
 	var lastRelayedMsg string
+	// The organization's upload cap once a policy has arrived, else this
+	// computer's own (effectiveBackupSettings).
+	uploadMbps, _, _ := a.effectiveBackupSettings()
 	opts := BackupOptions{
 		ValidateSource:  r.sourceValidator,
 		BaseURL:         pbsCfg.BaseURL,
@@ -243,7 +246,7 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 		UseVSS:          req.UseVSS,
 		Compression:     compression,
 		ExcludeList:     req.ExcludeList,
-		UploadLimitMbps: a.config.UploadLimitMbps,
+		UploadLimitMbps: uploadMbps,
 
 		OnProgress: func(percent float64, message string) {
 			// Engines report a 0..1 fraction; callbacks and the GUI use

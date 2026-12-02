@@ -280,6 +280,32 @@ func (c *Console) UpdateScheduledJob(job api.ScheduledJob) error {
 	return svc.UpdateJob(job)
 }
 
+// SaveBackupSettings saves this computer's own backup settings (standalone
+// only; the service refuses on an enrolled machine with NB-1018).
+func (c *Console) SaveBackupSettings(settings map[string]any) error {
+	svc, err := c.service()
+	if err != nil {
+		return err
+	}
+	return svc.SaveBackupSettings(settings)
+}
+
+// GetManagedJobs is the organization's jobs on this machine, read-only
+// (GET /jobs/managed).
+func (c *Console) GetManagedJobs() ([]api.ManagedJobView, error) {
+	return c.api.GetManagedJobs()
+}
+
+// RunJobNow backs a job up now, the organization's or a local one. The error
+// is why it may not start: the service's handshake answer, coded.
+func (c *Console) RunJobNow(jobID string) error {
+	svc, err := c.service()
+	if err != nil {
+		return err
+	}
+	return svc.RunJob(jobID)
+}
+
 // DeleteScheduledJob deletes a local job.
 func (c *Console) DeleteScheduledJob(jobID string) error {
 	svc, err := c.service()

@@ -228,3 +228,23 @@ func TestCertPinningRefusesSubstitutedServer(t *testing.T) {
 		t.Errorf("pin mismatch took %v — it was retried despite being permanent", elapsed)
 	}
 }
+
+// ReceivedPolicy says whether the organization's settings apply (the upload
+// cap and the Exchange switches replace the machine's own only once a policy
+// has arrived; GUI audit S8).
+func TestReceivedPolicyCarriesTheBackupSettings(t *testing.T) {
+	a := &Agent{}
+	if _, ok := a.ReceivedPolicy(); ok {
+		t.Fatal("a policy reported received before any check-in")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"checkin_seconds":120,"commands":[],"policy":{"upload_limit_mbps":50,"exchange_aware":true,"exchange_log_truncation":false}}`))
+	}))
+	defer srv.Close()
+	a = &Agent{Client: &Client{BaseURL: srv.URL, AgentID: 1, Secret: "s"}}
+	a.CheckinNow()
+	p, ok := a.ReceivedPolicy()
+	if !ok || p.UploadLimitMbps != 50 || !p.ExchangeAware || p.ExchangeLogTruncation {
+		t.Fatalf("received %+v, %v", p, ok)
+	}
+}

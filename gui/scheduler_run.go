@@ -34,7 +34,7 @@ func (a *App) RecalculateNextRuns() {
 	modified := false
 
 	for i, job := range jobs {
-		if !job.Enabled || job.NextRun == "" || job.ScheduleTime == "" {
+		if !job.Enabled || job.NextRun == "" {
 			continue
 		}
 
@@ -46,7 +46,7 @@ func (a *App) RecalculateNextRuns() {
 
 		// If nextRun is more than 2 minutes in the past, recalculate it
 		if now.After(nextRun.Add(2 * time.Minute)) {
-			newNextRun := calculateNextRun(job.ScheduleTime)
+			newNextRun := nextRunFor(job, now)
 			writeInfoLog(fmt.Sprintf("[RecalculateNextRuns] Job %s: nextRun was stale (%s), recalculated to %s",
 				job.Name, job.NextRun, newNextRun))
 			jobs[i].NextRun = newNextRun

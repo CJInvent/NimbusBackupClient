@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
+	"nimbusbackup/gui/api"
 	"security"
 )
 
@@ -137,33 +140,83 @@ func (a *App) SetDefaultPBSByID(id string) error {
 	return a.config.SetDefaultPBS(id)
 }
 
-// SaveConfigFromMap is the service-side write for a delegated full-config save. It
-// preserves stored secrets when the GUI sent empty values (M-04 parity), then
-// validates and persists.
+// SaveConfigFromMap is POST /config/save: this computer's own backup
+// settings, and nothing else (docs/V4-GUI-AUDIT.md 3.6, S8). It used to
+// replace the WHOLE configuration with whatever map arrived, so any holder of
+// the local API token could rewrite the PBS servers or the control server by
+// omission; nothing called it any more, and the console's settings were kept
+// in its own memory and saved nowhere. Now it merges four keys:
+//
+//	usevss                   the default for a backup started here
+//	upload_limit_mbps        the upload cap, megabits/s, 0 = none
+//	exchange_aware           run the Exchange post-backup tasks
+//	exchange_log_truncation  truncate committed Exchange logs afterwards
+//
+// An enrolled machine's settings are its organization's (the check-in
+// policy), so it refuses there.
 func (a *App) SaveConfigFromMap(configData map[string]interface{}) error {
 	if datapathProxy() {
 		return errPBSSettingsServerManaged
 	}
-	jsonData, err := json.Marshal(configData)
-	if err != nil {
-		return fmt.Errorf("failed to marshal config data: %w", err)
+	if a.config == nil {
+		return errors.New("configuration not loaded")
 	}
-	var cfg Config
-	if err := json.Unmarshal(jsonData, &cfg); err != nil {
-		return fmt.Errorf("failed to unmarshal config data: %w", err)
+	if a.config.ControlAgentID > 0 {
+		return api.Refuse(http.StatusConflict, errors.New(errSettingsManaged))
 	}
-	if a.config != nil {
-		if cfg.Secret == "" {
-			cfg.Secret = a.config.Secret
+	next := *a.config
+	for k, v := range configData {
+		switch k {
+		case "usevss", "exchange_aware", "exchange_log_truncation":
+			b, ok := v.(bool)
+			if !ok {
+				return api.Refuse(http.StatusBadRequest, fmt.Errorf("%s :: %s", errSettingInvalid, k))
+			}
+			switch k {
+			case "usevss":
+				next.UseVSS = b
+			case "exchange_aware":
+				next.ExchangeAware = b
+			default:
+				next.ExchangeLogTruncation = b
+			}
+		case "upload_limit_mbps":
+			f, ok := v.(float64)
+			if !ok || f < 0 || f > maxUploadLimitMbps {
+				return api.Refuse(http.StatusBadRequest, fmt.Errorf("%s :: %s", errSettingInvalid, k))
+			}
+			next.UploadLimitMbps = f
+		default:
+			return api.Refuse(http.StatusBadRequest, fmt.Errorf("%s :: %s", errSettingInvalid, k))
 		}
 	}
-	if err := cfg.Validate(); err != nil {
+	writeInfoLog(fmt.Sprintf("[settings] this computer's backup settings saved (vss=%v, upload=%v Mbit/s, exchange=%v, truncate=%v)",
+		next.UseVSS, next.UploadLimitMbps, next.ExchangeAware, next.ExchangeLogTruncation))
+	if err := next.Save(); err != nil {
 		return err
 	}
-	writeInfoLog("SaveConfigFromMap() called (service-side write)")
-	if err := cfg.Save(); err != nil {
-		return err
-	}
-	a.config = &cfg
+	a.config.UseVSS, a.config.UploadLimitMbps = next.UseVSS, next.UploadLimitMbps
+	a.config.ExchangeAware, a.config.ExchangeLogTruncation = next.ExchangeAware, next.ExchangeLogTruncation
 	return nil
+}
+
+// maxUploadLimitMbps matches the server's policy ceiling (Core\Policy::MBPS_MAX).
+const maxUploadLimitMbps = 100000
+
+// effectiveBackupSettings is the upload cap and the Exchange switches a run
+// uses: the organization's once a policy has arrived, this computer's own
+// configuration before that and on a standalone machine.
+func (a *App) effectiveBackupSettings() (uploadMbps float64, exchangeAware, exchangeTruncate bool) {
+	cpMu.Lock()
+	ag := cpAgent
+	cpMu.Unlock()
+	if ag != nil {
+		if p, ok := ag.ReceivedPolicy(); ok {
+			return float64(p.UploadLimitMbps), p.ExchangeAware, p.ExchangeLogTruncation
+		}
+	}
+	if a.config == nil {
+		return 0, false, false
+	}
+	return a.config.UploadLimitMbps, a.config.ExchangeAware, a.config.ExchangeLogTruncation
 }

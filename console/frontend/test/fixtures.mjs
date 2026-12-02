@@ -34,10 +34,20 @@ export const history = [
 export const disks = [{ path: '\\\\.\\PhysicalDrive0', target: 'boot', sizeText: '1.0 TB' }, { path: '\\\\.\\PhysicalDrive1', target: 'device:abc', sizeText: '2.0 TB' }]
 export const backupStats = { startTime: Date.parse('2026-10-16T16:50:00Z'), eta: 1400, byteRate: 83e6, bytesDone: 50e9, bytesTotal: 120e9, newChunks: 1200, reusedChunks: 8800, failedChunks: 3, currentDir: 'C:\\Users\\alice' }
 
-export const form = (over = {}) => withHandlers({
+export const targets = (over = {}) => withHandlers({
   backupType: 'directory', backupDirs: 'C:\\Data', selectedDrives: ['boot'], physicalDisks: disks,
-  disksLoading: false, disksError: '', excludeList: '*.tmp', backupMode: 'oneshot',
-  scheduleTime: '02:00', runAtStartup: false, editingJobId: null, ...over,
+  disksLoading: false, disksError: '', excludeList: '*.tmp', ...over,
+})
+// A local job saved by the S8 console (a calendar schedule) and one from
+// before it (a daily HH:MM).
+export const localJob = { id: 'j2', name: 'Nightly documents', schedule: 'Mon..Fri *-*-* 02:00', scheduleTime: '', runAtStartup: true,
+  backupDirs: ['C:\\Users\\alice\\Documents'], diskTargets: [], useVSS: true, backupType: 'directory', excludeList: [], nextRun: '2026-10-19T07:00:00Z' }
+export const managedJob = { id: 'managed-7', name: 'Office image', backupType: 'machine', backupDirs: [], diskTargets: ['boot'],
+  schedule: 'Sun *-*-* 01:00', timezone: 'America/Chicago', nextRun: '2026-10-18T06:00:00Z' }
+export const managedOnRequest = { id: 'managed-8', name: 'Before updates', backupType: 'directory', backupDirs: ['D:\\Shares'], diskTargets: [], schedule: '', timezone: '' }
+export const editor = (over = {}) => withHandlers({
+  editing: null, name: '', schedule: { preset: 'daily', time: '02:00', day: 'Sun', hours: 4, expr: '' },
+  runAtStartup: false, useVSS: true, targets: targets(), ...over,
 })
 
 export const fileSnap = { id: '2026-10-15T07:00:00Z', backup_id: 'DESKTOP-01', unix: 1792047600, time: '10/15/2026, 2:00:00 AM', backup_type: 'host', files: ['root.pxar.didx'] }

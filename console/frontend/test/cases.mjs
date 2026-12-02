@@ -6,10 +6,13 @@ const srv = (over = {}) => F.withHandlers({ pbsServers: F.servers, defaultPBSID:
 const cp = { cpStatus: F.cpStatus, cpForm: { url: 'https://nimbus.example.com', token: '', fp: '' }, setCpForm: F.noop, saveControlServer: F.noop }
 const app = { config: F.config, setConfig: F.noop, hostname: 'DESKTOP-01' }
 const security = { exchangeStatus: { installed: true, version: '15.2', highlight_setting: true }, exchangeLogMode: { queried: true, logs_accumulate: true, detail: 'circular logging is off' } }
-const act = F.withHandlers({})
+const act = F.withHandlers({ backUpNow: F.noop, stopBackup: F.noop, runJob: F.noop, saveJob: F.noop, deleteJob: F.noop, newJob: F.noop, editJob: F.noop, cancelEdit: F.noop })
 const runIdle = { progress: 0, backupStats: F.backupStats, backupPhase: '' }
 const runBusy = { progress: 42, backupStats: F.backupStats, backupPhase: 'Reading C:' }
-const jobs = { scheduledJobs: [F.job], jobHistory: F.history }
+const jobsLocal = { scheduledJobs: [F.localJob, F.job], managedJobs: [], jobHistory: F.history }
+const jobsManaged = { scheduledJobs: [F.localJob], managedJobs: [F.managedJob, F.managedOnRequest], jobHistory: F.history }
+const ctxStandalone = { state: 'standalone', managed: false, standalone: true, restrictUnmanaged: false }
+const ctxManaged = { state: 'managed', managed: true, standalone: false, restrictUnmanaged: false }
 const volume = { selectedSnapshot: F.volumeSnap, snapshotEntries: [], snapshotMeta: null }
 const image = { selectedSnapshot: F.volumeSnap, snapshotMeta: null, imageDisk: 'drive-sata0.img.fidx', imagePartitions: F.partitions, imagePartIndex: 2, imageCwd: '/Windows/System32', snapshotEntries: F.imgRows, selectedPaths: new Set(['/readme.txt']), imageSort: { key: 'size', dir: -1 } }
 
@@ -34,6 +37,7 @@ export const cases = [
   ['Notice (result)', `${S}/frame/Notice.jsx`, { notice: { kind: 'result', tone: 'ok', message: 'Server added' }, onDismiss: F.noop }],
   ['Notice (progress)', `${S}/frame/Notice.jsx`, { notice: { kind: 'progress', tone: 'info', message: 'Reading partitions' }, onDismiss: F.noop }],
   ['Notice (error, fr)', `${S}/frame/Notice.jsx`, { notice: { kind: 'error', tone: 'error', message: '[NB-1012] server not found' }, onDismiss: F.noop }, 'fr'],
+  ['Notice (refused: restricted, fr)', `${S}/frame/Notice.jsx`, { notice: { kind: 'error', tone: 'error', message: '[NB-2015] Votre organisation n\'autorise que les sauvegardes qu\'elle gère sur cet ordinateur. Choisissez l\'une de ses tâches.' }, onDismiss: F.noop }, 'fr'],
   ['Dialog (danger)', '/src/components/Dialog.jsx', { dialog: { title: 'Delete this backup server?', message: 'Do you really want to delete the PBS server "pbs1"?', confirmLabel: 'Delete server', danger: true }, onAnswer: F.noop }],
   ['Dialog (default words, es)', '/src/components/Dialog.jsx', { dialog: { message: 'Continue?' }, onAnswer: F.noop }, 'es'],
 
@@ -59,24 +63,36 @@ export const cases = [
   ['SetupScreen none', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [], defaultPBSID: '' }), cp: { ...cp, cpStatus: { configured: false } } }],
   ['SetupScreen one server', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]] }), cp: { ...cp, cpStatus: { configured: false } } }],
   ['SetupScreen editing', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]], editingServer: 'pbs1', serverFormData: F.servers[0] }), cp: { ...cp, cpStatus: { configured: false } } }],
+  ['SetupScreen (with this computer\'s settings)', `${S}/setup/SetupScreen.jsx`, { active: true, srv: srv({ pbsServers: [F.servers[0]] }), cp: { ...cp, cpStatus: { configured: false } }, settings: { config: { upload_limit_mbps: 10 }, setConfig: F.noop, exchangeStatus: { installed: false }, exchangeLogMode: {}, onSave: F.noop } }],
 
   // backup
   ['BackupTypeField', `${S}/backup/BackupTypeField.jsx`, { backupType: 'machine', setBackupType: F.noop }],
-  ['BackupModeField', `${S}/backup/BackupModeField.jsx`, { backupMode: 'scheduled', setBackupMode: F.noop }],
-  ['ScheduleOptions editing', `${S}/backup/ScheduleOptions.jsx`, { editingJobId: 'j1', scheduleTime: '03:30', runAtStartup: true }],
-  ['DirectoryFields', `${S}/backup/DirectoryFields.jsx`, { backupDirs: 'C:\\Data\nD:\\Docs', excludeList: '*.tmp', config: F.config }],
+  ['DirectoryFields', `${S}/backup/DirectoryFields.jsx`, { backupDirs: 'C:\\Data\nD:\\Docs', excludeList: '*.tmp' }],
   ['MachineDisks', `${S}/backup/MachineDisks.jsx`, { physicalDisks: F.disks, disksLoading: false, disksError: '', selectedDrives: ['boot'] }],
   ['MachineDisks loading', `${S}/backup/MachineDisks.jsx`, { physicalDisks: [], disksLoading: true, disksError: '', selectedDrives: [] }],
   ['MachineDisks error', `${S}/backup/MachineDisks.jsx`, { physicalDisks: [], disksLoading: false, disksError: 'access denied', selectedDrives: [] }],
   ['MachineDisks none', `${S}/backup/MachineDisks.jsx`, { physicalDisks: [], disksLoading: false, disksError: '', selectedDrives: [] }],
-  ['BackupSettings', `${S}/backup/BackupSettings.jsx`, { config: F.config, setConfig: F.noop, ...security }],
-  ['ExchangeOptions', `${S}/backup/ExchangeOptions.jsx`, { config: { exchange_aware: true }, setConfig: F.noop, ...security }],
-  ['BackupProgressCard', `${S}/backup/BackupProgressCard.jsx`, runBusy],
-  ['BackupButtons running', `${S}/backup/BackupButtons.jsx`, { backupMode: 'oneshot', progress: 42, editingJobId: null }],
-  ['BackupButtons editing', `${S}/backup/BackupButtons.jsx`, { backupMode: 'scheduled', progress: 0, editingJobId: 'j1' }],
-  ['BackupScreen', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form(), run: runBusy, jobs, app, security, act }],
-  ['BackupScreen scheduled machine', `${S}/backup/BackupScreen.jsx`, { active: true, f: F.form({ backupType: 'machine', backupMode: 'scheduled', editingJobId: 'j1' }), run: runIdle, jobs, app, security: { exchangeStatus: { installed: false }, exchangeLogMode: {} }, act }],
-  ['ScheduledJobs', `${S}/jobs/ScheduledJobs.jsx`, { scheduledJobs: [F.job] }],
+  ['BackupProgressCard', `${S}/backup/BackupProgressCard.jsx`, { ...runBusy, onStop: F.noop }],
+  ['TargetFields (disks)', `${S}/backup/TargetFields.jsx`, { g: F.targets({ backupType: 'machine' }) }],
+  ['BackupNow (standalone)', `${S}/backup/BackupNow.jsx`, { g: F.targets(), useVSS: true, managed: false, busy: false }],
+  ['BackupNow (busy, fr)', `${S}/backup/BackupNow.jsx`, { g: F.targets(), useVSS: false, managed: true, busy: true }, 'fr'],
+  ['BackupScreen (standalone)', `${S}/backup/BackupScreen.jsx`, { active: true, ctx: ctxStandalone, now: F.targets(), editor: F.editor(), run: runIdle, jobs: jobsLocal, app, act }],
+  ['BackupScreen (managed, running)', `${S}/backup/BackupScreen.jsx`, { active: true, ctx: ctxManaged, now: F.targets(), editor: F.editor(), run: runBusy, jobs: jobsManaged, app, act }],
+  ['BackupScreen (managed, restricted, es)', `${S}/backup/BackupScreen.jsx`, { active: true, ctx: { ...ctxManaged, restrictUnmanaged: true }, now: F.targets(), editor: F.editor(), run: runIdle, jobs: jobsManaged, app, act }, 'es'],
+  ['JobTile (local)', `${S}/jobs/JobTile.jsx`, { job: F.localJob, lastRun: '2026-10-15T07:40:00Z', busy: false }],
+  ['JobTile (older daily job)', `${S}/jobs/JobTile.jsx`, { job: F.job, lastRun: null, busy: false }],
+  ['JobTile (organization, fr)', `${S}/jobs/JobTile.jsx`, { job: F.managedJob, managed: true, lastRun: null, busy: true }, 'fr'],
+  ['JobTile (organization, on request)', `${S}/jobs/JobTile.jsx`, { job: F.managedOnRequest, managed: true, lastRun: null, busy: false }],
+  ['JobEditor (new)', `${S}/jobs/JobEditor.jsx`, { e: F.editor({ editing: 'new' }) }],
+  ['JobEditor (weekly, disks)', `${S}/jobs/JobEditor.jsx`, { e: F.editor({ editing: 'j2', name: 'Sunday image', schedule: { preset: 'weekly', time: '01:00', day: 'Sun', hours: 4, expr: '' }, targets: F.targets({ backupType: 'machine' }) }) }],
+  ['SchedulePicker (every few hours, es)', `${S}/jobs/SchedulePicker.jsx`, { schedule: { preset: 'hours', time: '02:00', day: 'Sun', hours: 6, expr: '' }, runAtStartup: true }, 'es'],
+  ['SchedulePicker (custom)', `${S}/jobs/SchedulePicker.jsx`, { schedule: { preset: 'custom', time: '02:00', day: 'Sun', hours: 4, expr: '*-*-01 03:00' }, runAtStartup: false }],
+  ['JobsSection (empty, standalone)', `${S}/jobs/JobsSection.jsx`, { managedJobs: [], localJobs: [], allowLocal: true, editor: F.editor(), busy: false, lastRunOf: () => null, act }],
+  ['JobsSection (organization only)', `${S}/jobs/JobsSection.jsx`, { managedJobs: [], localJobs: [F.localJob], allowLocal: false, editor: F.editor(), busy: false, lastRunOf: () => null, act }],
+  ['JobsSection (editing in place)', `${S}/jobs/JobsSection.jsx`, { managedJobs: [F.managedJob], localJobs: [F.localJob, F.job], allowLocal: true, editor: F.editor({ editing: 'j2', name: 'Nightly documents' }), busy: false, lastRunOf: () => null, act }],
+  ['ExchangeOptions (logs accumulate)', `${S}/setup/ExchangeOptions.jsx`, { config: { exchange_aware: true }, setConfig: F.noop, ...security }],
+  ['MachineSettings (Exchange)', `${S}/setup/MachineSettings.jsx`, { config: { upload_limit_mbps: 20, exchange_aware: true }, setConfig: F.noop, ...security }],
+  ['MachineSettings (no Exchange, fr)', `${S}/setup/MachineSettings.jsx`, { config: { upload_limit_mbps: 0 }, setConfig: F.noop, exchangeStatus: { installed: false }, exchangeLogMode: {} }, 'fr'],
   ['JobHistory', `${S}/history/JobHistory.jsx`, { jobHistory: F.history }],
 
   // restore

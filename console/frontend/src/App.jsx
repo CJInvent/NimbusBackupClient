@@ -11,7 +11,8 @@ import useMachineContext from './hooks/useMachineContext'
 import useAppData from './hooks/useAppData'
 import useSecurity from './hooks/useSecurity'
 import usePbsServers from './hooks/usePbsServers'
-import useBackupForm from './hooks/useBackupForm'
+import useTargets from './hooks/useTargets'
+import useJobEditor from './hooks/useJobEditor'
 import useScheduler from './hooks/useScheduler'
 import useBackupRun from './hooks/useBackupRun'
 import usePicker from './hooks/usePicker'
@@ -22,6 +23,7 @@ import makeSaveControlServer from './screens/setup/controlServerActions'
 import makeBackupActions from './screens/backup/backupActions'
 import makeJobActions from './screens/jobs/jobActions'
 import makeHistoryActions from './screens/history/historyActions'
+import makeSaveMachineSettings from './screens/setup/settingsActions'
 
 import Header from './screens/frame/Header'
 import useBrand from './hooks/useBrand'
@@ -53,11 +55,12 @@ function App() {
   const ctx = machineContext({ cpStatus, readOnly, serviceUp })
   const tabs = tabsFor(ctx)
   const brand = useBrand(cpStatus)
-  const f = useBackupForm()
-  const app = useAppData(f.setBackupDirs)
+  const now = useTargets()
+  const editor = useJobEditor()
+  const app = useAppData(now.setBackupDirs)
   const security = useSecurity()
   const servers = usePbsServers()
-  const jobs = useScheduler()
+  const jobs = useScheduler(ctx.managed)
   const run = useBackupRun(notify, jobs.setJobHistory, t)
   const pick = usePicker()
   const r = useRestore({
@@ -71,10 +74,15 @@ function App() {
     saveControlServer: makeSaveControlServer({ cpForm: cpf.cpForm, setCpForm: cpf.setCpForm, setCpStatus }, notify, t),
   }
   const act = {
-    ...makeBackupActions({ f, run, jobs, app }, notify, t),
-    ...makeJobActions({ f, jobs, app, setActiveTab }, notify, t),
-    ...makeHistoryActions({ f, app }, notify, t),
+    ...makeBackupActions({ now, run, app }, notify, t),
+    ...makeJobActions({ jobs, editor, run }, notify, t, dlg.ask),
+    ...makeHistoryActions({ now }, notify, t),
   }
+  const settings = ctx.standalone ? {
+    config: app.config, setConfig: app.setConfig,
+    exchangeStatus: security.exchangeStatus, exchangeLogMode: security.exchangeLogMode,
+    onSave: makeSaveMachineSettings({ app }, notify, t),
+  } : null
 
   // null means "not asked yet" — render nothing rather than flashing the full
   // UI for a frame on a machine that turns out to be locked.
@@ -123,9 +131,9 @@ function App() {
           {tab === 'status' && <StatusPanel version={app.appVersion} hostname={app.hostname} managed={ctx.managed} />}
         </div>
 
-        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} />}
+        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} settings={settings} />}
 
-        <BackupScreen active={tab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} />
+        <BackupScreen active={tab === 'backup'} ctx={ctx} now={now} editor={editor} run={run} jobs={jobs} app={app} act={act} />
 
         {tabs.includes('restore') && <RestoreScreen
           active={tab === 'restore'}

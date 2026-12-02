@@ -1,41 +1,43 @@
-import { useState, useEffect } from 'react'
-import { GetScheduledJobs, GetRecentRuns } from '../lib/bindings'
+import { useState, useEffect, useCallback } from 'react'
+import { GetScheduledJobs, GetManagedJobs, GetRecentRuns } from '../lib/bindings'
 import { HISTORY_DAYS, runsToHistory } from '../lib/history'
 
-// Local scheduled jobs, loaded at mount, and the history: the service's runs
-// (lib/history.js), refreshed every 10 s to update the status of running ones.
-export default function useScheduler() {
+// The jobs and the history. Local jobs (this computer's) and, on a managed
+// machine, the organization's, read every 30 s: a run moves a job's next and
+// last run, and a check-in can change the organization's set. The history is
+// the service's runs (lib/history.js), every 10 s, to follow running ones.
+export default function useScheduler(managed) {
   const [scheduledJobs, setScheduledJobs] = useState([])
+  const [managedJobs, setManagedJobs] = useState([])
   const [jobHistory, setJobHistory] = useState([])
+
+  const reloadJobs = useCallback(async () => {
+    try {
+      if (GetScheduledJobs) setScheduledJobs((await GetScheduledJobs()) || [])
+      if (GetManagedJobs) setManagedJobs(managed ? ((await GetManagedJobs()) || []) : [])
+    } catch (err) {
+      console.error('Failed to load jobs:', err)
+    }
+  }, [managed])
 
   useEffect(() => {
     const loadHistory = async () => {
-      if (GetRecentRuns) setJobHistory(runsToHistory(await GetRecentRuns(HISTORY_DAYS)))
-    }
-
-    const loadSchedulerData = async () => {
       try {
-        if (GetScheduledJobs) {
-          const jobs = await GetScheduledJobs()
-          setScheduledJobs(jobs || [])
-        }
-        await loadHistory()
+        if (GetRecentRuns) setJobHistory(runsToHistory(await GetRecentRuns(HISTORY_DAYS)))
       } catch (err) {
-        console.error('Failed to load scheduler data:', err)
+        console.error('Failed to refresh job history:', err)
       }
     }
+    reloadJobs()
+    loadHistory()
+    let tick = 0
+    const id = setInterval(() => {
+      loadHistory()
+      tick = (tick + 1) % 3
+      if (tick === 0) reloadJobs()
+    }, 10000)
+    return () => clearInterval(id)
+  }, [reloadJobs])
 
-    loadSchedulerData()
-
-    // Refresh history every 10 seconds to update status of running jobs
-    const intervalId = setInterval(() => {
-      loadHistory().catch(err => {
-        console.error('Failed to refresh job history:', err)
-      })
-    }, 10000) // 10 seconds
-
-    return () => clearInterval(intervalId)
-  }, [])
-
-  return { scheduledJobs, setScheduledJobs, jobHistory, setJobHistory }
+  return { scheduledJobs, setScheduledJobs, managedJobs, reloadJobs, jobHistory, setJobHistory }
 }

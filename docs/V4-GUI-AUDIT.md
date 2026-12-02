@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S7 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S7 as built").
-S8 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S9 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S9 as built").
+S10 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -924,6 +924,95 @@ the installer and the metadata; the console speaks for the MSP.
   service error with "Error:" or "Connection failed"; the service's
   `[NB-nnnn]` codes are localized, but the "what to do" sentence per error
   (4.3's second bullet) is each screen's step.
+
+**S8 as built (2026-12-02).** The Back up tab is three sections and the
+mode toggle is gone.
+
+* **The run in flight** (any trigger) is the progress card, with **Stop** on
+  it; there is no other Stop.
+* **Back up now** ("Custom", 3.6): what to take (`useTargets`: folders and
+  exclusions, or whole disks), "Back up open files (VSS)", and the button.
+  No Backup ID: the console sends none, `/backup` keys the run by the
+  machine's name, and in data path mode the grant names what PBS sees. Not
+  drawn on a managed machine whose organization restricts unmanaged
+  backups (`ctx.restrictUnmanaged`, known only once a policy has arrived).
+* **Jobs** (3.7): tiles. The organization's (`GET /jobs/managed`, new,
+  read-only, with each job's next occurrence in its own time zone) say "Set
+  by your organization" and offer **Back up now** only. This computer's say
+  "Created on this computer" and offer Back up now, Edit (in place of the
+  tile) and Delete (in-app dialog naming the job). Each shows its schedule
+  in words, what it takes, its last run (from the history, by name) and
+  its next. **New job** opens the same editor. Local jobs are drawn only
+  where Back up now is (Q4).
+* **Schedules (Q8).** `lib/schedule.js` presets compile to the calendar
+  event managed jobs use: every day at, weekdays at, once a week (day and
+  time), every N hours (1, 2, 3, 4, 6, 8, 12), or only at startup; "also at
+  startup" is a box. An expression no preset makes (`*-*-01 03:00`) is kept
+  and shown as it is. The service stores it in `ScheduledJob.Schedule`
+  (new), computes the next run with `controlplane.ParseCalendar`, and tells
+  the server the largest gap between occurrences as the job's expected
+  interval (a weekday job is not late over a weekend; it was a flat day).
+  A job saved before keeps its daily `scheduleTime` and runs on it.
+* **The service validates a local job** (`gui/job_schedule.go`): a name
+  (NB-1013), unique on this machine case-insensitively, the organization's
+  job names included because `run_backup` looks managed jobs up first
+  (NB-1014); a valid schedule (NB-1015); a schedule or startup (NB-1016).
+  It assigns a new job's id and keeps `lastRun` across an update.
+  `/jobs/create` and `/jobs/update` answer a coded refusal as 400 with the
+  code alone, so the console can translate it.
+* **Back up now on a job** is `POST /jobs/run/{id}` (new; refused while
+  locked, not on the allowlist): the organization's jobs go through the
+  handshake as managed, this computer's after the local gate as unmanaged.
+  **The server now checks the managed claim** (NimbusControl `a573ae6`):
+  `managed: true` lifted `restrict_unmanaged_backups` on the machine's word;
+  the job must now be one of the enabled jobs that apply to the machine.
+* **This computer's backup settings** (upload limit, Exchange tasks) were
+  fields on this tab that nothing saved: the console kept them in memory.
+  On a managed machine they are now the organization's, as policy keys
+  `upload_limit_mbps`, `exchange_aware` and `exchange_log_truncation`
+  (NimbusControl `ee87ffa`), applied once a policy has arrived
+  (`effectiveBackupSettings`). On a standalone machine they are a card on
+  the Setup tab, saved through `POST /config/save`, which **no longer
+  replaces the whole configuration**: it merges these keys (and `usevss`),
+  refuses any other (NB-1019) and refuses on an enrolled machine (NB-1018).
+* **The default language** was French on every new install (the fork's).
+  It is the stored choice, else this computer's, else English.
+* **Removed:** `useBackupForm`, `BackupModeField`, `ScheduleOptions`,
+  `BackupButtons`, `BackupSettings`, `ScheduledJobs`, 26 catalog keys.
+* **Tests.** Go: local job validation, calendar next run and interval,
+  managed job views, unknown job ids, the narrow settings save, the
+  received policy carrying the settings, `/jobs/run/` and `/jobs/managed`
+  refused while locked, the bindings' routes. Front end: schedule presets
+  round-trip and wording, render cases for standalone, managed and
+  restricted Back up tabs, every tile, the editor and the picker; every
+  coded Go error has en/fr/es text (`test/errcodes.test.mjs`; the disk
+  image codes are listed for S10, which rewords them).
+
+**S9 as built (2026-12-02).** What the person sees of the handshake
+(V4-RUN-AUDIT 1.3a).
+
+* **Asking.** On a managed machine the button reads "Asking the server..."
+  while the request is out (standalone: "Starting...").
+* **The answer comes back with the request.** `/backup` used to answer
+  200 at once and run the gate and the handshake in its goroutine, so a
+  refusal surfaced later as a failed run. It now runs them first
+  (`PrepareManualBackup`) and answers a refusal as its error (409 with the
+  code), with no run registered; the run then starts under the request id
+  (`RunManualBackup`). `POST /jobs/run/{id}` does the same.
+* **Refused.** Each reason is a code with a sentence that says what to do,
+  shown as an error notice that stays until dismissed: suspended (NB-2014),
+  restricted to managed backups (NB-2015), data path busy or in
+  maintenance (NB-2016), not ready (not provisioned, key required; NB-2017),
+  deactivated (401/403; NB-2018), server unreachable (NB-2019; under the
+  outage override the run goes ahead instead, as before), anything else
+  with the server's words as detail (NB-2020); a job already running is
+  NB-2021.
+* **Accepted.** "Backup starting." and the progress card from the active
+  run poll, the same card as every other trigger.
+* **Tests.** Go: each refusal code maps to its NB code; `/backup` refused by
+  the handshake answers 409 with the code and registers no run, and an
+  answered one runs under the request id. Front end: every handshake code
+  reads in en, fr and es with its detail kept; a refused notice in French.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

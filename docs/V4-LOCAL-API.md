@@ -112,8 +112,8 @@ declaration is where the requirement is written down. Requirements:
 |---|---|---|
 | Status | `/status`, `/connections`, `/runs/*`, `/controlplane/status`, `/storage/identity` (GET) | user |
 | Backups | `POST /backup`, `/backup/cancel` | user (as today; org policy and the unmanaged-backup gate still apply) |
-| Local jobs | `/jobs` (GET) user; create, update, delete | admin |
-| Settings | `/pbs/*`, `/config/save`, `/controlplane/save`, `/storage/identity` (POST), `/pbs/test`, `/pbs/discover` | admin |
+| Local jobs | `/jobs` (GET), `/jobs/managed` (GET) user; `POST /jobs/run/{id}` user (the same gates as `POST /backup`, and the handshake); create, update, delete | admin |
+| Settings | `/pbs/*`, `/config/save` (this computer's four backup settings only, standalone only; GUI audit S8), `/controlplane/save`, `/storage/identity` (POST), `/pbs/test`, `/pbs/discover` | admin |
 | Machine facts | `/disks`, `/exchange` | user |
 | Browse and restore | `/restore/*` | user, scoped; admin unscoped (section 5) |
 | Folder picker | `/fs/list`, `/fs/mkdir` (new, section 5.3) | user, scoped |
