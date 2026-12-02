@@ -112,6 +112,7 @@ type Run struct {
 	eta      float64
 	etaSet   bool
 	shares   map[string]time.Duration
+	first    tick // the run's first tick: Report's whole-run evidence window
 	lastNow  Bottleneck
 	disks    []*Regions
 	stop     chan struct{}
@@ -276,6 +277,23 @@ func (r *Run) Tick(now time.Time) {
 	t := tick{at: now, done: r.done.Load(), uploaded: up, c: r.C.snap(), cpu: processCPU()}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.n == 0 {
+		r.first = t
+	}
+	// This second's confounders, charged to the disk being read (§4.4): a
+	// read timed while the reader mostly waited on the workers, or while the
+	// process had the CPU pinned, does not describe the disk.
+	if r.n > 0 && r.device != nil && len(r.disks) > 0 {
+		prev := r.ring[(r.n-1)%ringSize]
+		if dt := t.at.Sub(prev.at); dt > 0 {
+			g := r.disks[len(r.disks)-1]
+			g.wallNs += int64(dt)
+			g.blockedNs += t.c.blocked - prev.c.blocked
+			if w := windowOf(prev, t, r.Workers, r.UploadLimitBps); w.CPUFraction > 0.95 {
+				g.hotNs += int64(dt)
+			}
+		}
+	}
 	r.ring[r.n%ringSize] = t
 	r.n++
 	// ETA, smoothed (§3.2).
@@ -477,12 +495,30 @@ func (r *Run) Report(now time.Time) *Report {
 		shares[k] = v
 	}
 	last := r.lastNow
+	type conf struct{ blocked, hot float64 }
+	confs := make([]conf, len(disks))
+	for i, d := range disks {
+		if d.wallNs > 0 {
+			confs[i] = conf{float64(d.blockedNs) / float64(d.wallNs), float64(d.hotNs) / float64(d.wallNs)}
+		}
+	}
+	var ev *Evidence
+	if r.n > 1 {
+		lastTick := r.ring[(r.n-1)%ringSize]
+		_, e := classify(windowOf(r.first, lastTick, r.Workers, r.UploadLimitBps))
+		ev = &e
+	}
 	r.mu.Unlock()
-	for _, d := range disks {
+	for i, d := range disks {
 		if p := d.Profile(); p != nil {
+			p.ReaderBlocked, p.CPUHot = round2(confs[i].blocked), round2(confs[i].hot)
+			p.Polluted = confs[i].blocked > 0.5 || confs[i].hot > 0.5
 			out.Disks = append(out.Disks, p)
 		}
 	}
 	out.Bottleneck = summarize(shares, last)
+	if out.Bottleneck != nil {
+		out.Bottleneck.Evidence = ev
+	}
 	return out
 }

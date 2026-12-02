@@ -144,6 +144,9 @@ type Verdict struct {
 	Category   string             `json:"verdict"`
 	Confidence float64            `json:"confidence"`
 	Shares     map[string]float64 `json:"shares"`
+	// Evidence is the whole run's: the same measurements over the run's
+	// first to last tick, so the label can be checked (§5.4).
+	Evidence *Evidence `json:"evidence,omitempty"`
 }
 
 func summarize(shares map[string]time.Duration, _ Bottleneck) *Verdict {
