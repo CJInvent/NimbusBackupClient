@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3, S3b and S4
-are built (`feat/v4-finish-client`; section 5, "S3 as built", "S3b as
-built", "S4 as built"). S5 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3, S3b, S4 and
+S5 are built (`feat/v4-finish-client`; section 5, "S3 as built" to "S5 as
+built"). S6 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -817,6 +817,41 @@ the installer and the metadata; the console speaks for the MSP.
 * **Moved to S7:** rejecting native dialogs. The audit rejects them in the
   same change that replaces the six that remain, so the gate is green at
   every step.
+
+**S5 as built (2026-12-02).**
+
+* **One context** (`lib/context.js`, `machineContext`): the state
+  (`service-down`, `locked`, `enrolling`, `managed`, `standalone`) and the
+  flags of section 2, from the control server's status, the lock and whether
+  the service answers. `useMachineContext` now records `serviceUp` (a failed
+  read used to be swallowed) and asks every 10 s. A standalone machine is
+  never "locked": it has no organization to lock it.
+* **The window per state.** Service down: one sentence and what to do, under
+  the neutral name and mark. Enrolling: "This computer is connecting to your
+  management server.", and when an attempt failed, that it cannot be reached
+  and when it retries, with the localized code; no fields. Locked: the header
+  and the status page. Managed and standalone: tabs from `tabsFor` (managed:
+  Status, Back up, Restore only when the policy is known and permits it,
+  About; standalone adds Setup), as buttons with tab roles; Status is the
+  default; a tab the state stops showing falls back to Status. Standalone's
+  Status tab opens with "Set up this computer" and its two paths.
+* **The status page (3.2).** The computer's own hostname (not the backup id);
+  "Management server" connected or not and the last check-in, its address and
+  last error (localized) under Details; on a managed machine one "Backup
+  storage" tile (reachable, not reachable, not checked yet, or "has not been
+  assigned yet", neutral) that names no server; the "managed" notice only
+  when locked. The live run: job name or "Manual backup" (never the backup
+  id), the trigger in words, a short Run ID, chunks under Details. The
+  seven-day rollup groups by this computer's days; recent runs are tiles,
+  their errors through `localizeMessage`.
+* **Tests.** Render cases for every state; the **R1 gate** renders every
+  managed case from fixtures that carry a server host, datastore, namespace
+  and backup id and fails if any reaches the markup; finding 4 (storage not
+  assigned: neutral, no welcome box); a 22:00 Chicago run lands on its own
+  day; the context's states and tabs.
+* **Taken from S6:** a managed machine has no Setup tab any more (it is not
+  in `tabsFor`). S6 keeps the standalone form's reduction and 3.4's
+  management-server card.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

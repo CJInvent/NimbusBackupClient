@@ -19,7 +19,7 @@ import StatusPanelView from './StatusPanelView'
  *
  * Everything is derived from three polled endpoints (hooks/useStatusPanel).
  */
-export default function StatusPanel({ version, hostname }) {
+export default function StatusPanel({ version, hostname, managed, locked }) {
   const data = useStatusPanel()
-  return <StatusPanelView version={version} hostname={hostname} {...data} />
+  return <StatusPanelView version={version} hostname={hostname} managed={managed} locked={locked} {...data} />
 }

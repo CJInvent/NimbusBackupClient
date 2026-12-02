@@ -23,11 +23,15 @@ import makeHistoryActions from './screens/history/historyActions'
 
 import Header from './screens/frame/Header'
 import useBrand from './hooks/useBrand'
+import { brandOf } from './lib/brand'
 import OrgSuspendedBanner from './screens/frame/OrgSuspendedBanner'
 import ReleaseBanners from './screens/frame/ReleaseBanners'
 import SecurityWarnings from './screens/frame/SecurityWarnings'
 import Tabs from './screens/frame/Tabs'
 import LockedView from './screens/status/LockedView'
+import StatusPanel from './screens/status/StatusPanel'
+import { ServiceDown, Enrolling, SetupPanel } from './screens/status/StateScreens'
+import { machineContext, tabsFor } from './lib/context'
 import SetupScreen from './screens/setup/SetupScreen'
 import BackupScreen from './screens/backup/BackupScreen'
 import RestoreScreen from './screens/restore/RestoreScreen'
@@ -38,10 +42,12 @@ import AboutScreen from './screens/about/AboutScreen'
 // locked console gets the status page and nothing else.
 function App() {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState('servers')
+  const [activeTab, setActiveTab] = useState('status')
   const { status, showStatus } = useStatusMessage(t)
   const cpf = useControlServerForm()
-  const { cpStatus, setCpStatus, readOnly, approveStorage } = useMachineContext(cpf.prefill)
+  const { cpStatus, setCpStatus, readOnly, approveStorage, serviceUp } = useMachineContext(cpf.prefill)
+  const ctx = machineContext({ cpStatus, readOnly, serviceUp })
+  const tabs = tabsFor(ctx)
   const brand = useBrand(cpStatus)
   const f = useBackupForm()
   const app = useAppData(f.setBackupDirs)
@@ -69,9 +75,16 @@ function App() {
   // null means "not asked yet" — render nothing rather than flashing the full
   // UI for a frame on a machine that turns out to be locked.
   if (readOnly === null) return null
-  if (readOnly) {
-    return <LockedView cpStatus={cpStatus} version={app.appVersion} hostname={app.config['backup-id']} brand={brand} />
+  // The states that are not the tabbed window (docs/V4-GUI-AUDIT.md 2).
+  // Service down: the neutral name and mark, as standalone (4.12): what the
+  // last check-in said is not something this window can stand behind now.
+  if (ctx.state === 'service-down') return <ServiceDown brand={brandOf(null)} />
+  if (ctx.state === 'locked') {
+    return <LockedView cpStatus={cpStatus} version={app.appVersion} hostname={app.hostname} brand={brand} />
   }
+  if (ctx.state === 'enrolling') return <Enrolling brand={brand} cpStatus={cpStatus} />
+  // A tab the state no longer shows (a policy changed) falls back to Status.
+  const tab = tabs.includes(activeTab) ? activeTab : 'status'
 
   return (
     <>
@@ -96,23 +109,28 @@ function App() {
       <div className="container">
         <SecurityWarnings warnings={security.securityWarnings} />
 
-        <Tabs activeTab={activeTab} onSelect={setActiveTab} />
+        <Tabs tabs={tabs} activeTab={tab} onSelect={setActiveTab} />
 
-        <SetupScreen active={activeTab === 'servers'} srv={srv} cp={cp} config={app.config} appVersion={app.appVersion} status={status} />
+        <div className={`tab-content ${tab === 'status' ? 'active' : ''}`}>
+          {ctx.standalone && <SetupPanel onSetup={() => setActiveTab('setup')} />}
+          {tab === 'status' && <StatusPanel version={app.appVersion} hostname={app.hostname} managed={ctx.managed} />}
+        </div>
 
-        <BackupScreen active={activeTab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} status={status} />
+        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} config={app.config} appVersion={app.appVersion} status={status} />}
 
-        <RestoreScreen
-          active={activeTab === 'restore'}
+        <BackupScreen active={tab === 'backup'} f={f} run={run} jobs={jobs} app={app} security={security} act={act} status={status} />
+
+        {tabs.includes('restore') && <RestoreScreen
+          active={tab === 'restore'}
           r={r}
           pbsServers={servers.pbsServers}
           defaultPBSID={servers.defaultPBSID}
           hostname={app.hostname}
           systemInfo={app.systemInfo}
           status={status}
-        />
+        />}
 
-        <AboutScreen active={activeTab === 'about'} appVersion={app.appVersion} brand={brand} />
+        <AboutScreen active={tab === 'about'} appVersion={app.appVersion} brand={brand} />
       </div>
     </>
   )

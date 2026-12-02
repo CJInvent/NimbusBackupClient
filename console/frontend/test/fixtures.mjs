@@ -84,3 +84,13 @@ export const restore = (over = {}) => withHandlers({
 export const brand = { name: 'Acme Backup', org: 'Acme Dental', logo: 'data:image/png;base64,iVBORw0KGgo=', accent: '#336699',
   email: 'help@msp.example', phone: '+1 936 555 0100', url: 'https://msp.example/help' }
 export const brandBare = { ...brand, email: '', phone: '', url: '', logo: '' }
+
+// R1 (docs/V4-GUI-AUDIT.md S5): a managed machine's screens never name its
+// backup server, datastore, namespace or backup id. These fixtures carry all
+// four, recognizably, so the gate in render.test.mjs can look for them.
+export const R1_SECRETS = ['pbs-r1.internal.example', 'ds-r1-acme', 'ns-r1/acme/desk', 'bid-r1-desk01']
+export const r1Conns = { server_time: NOW,
+  control_plane: { configured: true, connected: true, server_host: 'nimbus.example.com', last_success: NOW },
+  pbs: [{ id: 'p1', name: 'pbs-r1.internal.example', host: 'pbs-r1.internal.example', datastore: 'ds-r1-acme', namespace: 'ns-r1/acme/desk', reachable: true, checked_at: NOW }] }
+export const r1Run = { ...run, job_name: '', backup_id: 'bid-r1-desk01' }
+export const r1Recent = recent.map((r) => ({ ...r, job_name: '', backup_id: 'bid-r1-desk01' }))
