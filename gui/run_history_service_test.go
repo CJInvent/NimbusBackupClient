@@ -21,7 +21,7 @@ func TestRunHistoryKeepsScheduledIdentityAndRefusal(t *testing.T) {
 	t.Cleanup(func() { SetRunRegistry(previous) })
 	id := reg.Begin(api.TriggerSchedule, "job-1", "Nightly", "test-id", "machine")
 	opts := BackupOptions{BackupID: "test-id", BackupType: "vm", BackupDirs: []string{`\\.\PhysicalDrive0`}, UseVSS: true}
-	finish := attachRunRegistry(&opts)
+	finish := attachRunRegistry(&opts, "")
 	if run, _ := reg.Get(id); run.JobName != "Nightly" || len(run.BackupDirs) != 1 || !run.UseVSS {
 		t.Fatalf("the adopted run lost its name or did not record its request: %+v", run)
 	}

@@ -1289,3 +1289,19 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 .schedule-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .schedule-row select, .schedule-row input[type="time"] { width: auto; }
 .check-line { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+
+/* ---- History (S11): runs as tiles that open to their detail -------------- */
+.run-tiles { display: flex; flex-direction: column; gap: 8px; }
+.run-tile { padding: 10px 12px; background: var(--nc-panel-head); border: 1px solid var(--nc-border); border-left: 3px solid var(--nc-border); border-radius: var(--nc-radius); }
+.run-success { border-left-color: var(--nc-ok); }
+.run-failed { border-left-color: var(--nc-err); }
+.run-running { border-left-color: var(--nc-accent); }
+.run-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.run-name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.run-when { font-size: 12.5px; color: var(--nc-text-dim); flex: none; }
+.run-msg { font-size: 12.5px; color: var(--nc-text-dim); margin: 4px 0 0 26px; overflow-wrap: anywhere; }
+.run-detail { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 10px 0 0 26px; font-size: 13px; }
+.run-detail dt { color: var(--nc-text-dim); }
+.run-detail dd { margin: 0; overflow-wrap: anywhere; }
+.run-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.run-copy { font-size: 12px; padding: 1px 10px; }

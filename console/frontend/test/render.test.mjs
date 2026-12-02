@@ -183,6 +183,18 @@ test('R1: the managed restore screen names no backup id or archive', async () =>
   assert.match(text, /C:\\Users\\alice\\Documents/)
 })
 
+// S11: the label is "Run ID" and nothing else, in all three languages, and
+// "Backup Job ID" is gone from the catalog.
+test('the run detail says Run ID', async () => {
+  const { default: tr } = await vite.ssrLoadModule('/src/i18n/translations.js')
+  for (const lang of ['en', 'fr', 'es']) {
+    assert.ok(tr[lang].runId, `${lang} has runId`)
+    assert.ok(!JSON.stringify(tr[lang]).match(/Backup Job ID|ID de tâche de sauvegarde|ID de trabajo de copia/i), `${lang} still says Backup Job ID`)
+  }
+  const { text } = await render(cases.find(x => x[0] === 'RunTile (failed manual, open)'))
+  assert.match(text, /Run ID\n7f0c6f9e-1111-4222-8333-444455556666\nCopy/)
+})
+
 // Finding 4: an enrolled machine whose storage is not assigned yet shows a
 // neutral sentence, never the standalone welcome box.
 test('finding 4: storage not assigned yet is neutral, with no welcome box', async () => {

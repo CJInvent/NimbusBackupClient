@@ -216,9 +216,6 @@ const translations = {
     deleteJob: "Supprimer",
 
     // Backup History
-    backupHistory: "Historique des sauvegardes (dernières 6)",
-    rerun: "Relancer",
-    configLoaded: "Configuration chargée, lancez le backup",
 
     // Restore
     restoreTitle: "Restauration",
@@ -570,6 +567,21 @@ const translations = {
     crossHostManaged: "Cette sauvegarde a été faite sur un autre ordinateur ({src}). La restauration de la sauvegarde d'un autre ordinateur se fait depuis le portail de gestion.",
     // x
     metaClientVersion: "Nimbus {v}",
+    // History and a run's detail (docs/V4-GUI-AUDIT.md S11)
+    historyTitle: "Historique",
+    runStarted: "Démarrée",
+    runEnded: "Terminée",
+    runDuration: "Durée",
+    runHow: "Déclenchement",
+    runData: "Données lues",
+    runResult: "Résultat",
+    runId: "ID d'exécution",
+    copy: "Copier",
+    runAgain: "Relancer",
+    runIdCopied: "ID d'exécution copié.",
+    runIdCopyFailed: "Copie impossible. L'ID d'exécution est {id}",
+    runAgainJobGone: "La tâche « {name} » n'existe plus sur cet ordinateur.",
+    runAgainNothing: "Cette exécution n'a rien enregistré à reprendre. Lancez plutôt une nouvelle sauvegarde.",
   },
   en: {
     apiTokenId: "API token ID",
@@ -788,9 +800,6 @@ const translations = {
     deleteJob: "Delete",
 
     // Backup History
-    backupHistory: "Backup history (last 6)",
-    rerun: "Rerun",
-    configLoaded: "Configuration loaded, start backup",
 
     // Restore
     restoreTitle: "Restore",
@@ -1142,6 +1151,21 @@ const translations = {
     crossHostManaged: "This backup was made on another computer ({src}). Restoring another computer's backup is done from the management portal.",
     // x
     metaClientVersion: "Nimbus {v}",
+    // History and a run's detail (docs/V4-GUI-AUDIT.md S11)
+    historyTitle: "History",
+    runStarted: "Started",
+    runEnded: "Ended",
+    runDuration: "Took",
+    runHow: "How it started",
+    runData: "Data read",
+    runResult: "Result",
+    runId: "Run ID",
+    copy: "Copy",
+    runAgain: "Run again",
+    runIdCopied: "Run ID copied.",
+    runIdCopyFailed: "Could not copy. The Run ID is {id}",
+    runAgainJobGone: "The job “{name}” no longer exists on this computer.",
+    runAgainNothing: "This run recorded nothing to take again. Start a new backup instead.",
   },
   es: {
     apiTokenId: "ID del token de API",
@@ -1360,9 +1384,6 @@ const translations = {
     deleteJob: "Eliminar",
 
     // Backup History
-    backupHistory: "Historial de copias (últimas 6)",
-    rerun: "Repetir",
-    configLoaded: "Configuración cargada, inicie la copia",
 
     // Restore
     restoreTitle: "Restaurar",
@@ -1714,6 +1735,21 @@ const translations = {
     crossHostManaged: "Esta copia se hizo en otro equipo ({src}). Restaurar la copia de otro equipo se hace desde el portal de gestión.",
     // x
     metaClientVersion: "Nimbus {v}",
+    // History and a run's detail (docs/V4-GUI-AUDIT.md S11)
+    historyTitle: "Historial",
+    runStarted: "Inicio",
+    runEnded: "Fin",
+    runDuration: "Duración",
+    runHow: "Cómo se inició",
+    runData: "Datos leídos",
+    runResult: "Resultado",
+    runId: "ID de ejecución",
+    copy: "Copiar",
+    runAgain: "Ejecutar de nuevo",
+    runIdCopied: "ID de ejecución copiado.",
+    runIdCopyFailed: "No se pudo copiar. El ID de ejecución es {id}",
+    runAgainJobGone: "La tarea «{name}» ya no existe en este equipo.",
+    runAgainNothing: "Esta ejecución no registró nada que volver a copiar. Inicie una copia nueva.",
   },
 }
 

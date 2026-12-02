@@ -75,7 +75,7 @@ function App() {
   const act = {
     ...makeBackupActions({ now, run, app }, notify, t),
     ...makeJobActions({ jobs, editor, run }, notify, t, dlg.ask),
-    ...makeHistoryActions({ now }, notify, t),
+    ...makeHistoryActions({ jobs, run }, notify, t),
   }
   const settings = ctx.standalone ? {
     config: app.config, setConfig: app.setConfig,

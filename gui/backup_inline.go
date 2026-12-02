@@ -40,7 +40,11 @@ type BackupOptions struct {
 	// certificate, instances to try). nil for a direct PBS connection.
 	DataPath   *pbscommon.DataPath
 	BackupDirs []string // Multiple directories or drives to backup
-	BackupID   string
+	// RequestedDisks are a disk backup's targets as asked ("boot",
+	// "device:..."), before BackupDirs resolved them to paths: the history's
+	// "Run again" sends these.
+	RequestedDisks []string
+	BackupID       string
 	// SourceIDs, when set (data path mode), is the backup-id the SERVER
 	// assigned each directory, and the only id each may be written under:
 	// it replaces both the caller's BackupID and GenerateBackupID.

@@ -122,6 +122,18 @@ type Run struct {
 	// machine backup BackupDirs holds the resolved disk targets.
 	BackupDirs []string `json:"backup_dirs,omitempty"`
 	UseVSS     bool     `json:"use_vss,omitempty"`
+	// DiskTargets and ExcludeList complete the request: a disk backup's
+	// targets as the job named them ("boot", "device:..."; BackupDirs holds
+	// the resolved paths), and a folder backup's exclusions. With them the
+	// console's "Run again" sends the same request (GUI audit 3.8, S11).
+	DiskTargets []string `json:"disk_targets,omitempty"`
+	ExcludeList []string `json:"exclude_list,omitempty"`
+
+	// RunUUID is the id the management server knows this run by, the "Run
+	// ID" the portal shows, so a person and their provider name the same
+	// run (V4-RUN-AUDIT; GUI audit 3.8). Empty on a standalone machine,
+	// whose Run ID is RunID.
+	RunUUID string `json:"run_uuid,omitempty"`
 }
 
 // Running reports whether this run is still in flight.
@@ -281,12 +293,23 @@ func (r *RunRegistry) SetBackupID(runID, backupID string) {
 
 // SetRequest records what the run was asked to back up. Not persisted on its
 // own: the run is written to the history file when it ends.
-func (r *RunRegistry) SetRequest(runID string, backupDirs []string, useVSS bool) {
+func (r *RunRegistry) SetRequest(runID string, backupDirs, diskTargets, excludeList []string, useVSS bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if run, ok := r.runs[runID]; ok && run.State != RunDone {
 		run.BackupDirs = append([]string(nil), backupDirs...)
+		run.DiskTargets = append([]string(nil), diskTargets...)
+		run.ExcludeList = append([]string(nil), excludeList...)
 		run.UseVSS = useVSS
+	}
+}
+
+// SetRunUUID records the id the management server knows this run by.
+func (r *RunRegistry) SetRunUUID(runID, runUUID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if run, ok := r.runs[runID]; ok && run.State != RunDone {
+		run.RunUUID = runUUID
 	}
 }
 

@@ -4,7 +4,7 @@
 // way a job_history.json entry did.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runToHistoryRow, runsToHistory, HISTORY_DAYS } from '../src/lib/history.js'
+import { runToHistoryRow, runsToHistory, runSeconds, HISTORY_DAYS } from '../src/lib/history.js'
 
 const failed = {
   run_id: 'run-1792300000-4', job_id: 'job-7', job_name: 'Nightly', trigger: 'schedule',
@@ -17,14 +17,25 @@ const failed = {
 test('a failed run reads as the failed row the table drew', () => {
   assert.deepEqual(runToHistoryRow(failed), {
     id: 'run-1792300000-4',
+    runId: 'run-1792300000-4',
+    jobId: 'job-7',
     name: 'Nightly',
+    manual: false,
+    trigger: 'schedule',
     timestamp: '2026-10-17T07:04:00Z',
+    startedAt: '2026-10-17T07:00:00Z',
+    endedAt: '2026-10-17T07:04:00Z',
     status: 'failed',
     message: 'PBS HTTP 403 for datastore status',
+    bytes: 0,
+    backupType: 'directory',
     backupDirs: ['C:\\Users', 'D:\\Data'],
-    backupId: 'WS-01',
+    diskTargets: [],
+    excludeList: [],
     useVSS: true,
   })
+  assert.equal(runToHistoryRow({ ...failed, run_uuid: '7f0c6f9e-1111-4222-8333-444455556666' }).runId,
+    '7f0c6f9e-1111-4222-8333-444455556666', 'the Run ID is the one the management server knows')
 })
 
 test('a successful run carries its message; a run with no job is a manual backup', () => {
@@ -41,11 +52,14 @@ test('a run still going is in progress, timed from its start', () => {
 })
 
 test('Run again has what it loads, even for a run that recorded none', () => {
-  // historyActions.handleRerun joins backupDirs; it must be a list.
+  // historyActions.runAgain sends these; they must be lists, and no backup
+  // id travels (R1).
   const row = runToHistoryRow({ run_id: 'run-1-1', state: 'done', success: false, started_at: '2026-10-17T07:00:00Z' })
   assert.deepEqual(row.backupDirs, [])
+  assert.deepEqual(row.diskTargets, [])
+  assert.deepEqual(row.excludeList, [])
   assert.equal(row.useVSS, false)
-  assert.equal(row.backupId, '')
+  assert.equal('backupId' in row, false)
 })
 
 test('the answer is mapped in the order the service gave it (newest first)', () => {
@@ -58,4 +72,12 @@ test('the answer is mapped in the order the service gave it (newest first)', () 
 test('the history looks back as far as the service keeps runs', () => {
   // gui/api runs.go: defaultRetain is 30 days, and /runs/recent refuses more.
   assert.equal(HISTORY_DAYS, 30)
+})
+
+test('how long a run took', () => {
+  const row = runToHistoryRow(failed)
+  assert.equal(runSeconds(row), 240)
+  const live = runToHistoryRow({ ...failed, state: 'running' })
+  assert.equal(runSeconds(live, Date.parse('2026-10-17T07:01:30Z')), 90)
+  assert.equal(runSeconds({ startedAt: '' }), null)
 })

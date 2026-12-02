@@ -22,7 +22,7 @@ import (
 // one. Only a run nobody announced (a portal command, or a code path added
 // later that forgets) gets a fresh entry, and it is labelled TriggerService
 // rather than silently called manual.
-func attachRunRegistry(opts *BackupOptions) func(error) {
+func attachRunRegistry(opts *BackupOptions, runUUID string) func(error) {
 	reg := currentRunRegistry()
 	if reg == nil {
 		return func(error) {} // service not yet wired
@@ -47,7 +47,10 @@ func attachRunRegistry(opts *BackupOptions) func(error) {
 
 	// What the run was asked to back up: the console's history loads a
 	// finished run back into the backup form from it.
-	reg.SetRequest(runID, opts.BackupDirs, opts.UseVSS)
+	reg.SetRequest(runID, opts.BackupDirs, opts.RequestedDisks, opts.ExcludeList, opts.UseVSS)
+	if runUUID != "" {
+		reg.SetRunUUID(runID, runUUID)
+	}
 
 	prevPhase := opts.OnPhase
 	opts.OnPhase = func(phase string) {
