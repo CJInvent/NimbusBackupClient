@@ -1,6 +1,7 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { absOriginPath } from '../../lib/snapshots'
 import { formatBytes } from '../../lib/format'
+import Sym from '../../components/Sym'
 
 // One entry of a file backup's tree, and its children when expanded,
 // rendered recursively from the children map. Depth is only used for the
@@ -41,7 +42,7 @@ export default function TreeNode({ r, entry, childrenByDir, depth }) {
           <span className="nc-caret-spacer" />
         )}
         <span style={{ marginRight: '6px' }}>
-          {entry.is_dir ? (isExpanded ? '📂' : '📁') : '📄'}
+          <Sym name={entry.is_dir ? 'folder' : 'file'} />
         </span>
         <span
           onClick={() => entry.is_dir && r.toggleDir(entry.path)}

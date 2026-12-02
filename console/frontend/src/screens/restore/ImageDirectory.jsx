@@ -1,5 +1,6 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
+import Sym from '../../components/Sym'
 
 // One folder of an open partition: where it is, and everything at this level.
 export default function ImageDirectory({ r }) {
@@ -8,15 +9,15 @@ export default function ImageDirectory({ r }) {
   return (
     <>
       <div style={{padding: '6px 10px', borderBottom: '1px solid var(--nc-border-soft)', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap'}}>
-        <span style={{color: 'var(--nc-accent)', fontWeight: 600}}>💿 {String(r.imageDisk).replace('.img.fidx','')} · {t('partition')} {r.imagePartIndex}</span>
+        <span style={{color: 'var(--nc-accent)', fontWeight: 600}}>{String(r.imageDisk).replace('.img.fidx','')} · {t('partition')} {r.imagePartIndex}</span>
         <button className="btn" style={{padding: '1px 8px', fontSize: '11px'}}
           onClick={r.handleBackToParts}>
-          ↩ {t('volumeBackToParts')}
+          {t('volumeBackToParts')}
         </button>
       </div>
       {/* breadcrumb: every segment navigates */}
       <div className="nc-crumbs">
-        <button className="nc-crumb" onClick={() => r.handleImageNavigate('/')}>💿 /</button>
+        <button className="nc-crumb" onClick={() => r.handleImageNavigate('/')}>/</button>
         {r.imageCwd.split('/').filter(Boolean).map((seg, i, arr) => {
           const target = '/' + arr.slice(0, i + 1).join('/')
           return (
@@ -60,10 +61,10 @@ export default function ImageDirectory({ r }) {
                 <td>
                   {e.is_dir ? (
                     <button className="nc-dirlink" onClick={() => r.handleImageNavigate(e.path)}>
-                      📁 {e.path.split('/').pop()}
+                      <Sym name="folder" /> {e.path.split('/').pop()}
                     </button>
                   ) : (
-                    <span>📄 {e.path.split('/').pop()}</span>
+                    <span><Sym name="file" /> {e.path.split('/').pop()}</span>
                   )}
                 </td>
                 <td className="col-date">{formatDateTime(fromUnix(e.mtime), language)}</td>

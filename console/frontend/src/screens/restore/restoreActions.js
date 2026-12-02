@@ -6,7 +6,7 @@ import { formatBytes } from '../../lib/format'
 
 // Restore the selection to a folder (or in place), download it as a ZIP, or
 // cancel. r carries the derived selectionBytes and restoreMatrix.
-export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
+export default function makeRestoreActions(r, { notify, t, openPicker, ask }) {
   const handleBrowseRestoreDest = async () => {
     const dir = await openPicker({
       mode: 'folder',
@@ -18,11 +18,11 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
 
   const handleRestoreSnapshot = async () => {
     if (!RestoreSnapshot) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
     if (!r.selectedSnapshot) {
-      showStatus('❌ ' + t('selectSnapshotFirst'), 'error')
+      notify.error(t('selectSnapshotFirst'))
       return
     }
 
@@ -34,20 +34,21 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
     }
 
     if (effectiveMode !== 'original' && !r.restoreDestPath) {
-      showStatus('❌ ' + t('destinationRequired'), 'error')
+      notify.error(t('destinationRequired'))
       return
     }
 
-    // In-place: scary, get explicit confirmation. confirm() is a stopgap until
-    // we wire a real modal — for the alpha phase it's enough and the message
-    // is precise about what will happen.
+    // In-place overwrites the original files: ask, in the window's own
+    // dialog (4.3), with Cancel focused.
     if (effectiveMode === 'original') {
       const target = r.snapshotMeta?.original_path || '?'
-      const msg = t('inPlaceConfirm').replace('{path}', target)
-      // eslint-disable-next-line no-alert
-      if (!window.confirm(msg)) {
-        return
-      }
+      const yes = await ask({
+        title: t('inPlaceTitle'),
+        message: t('inPlaceConfirm').replace('{path}', target),
+        confirmLabel: t('inPlaceGo'),
+        danger: true,
+      })
+      if (!yes) return
     }
 
     // Empty selection = restore everything in the snapshot. For an image
@@ -56,12 +57,12 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
     // the wrong (and very large) thing.
     const includes = Array.from(r.selectedPaths)
     if (r.imageDisk && includes.length === 0) {
-      showStatus('❌ ' + t('imageRestoreNeedsSelection'), 'error')
+      notify.error(t('imageRestoreNeedsSelection'))
       return
     }
 
     r.setRestoreLoading(true)
-    showStatus(`🔄 ${t('statusRestoring').replace('{time}', r.selectedSnapshot.time)}`, 'info')
+    notify.progress(t('statusRestoring').replace('{time}', r.selectedSnapshot.time))
 
     try {
       if (r.imageDisk) {
@@ -85,7 +86,7 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
           r.selectionBytes || 0
         )
         r.setRestoreLoading(false)
-        showStatus('✅ ' + t('restoreDone'), 'success')
+        notify.ok(t('restoreDone'))
         return
       }
       await RestoreSnapshot(
@@ -104,7 +105,7 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
       // Completion arrives via the restore:complete event.
     } catch (err) {
       r.setRestoreLoading(false)
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     }
   }
 
@@ -131,16 +132,16 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
     try {
       const sc = await CheckDownloadSpace(dest, r.selectionBytes || 0)
       if (!sc.fits) {
-        showStatus('❌ ' + t('downloadBlockedSpace')
+        notify.error(t('downloadBlockedSpace')
           .replace('{need}', formatBytes(sc.needed_bytes))
-          .replace('{free}', formatBytes(sc.free_bytes)), 'error')
+          .replace('{free}', formatBytes(sc.free_bytes)))
         return
       }
       if (sc.warn_90) {
         const msg = t('downloadWarn90')
           .replace('{pct}', sc.usage_after_pct.toFixed(1))
           .replace('{free}', formatBytes(sc.free_bytes - sc.needed_bytes))
-        if (!window.confirm(msg)) return
+        if (!(await ask({ title: t('downloadWarnTitle'), message: msg, confirmLabel: t('downloadAnyway') }))) return
       }
     } catch (e) { /* space check unavailable — Go side still enforces */ }
 
@@ -170,9 +171,9 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
           r.selectionBytes || 0
         )
       }
-      showStatus('✅ ' + t('downloadDone').replace('{dest}', dest), 'success')
+      notify.ok(t('downloadDone').replace('{dest}', dest))
     } catch (e) {
-      showStatus('❌ ' + (e && e.message ? e.message : String(e)), 'error')
+      notify.error((e && e.message ? e.message : String(e)))
     } finally {
       r.setDownloading(false)
     }
@@ -184,7 +185,7 @@ export default function makeRestoreActions(r, { showStatus, t, openPicker }) {
     try {
       if (CancelVolumeFileRestore) await CancelVolumeFileRestore()
     } catch (e) { /* best-effort */ }
-    showStatus('✖ ' + t('restoreCancelled'), 'info')
+    notify.progress(t('restoreCancelled'))
   }
 
   return { handleBrowseRestoreDest, handleRestoreSnapshot, handleDownloadSelection, handleCancelRestore }

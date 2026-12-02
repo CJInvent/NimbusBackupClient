@@ -10,16 +10,26 @@ const dir = fileURLToPath(new URL('../scripts/i18n-audit-fixtures/', import.meta
 const kinds = (file) => auditSource(readFileSync(dir + file, 'utf8'), file).map((f) => f.kind)
 
 for (const [file, kind] of [
-  ['jsx-text.jsx', 'jsx-text'], ['attr.jsx', 'attr:placeholder'], ['showStatus.js', 'showStatus'],
-  ['fallback.js', 'fallback'], ['non-ascii.js', 'non-ascii'],
+  ['jsx-text.jsx', 'jsx-text'], ['attr.jsx', 'attr:placeholder'], ['notify.js', 'notify'],
+  ['fallback.js', 'fallback'], ['non-ascii.js', 'non-ascii'], ['showStatus.js', 'showStatus'],
+  ['native-dialog.js', 'native-dialog'], ['emoji.jsx', 'emoji'],
 ]) {
   test(`${file} fails as ${kind}`, () => assert.ok(kinds(file).includes(kind), kinds(file).join(',')))
 }
+
+test('an emoji is refused outside the symbols module', () => {
+  assert.deepEqual(auditSource("const g = '✅'", 'src/lib/format.js').map((f) => f.kind), ['emoji'])
+  assert.deepEqual(auditSource('<span>⭐</span>', 'x.jsx').map((f) => f.kind), ['emoji'])
+})
 
 test('what is allowed stays allowed', () => {
   const ok = (src, name = 'x.jsx') => assert.deepEqual(auditSource(src, name), [])
   ok("const a = t('reloadTree')")
   ok("{ value: 'fr', label: 'Français' }, // i18n-ok: a language's own name", 'x.js')
-  ok("showStatus('✅ ' + t('saved'), 'success')", 'x.js')
+  ok("notify.ok(t('saved'))", 'x.js')
+  ok("const choose = () => onConfirm(path)", 'x.js')
+  ok("if (!(await ask({ message: t('x') }))) return", 'x.js')
+  ok("export const SYMBOLS = { success: { glyph: '✅', label: 'symSuccess' } }", 'src/lib/symbols.js')
+  ok("// Copyright © the authors", 'x.js')
   ok('<span>{t(\'x\')}</span>')
 })

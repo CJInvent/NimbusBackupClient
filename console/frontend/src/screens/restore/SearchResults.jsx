@@ -1,5 +1,6 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
+import Sym from '../../components/Sym'
 
 // What a search found, each hit with "Restore this".
 export default function SearchResults({ r }) {
@@ -12,17 +13,17 @@ export default function SearchResults({ r }) {
           .replace('{hits}', searchResult.hits ? searchResult.hits.length : 0)
           .replace('{searched}', searchResult.snapshots_searched || 0)
           .replace('{assembled}', searchResult.snapshots_assembled || 0)}
-        {searchResult.truncated ? ` ⚠️ ${t('searchTruncated').replace('{max}', 5000)}` : ''}
-        {searchResult.cancelled ? ` ⚠️ ${t('searchCancelled')}` : ''}
+        {searchResult.truncated ? ' ' + t('searchTruncated').replace('{max}', 5000) : ''}
+        {searchResult.cancelled ? ' ' + t('searchCancelled') : ''}
       </p>
       {searchResult.snapshots_in_range === 0 && (
         <p style={{fontSize: '12px', color: 'var(--nc-warn)', margin: '0 0 8px 0'}}>
-          💡 {t('searchNoSnapshotsInRange')}
+           {t('searchNoSnapshotsInRange')}
         </p>
       )}
       {(searchResult.snapshots_skipped > 0 && !r.searchAssembleMissing) && (
         <p style={{fontSize: '12px', color: 'var(--nc-warn)', margin: '0 0 8px 0'}}>
-          ⚠️ {t('searchSkippedWarning').replace('{n}', searchResult.snapshots_skipped)}
+           {t('searchSkippedWarning').replace('{n}', searchResult.snapshots_skipped)}
         </p>
       )}
 
@@ -45,7 +46,7 @@ export default function SearchResults({ r }) {
                 padding: '6px 10px', borderBottom: '1px solid var(--nc-border-soft)', fontSize: '13px'
               }}
             >
-              <span style={{fontSize: '15px'}}>{hit.is_dir ? '📁' : '📄'}</span>
+              <Sym name={hit.is_dir ? 'folder' : 'file'} />
               <div style={{flex: 1, minWidth: 0}}>
                 <div style={{fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
                   {hit.path.split('/').pop() || hit.path}

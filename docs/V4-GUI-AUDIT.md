@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S6 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S6 as built").
-S7 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S7 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S7 as built").
+S8 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -872,6 +872,58 @@ the installer and the metadata; the console speaks for the MSP.
 * 31 catalog keys the old forms and table used are gone.
 * **Left for S7:** the delete confirmation and the certificate pin prompt are
   still native dialogs; S7 replaces every one.
+
+**S7 as built (2026-12-02).**
+
+* **Notices (4.3).** `lib/notices.js` is the rule set as a pure reducer:
+  *progress* is replaced by whatever happens next; a *result* (ok, info or
+  warning tone) stays until the next action or Dismiss; an *error* stays
+  until Dismiss, and a later progress or result does not hide it. No timer
+  anywhere (a test reads the five files and fails on `setTimeout` or
+  `setInterval`). `hooks/useNotices` gives every action maker one `notify`
+  (`progress`, `ok`, `info`, `warn`, `error`, `dismiss`); each message goes
+  through `localizeMessage`, so an `[NB-nnnn]` error from the service reads
+  in the window's language with its code, and an `Error` object shows its
+  message, not `Error: ...`. The 92 `showStatus` calls are all `notify`
+  calls; `useStatusMessage`, `StatusNotice` and the info line duplicated in
+  the progress card are gone.
+* **Deviation from 4.3, "next to the control".** The notice is one sticky
+  line directly under the tabs (`screens/frame/Notice.jsx`), always in view
+  whatever the scroll position, carrying its state's symbol, its words and
+  Dismiss; an error is announced as an alert. One place for the whole
+  window, because a persisting error must stay visible when the person
+  moves to another tab, and the same rule holds on every screen. The
+  per-control busy states (spinners, "Restoring...") stay where they were.
+* **Dialogs (4.2).** `hooks/useDialog` and `components/Dialog` replace every
+  native dialog: restore in place ("Overwrite and restore", Cancel
+  focused), the 90 % drive warning before a download, deleting a backup
+  storage server ("Delete server", Cancel focused) and the self-signed
+  certificate pin, which shows the fingerprint ("Trust and pin"). Escape
+  cancels; a second question answers the first with no. The three
+  `window.alert` calls in disk-image browsing were duplicates of the error
+  notice and are gone.
+* **Symbols (4.5).** `lib/symbols.js` holds the thirteen allowed glyphs
+  (speed, elapsed, remaining, data, chunks, folder, phase; success, failure,
+  warning, running; file, disk), each with a label key in all three
+  languages; `components/Sym` draws one with `role="img"` and that label.
+  Every other emoji is gone from 40 files: buttons, headings, tabs, menu
+  items, the theme menu's icons, info boxes and the default-server star
+  (now the word, "Main (Default)"). The restore beta box's supported and
+  unsupported lines keep their meaning as success and failure symbols.
+* **The audit (`scripts/i18n-audit.mjs`).** Three new rules, each with a
+  fixture that must fail: `showStatus(` (the retired helper),
+  `native-dialog` (`window.confirm`, `alert`, `prompt`, or a bare call of
+  one), and `emoji` (any Extended_Pictographic character outside
+  `lib/symbols.js`, comments included; © ® ™ are not emoji). The notice
+  rule now reads `notify.x('literal')`.
+* **Tests.** `test/notices.test.mjs` (the reducer's rules, the symbol per
+  state, no timers, every symbol labelled in en/fr/es); render cases for
+  Notice (result, progress, error in French) and Dialog (dangerous, and the
+  default words in Spanish).
+* **Errors still to word (S8 to S11).** A few call sites still prefix a
+  service error with "Error:" or "Connection failed"; the service's
+  `[NB-nnnn]` codes are localized, but the "what to do" sentence per error
+  (4.3's second bullet) is each screen's step.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

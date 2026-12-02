@@ -16,7 +16,7 @@ export default function RestoreDestination({ r }) {
             style={{flex: 1}}
           />
           <button className="btn" onClick={r.handleBrowseRestoreDest} type="button">
-            📁 {t('browse')}
+             {t('browse')}
           </button>
         </div>
       </div>

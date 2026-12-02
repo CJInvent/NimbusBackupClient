@@ -12,7 +12,7 @@ export default function SnapshotContents({ r }) {
   return (
     <div style={{marginTop: '24px'}}>
       <div style={{display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap'}}>
-        <h3 style={{margin: 0}}>📂 {t('snapshotContents')} — {formatDateTime(fromUnix(r.selectedSnapshot.unix), language)}</h3>
+        <h3 style={{margin: 0}}>{t('snapshotContents')} — {formatDateTime(fromUnix(r.selectedSnapshot.unix), language)}</h3>
         <button
           className="btn"
           type="button"
@@ -20,7 +20,7 @@ export default function SnapshotContents({ r }) {
           title={t('reloadTreeHint')}
           style={{padding: '4px 10px', fontSize: '13px'}}
         >
-          🔄 {t('reloadTree')}
+           {t('reloadTree')}
         </button>
       </div>
       <p style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginBottom: '8px', marginTop: '6px'}}>

@@ -3,18 +3,18 @@ import { isVolumeSnapshot } from '../../lib/snapshots'
 
 // Find snapshots, open one, reload one. r is the restore model (useRestore),
 // made per render over the current state.
-export default function makeSnapshotActions(r, { showStatus, t }) {
+export default function makeSnapshotActions(r, { notify, t }) {
   const handleListSnapshots = async () => {
     if (!ListSnapshots) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
     if (!r.restoreBackupId) {
-      showStatus('❌ ' + t('errBackupIdRequired'), 'error')
+      notify.error(t('errBackupIdRequired'))
       return
     }
 
-    showStatus('🔍 ' + t('searchingSnapshots'), 'info')
+    notify.progress(t('searchingSnapshots'))
     r.setSelectedSnapshot(null)
     r.setSnapshotEntries([])
     r.setSelectedPaths(new Set())
@@ -24,15 +24,15 @@ export default function makeSnapshotActions(r, { showStatus, t }) {
       const snaps = await ListSnapshots(r.restorePBSID || '', r.restoreBackupId)
       r.setSnapshots(snaps || [])
       r.setShowSnapshots(true)
-      showStatus(`✅ ${t('snapshotsFound').replace('{n}', snaps.length)}`, 'success')
+      notify.ok(t('snapshotsFound').replace('{n}', snaps.length))
     } catch (err) {
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     }
   }
 
   const handleSelectSnapshot = async (snap, forceRefresh = false) => {
     if (!ListSnapshotContents) {
-      showStatus('❌ ' + t('errNoRuntime'), 'error')
+      notify.error(t('errNoRuntime'))
       return
     }
     r.setSelectedSnapshot(snap)
@@ -45,19 +45,19 @@ export default function makeSnapshotActions(r, { showStatus, t }) {
     // Volume (disk image) snapshots have no pxar catalog to list — the panel
     // shows the disks with a Browse-files button per disk instead.
     if (isVolumeSnapshot(snap)) {
-      showStatus(`💿 ${t('volumeSnapSelected')}`, 'info')
+      notify.progress(t('volumeSnapSelected'))
       return
     }
-    showStatus(`📥 ${t('loadingSnapshotContents')}`, 'info')
+    notify.progress(t('loadingSnapshotContents'))
     const effectiveBackupId = snap.backup_id || r.restoreBackupId
     try {
       // Backend uses the snapshot's actual backup_id (snap.backup_id) so multi-folder
       // backups list their real contents, not the partial search term.
       const entries = await ListSnapshotContents(r.restorePBSID || '', effectiveBackupId, snap.unix, forceRefresh)
       r.setSnapshotEntries(entries || [])
-      showStatus(`✅ ${(entries || []).length} ${t('entriesLoaded')}`, 'success')
+      notify.ok(`${(entries || []).length} ${t('entriesLoaded')}`)
     } catch (err) {
-      showStatus(`❌ ${err}`, 'error')
+      notify.error(err)
     }
     // Meta is informational — fire-and-forget. The listing call above has
     // already populated the cache, so this is a cheap cache hit. Failure is

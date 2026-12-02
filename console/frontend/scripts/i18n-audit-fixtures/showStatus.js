@@ -1,3 +1,3 @@
-export function go(showStatus) {
-  showStatus('Backup started now', 'info')
+export function go(showStatus, t) {
+  showStatus(t('started'), 'info')
 }

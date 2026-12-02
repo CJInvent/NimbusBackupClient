@@ -5,7 +5,7 @@
  * "Any place text appears in the GUI in any way": that is
  *   1. JSX text nodes:        <div>Hardcoded words</div>
  *   2. user-facing attributes: title="...", placeholder="...", aria-label="..."
- *   3. toast/status calls:     showStatus('Literal ...', ...)
+ *   3. notices:                notify.error('Literal ...')
  *
  *   4. a dead fallback:       t('key') || 'literal'   (the key exists in all
  *                             three catalogs, so the literal never shows,
@@ -14,6 +14,14 @@
  *      catalog: words in a language belong in translations.js
  *      (docs/V4-GUI-AUDIT.md 4.9, S4). A line may opt out only with a
  *      `i18n-ok:` comment saying why (the language menu's endonyms).
+ *   6. the retired status helper: showStatus( (S7 replaced it with
+ *      useNotices; a call means the old timer-driven line came back)
+ *   7. a native dialog: window.confirm / alert / prompt, or a bare
+ *      confirm( / alert( / prompt( call. The window asks with its own
+ *      Dialog (hooks/useDialog), which is styled, translated and cannot
+ *      block WebView2 (docs/V4-GUI-AUDIT.md 4.3, S7).
+ *   8. an emoji outside src/lib/symbols.js, comments included: a glyph is a
+ *      symbol for data, drawn through <Sym>, never decoration (4.5, S7).
  *
  * Anything matching 1-3 with 2+ letters that is NOT a t('key') call, an
  * icon/emoji, a number, or a unit gets reported with file:line. Exit code 1
@@ -76,10 +84,16 @@ const FALLBACK = /\bt\(\s*['"`][^'"`]+['"`]\s*\)\s*\|\|\s*['"`]/;
 const LITERAL = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 const NON_ASCII_LETTER = /[^\x00-\x7F]/u;
 
+// window.confirm(...), or confirm( alert( prompt( not called as a method or
+// declared as a name of our own.
+const NATIVE_DIALOG = /\bwindow\.(confirm|alert|prompt)\b|(^|[^.\w$])(confirm|alert|prompt)\s*\(/;
+const EMOJI = /\p{Extended_Pictographic}/u;
+
 /** Findings for one file's source: [{line, kind, text}]. */
 export function auditSource(src, name) {
   const out = [];
   const jsx = name.endsWith('.jsx');
+  const symbolsFile = name.replace(/\\/g, '/').endsWith('lib/symbols.js');
   src.split('\n').forEach((line, i) => {
     const report = (kind, text) => out.push({ line: i + 1, kind, text: text.trim().slice(0, 80) });
     if (jsx) {
@@ -93,10 +107,17 @@ export function auditSource(src, name) {
         if (!isAllowed(m[2])) report(`attr:${m[1]}`, m[2]);
       }
     }
-    // 3) showStatus with a literal that contains words beyond icons.
-    for (const m of line.matchAll(/showStatus\(\s*['"`]([^'"`]+)['"`]/g)) {
-      if (!isAllowed(m[1])) report('showStatus', m[1]);
+    // 3) a notice with a literal that contains words.
+    for (const m of line.matchAll(/\bnotify\.\w+\(\s*['"`]([^'"`]+)['"`]/g)) {
+      if (!isAllowed(m[1])) report('notify', m[1]);
     }
+    // 6) the retired status helper, and 7) a native dialog: code only (a
+    // comment may name what it replaced).
+    const code = !/^\s*(\/\/|\*|\/\*)/.test(line);
+    if (code && /\bshowStatus\s*\(/.test(line)) report('showStatus', line);
+    if (code && NATIVE_DIALOG.test(line)) report('native-dialog', line);
+    // 8) an emoji outside the symbols module.
+    if (!symbolsFile && EMOJI.test(line.replace(/[©®™]/g, ''))) report('emoji', line);
     // 4) a dead fallback after t().
     if (FALLBACK.test(line)) report('fallback', line);
     // 5) a word in a language outside the catalog.

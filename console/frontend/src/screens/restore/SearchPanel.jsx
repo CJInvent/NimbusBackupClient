@@ -58,11 +58,11 @@ export default function SearchPanel({ r, hostname }) {
 
       <div style={{marginTop: '12px', display: 'flex', gap: '8px', alignItems: 'center'}}>
         <button className="btn" type="button" onClick={r.handleSearch} disabled={r.searchRunning}>
-          {r.searchRunning ? `⏳ ${t('searching')}` : `🔎 ${t('searchButton')}`}
+          {r.searchRunning ? t('searching') : t('searchButton')}
         </button>
         {r.searchRunning && (
           <button className="btn btn-danger" type="button" onClick={r.handleCancelSearch}>
-            ✖ {t('cancel')}
+             {t('cancel')}
           </button>
         )}
         {r.searchRunning && (
