@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // downloadSelection extracts a selection and packages it at p.DestPath.

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 func TestRunHistoryKeepsScheduledIdentityAndRefusal(t *testing.T) {

@@ -29,8 +29,8 @@ const shippedTags = "desktop,wv2runtime.download,production"
 
 // allowedModules is every module the shipped console may link, and why.
 var allowedModules = map[string]string{
-	"github.com/tizbac/proxmoxbackupclient_go/console": "this module",
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api": "the local API's client and wire types: the ONLY project module",
+	"nimbusbackup/console": "this module",
+	"nimbusbackup/gui/api": "the local API's client and wire types: the ONLY project module",
 
 	"github.com/wailsapp/wails/v2":         "the window",
 	"github.com/wailsapp/go-webview2":      "Wails: the WebView2 host",
@@ -92,7 +92,7 @@ func TestTheConsoleDependsOnlyOnItsAllowlist(t *testing.T) {
 		seen[m] = true
 	}
 	// The precondition: an empty or truncated listing must not read as clean.
-	if !seen["github.com/wailsapp/wails/v2"] || !seen["github.com/tizbac/proxmoxbackupclient_go/gui/api"] {
+	if !seen["github.com/wailsapp/wails/v2"] || !seen["nimbusbackup/gui/api"] {
 		t.Fatalf("the listing has no Wails or no gui/api (%d modules); an absence below would prove nothing:\n%s",
 			len(seen), out)
 	}

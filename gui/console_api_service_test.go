@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // testSecret is generated per run: a fixed literal would be a

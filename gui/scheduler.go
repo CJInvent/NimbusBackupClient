@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // runningJobs tracks currently executing jobs to prevent duplicates

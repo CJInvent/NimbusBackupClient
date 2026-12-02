@@ -4,7 +4,7 @@ import (
 	"controlplane/telemetry"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // Wiring the engine's hooks into the run registry. Service-only: only the

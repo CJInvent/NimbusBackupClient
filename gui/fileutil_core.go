@@ -9,7 +9,7 @@ package main
 // staged file, copy it out — moved to fileutil_service.go with the restore
 // engine.
 
-import "github.com/tizbac/proxmoxbackupclient_go/gui/api"
+import "nimbusbackup/gui/api"
 
 func evaluateSpace(path string, needed uint64) (api.SpaceCheck, error) {
 	free, total, err := driveSpace(path)

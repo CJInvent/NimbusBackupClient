@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 is built
-(`feat/v4-finish-client`; section 5, "S3 as built"). S3b to S13 are
-specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 and S3b are
+built (`feat/v4-finish-client`; section 5, "S3 as built", "S3b as built").
+S4 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -752,6 +752,35 @@ the installer and the metadata; the console speaks for the MSP.
 * **Not in S3:** the tray's text (S12 takes it with the running percentage);
   the module path, logo and icon bytes and upstream screenshots (S3b); the
   remaining fork documents (S13).
+
+**S3b as built (2026-12-02).** Tier 1 of `docs/UPSTREAM-DISTANCE.md`:
+
+* Module paths: `nimbusbackup/gui`, `nimbusbackup/gui/api`,
+  `nimbusbackup/console` (were `github.com/tizbac/proxmoxbackupclient_go/...`),
+  in every import and `go.mod`; every module builds and tests.
+* The application and tray icon (`console/build/windows/icon.ico`, 16 to
+  256 px) is new artwork: the console's neutral shield mark. The unused
+  upstream icon bytes (`clientcommon/icon.go`) and logo (`gui/logo.webp`) are
+  deleted.
+* Deleted: the upstream screenshots, the root build scripts (`build*.bat`,
+  `build*.sh`, from the Fyne era), `installer/wix/build.bat` (CI and
+  `scripts/build-provisioned-msi.ps1` build the MSI),
+  `installer/config.example.json` (a pre-v4 config with a PBS secret in it)
+  and `installer/BUILD_INSTRUCTIONS.md`; `installer/README.md` is rewritten.
+  No compiled binary is tracked any more (the four the distance document
+  found were already gone).
+* The GPL credit names both upstream copyright holders, as section 6 of the
+  distance document requires while their code remains: the About credit line
+  and the binaries' copyright resources say "Tiziano Bacocco, RDEM Systems and
+  Nimbus Backup contributors". That is attribution, not branding, and both
+  audits allow exactly those lines.
+* `scripts/fork-distance-check.sh` (CI and `scripts/local-gates.sh`) fails on
+  an import of the old module path, a tracked `.exe` or `.dll`, or "rdem" or
+  "tizbac" in tracked code, build or installer files outside a copyright or
+  credit line.
+* Left as it is: the single-instance mutex name in `clientcommon`
+  (`proxmoxbackupclient_go`), because changing it would let an old and a new
+  console run side by side during an upgrade; it is invisible.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

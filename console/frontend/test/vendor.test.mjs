@@ -24,6 +24,8 @@ test('the GPL credit and SVG namespaces are allowed', () => {
   assert.deepEqual(sample('<a href="https://github.com/tizbac/proxmoxbackupclient_go">x</a>'), [])
   assert.deepEqual(sample('<svg xmlns="http://www.w3.org/2000/svg" />'), [])
   assert.deepEqual(sample('const t = "Nimbus Backup"'), [])
+  assert.deepEqual(sample('    basedOn: "Based on x by Tiziano Bacocco and y by RDEM Systems",'), [])
+  assert.equal(sample('    appSubtitle: "Backup client - RDEM Systems",').length, 1)
   assert.deepEqual(sample('placeholder="https://pbs.example.com:8007"'), [])
   assert.equal(sample('src="https://example.com.evil.net/x"').length, 1)
 })

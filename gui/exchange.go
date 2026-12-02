@@ -21,7 +21,7 @@ package main
 // registry hive (2010=14, 2013=15, 2016=15, 2019=15) and the action layer uses
 // the Exchange Management Shell, which is version-independent.
 
-import "github.com/tizbac/proxmoxbackupclient_go/gui/api"
+import "nimbusbackup/gui/api"
 
 // ExchangeStatus and ExchangeLogMode are the wire shapes in gui/api
 // (machine.go), aliased so the service's answer and the console's reading of

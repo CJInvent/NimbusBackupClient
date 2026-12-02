@@ -10,7 +10,7 @@ import (
 	"pbscommon"
 	"security"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 type Config struct {

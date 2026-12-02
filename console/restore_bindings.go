@@ -33,7 +33,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 	runtime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
