@@ -368,7 +368,7 @@ func (c *Config) GetPBSServer(id string) (*PBSServer, error) {
 	// Get server by ID
 	pbs, exists := c.PBSServers[id]
 	if !exists {
-		return nil, fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return nil, fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	return pbs, nil
@@ -406,7 +406,7 @@ func (c *Config) UpdatePBSServer(pbs *PBSServer) error {
 	}
 
 	if _, exists := c.PBSServers[pbs.ID]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", pbs.ID)
+		return fmt.Errorf("%s :: %s", errServerNotFound, pbs.ID)
 	}
 
 	c.PBSServers[pbs.ID] = pbs
@@ -416,7 +416,7 @@ func (c *Config) UpdatePBSServer(pbs *PBSServer) error {
 // DeletePBSServer removes a PBS server from the configuration
 func (c *Config) DeletePBSServer(id string) error {
 	if _, exists := c.PBSServers[id]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	delete(c.PBSServers, id)
@@ -449,7 +449,7 @@ func (c *Config) ListPBSServers() []*PBSServer {
 // SetDefaultPBS sets the default PBS server ID
 func (c *Config) SetDefaultPBS(id string) error {
 	if _, exists := c.PBSServers[id]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	c.DefaultPBSID = id

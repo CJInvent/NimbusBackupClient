@@ -16,7 +16,9 @@
    ========================================================================== */
 
 :root {
-    --nc-font:      "OpenDyslexic", "Segoe UI", -apple-system, "Liberation Sans", Arial, sans-serif;
+    /* Inter by default; "Easy-read" (OpenDyslexic) is a choice in the A menu
+       (V4-GUI-AUDIT 4.10), applied as html[data-font="easyread"] below. */
+    --nc-font:      "Inter", "Segoe UI", system-ui, Arial, sans-serif;
     --nc-font-mono: "Consolas", "Liberation Mono", monospace;
     --nc-radius:    3px;
     --nc-radius-sm: 2px;
@@ -1195,3 +1197,12 @@ button:focus-visible,
 .panel-table td.is-ok      { color: var(--nc-ok); }
 .panel-table td.is-failed  { color: var(--nc-err); }
 .panel-table td.is-running { color: var(--nc-run); }
+
+/* Easy-read: OpenDyslexic, chosen in the A menu (V4-GUI-AUDIT 4.10). */
+html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, Arial, sans-serif; }
+/* Figures that change while you watch (percentages, sizes, rates, counts) in
+   tabular numerals, so progress does not jiggle. */
+.num, .progress-text, .stat-value, .nc-dd-trigger, td.col-size, td.col-date { font-variant-numeric: tabular-nums; }
+.nc-font-group { padding: 6px 4px 2px; }
+.nc-font-group .nc-dd-group { padding-left: 0; }
+.nc-font-choice { display: flex; flex-direction: column; gap: 2px; }

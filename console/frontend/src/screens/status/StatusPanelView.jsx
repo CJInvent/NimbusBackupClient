@@ -2,11 +2,12 @@ import { useTranslation } from '../../i18n/i18nContext'
 import ConnectionTile from './ConnectionTile'
 import LiveRun from './LiveRun'
 import RecentRuns from './RecentRuns'
-import { fmtWhen, reachabilityState } from './statusFormat'
+import { reachabilityState } from './statusFormat'
+import { formatDateTime } from '../../lib/format'
 
 // The status page itself, from what useStatusPanel read.
 export default function StatusPanelView({ version, hostname, conns, active, recent, serviceUp }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const pbs = (conns && conns.pbs) || []
   const cp = (conns && conns.control_plane) || {}
 
@@ -33,7 +34,7 @@ export default function StatusPanelView({ version, hostname, conns, active, rece
             state={!cp.configured ? 'unknown' : cp.connected ? 'ok' : 'down'}
             lines={[
               cp.configured ? cp.server_host : t('panelNotManaged'),
-              cp.configured && cp.last_success ? `${t('panelLastCheckin')} ${fmtWhen(cp.last_success)}` : null,
+              cp.configured && cp.last_success ? `${t('panelLastCheckin')} ${formatDateTime(cp.last_success, language)}` : null,
               cp.configured && cp.last_error ? cp.last_error : null,
             ]}
           />
@@ -45,7 +46,7 @@ export default function StatusPanelView({ version, hostname, conns, active, rece
               lines={[
                 p.host,
                 p.datastore,
-                p.checked_at ? `${t('panelChecked')} ${fmtWhen(p.checked_at)}` : t('panelNeverChecked'),
+                p.checked_at ? `${t('panelChecked')} ${formatDateTime(p.checked_at, language)}` : t('panelNeverChecked'),
               ]}
             />
           ))}

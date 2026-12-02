@@ -31,7 +31,7 @@ export default function RestoreModePicker({ r, blocker, blockerTooltip }) {
           disabled={!!blocker}
           onChange={() => r.setRestoreMode('original')}
         />
-        <strong>{t('restoreModeInPlace') || 'Restaurer in-place'}</strong>
+        <strong>{t('restoreModeInPlace')}</strong>
         {blocker && <span style={{fontSize: '11px', color: 'var(--nc-err)'}}> ({blockerTooltip})</span>}
       </label>
       <label style={{display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer'}}>
@@ -42,7 +42,7 @@ export default function RestoreModePicker({ r, blocker, blockerTooltip }) {
           checked={r.restoreMode !== 'original'}
           onChange={() => r.setRestoreMode('alternate_abs')}
         />
-        <strong>{t('restoreModeAlternate') || 'Restaurer vers un autre emplacement'}</strong>
+        <strong>{t('restoreModeAlternate')}</strong>
       </label>
     </div>
   )

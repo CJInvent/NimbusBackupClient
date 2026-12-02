@@ -33,8 +33,8 @@ import (
 	"fmt"
 	"time"
 
-	"nimbusbackup/gui/api"
 	runtime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"nimbusbackup/gui/api"
 )
 
 // restoreJobPollInterval is how often a running job is polled.

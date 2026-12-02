@@ -9,7 +9,7 @@ export default function RestoreOptions({ r, isInPlace }) {
   return (
     <div style={{display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '12px'}}>
       <label style={{display: 'flex', alignItems: 'center', gap: '6px', opacity: isInPlace ? 0.5 : 1}}
-             title={isInPlace ? (t('overwriteForcedInPlace') || '') : ''}>
+             title={isInPlace ? t('overwriteForcedInPlace') : ''}>
         <input
           type="checkbox"
           checked={isInPlace ? true : r.restoreOptions.overwrite}

@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 and S3b are
-built (`feat/v4-finish-client`; section 5, "S3 as built", "S3b as built").
-S4 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3, S3b and S4
+are built (`feat/v4-finish-client`; section 5, "S3 as built", "S3b as
+built", "S4 as built"). S5 to S13 are specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -781,6 +781,42 @@ the installer and the metadata; the console speaks for the MSP.
 * Left as it is: the single-instance mutex name in `clientcommon`
   (`proxmoxbackupclient_go`), because changing it would let an old and a new
   console run side by side during an upgrade; it is invisible.
+
+**S4 as built (2026-12-02).**
+
+* **Catalog.** The thirteen dead `t('key') || 'literal'` fallbacks are gone;
+  the live French literals ("Au démarrage", the restore source placeholder)
+  are keys; the language menu shows each language in its own name without
+  flags. The parallel Servers-tab key sets had already gone with S1's dead
+  branch; a sweep found 26 more keys nothing referenced and removed them
+  (the `err_NB*` keys stay: `localizeMessage` builds their names). The
+  service's French strings are coded: `[NB-1012] PBS server not found`, and
+  the file search's progress line is `[NB-3014]` / `[NB-3015]` with its
+  figures, worded by the console.
+* **Format.** One module (`lib/format.js`): `formatBytes` (the status page's
+  compact form everywhere), `fmtRate`, `fmtDuration`, `fmtEta` and
+  `formatDateTime(value, language)`, which writes dates in the window's
+  language (`en-US`, `fr-FR`, `es-ES`), never `'fr-FR'` or the system's.
+  `statusFormat.js` keeps only the day rollup and the reachability state.
+  Snapshot cards and the contents heading format `unix`; `time` stays the
+  service's stable string, used to name a download.
+* **Typography (4.10).** Inter is the default face (400, 500, 700; latin and
+  latin-extended; WOFF2, bundled, `@fontsource/inter`), with "Segoe UI",
+  system UI and Arial behind it; "Easy-read (OpenDyslexic)" is the second
+  choice, in a "Font" group under the text sizes in the A menu, stored as
+  `nimbus.font`, applied as `html[data-font="easyread"]` by `lib/font.js`
+  and by index.html's pre-paint script. Changing figures are set in tabular
+  numerals.
+* **Audit.** `scripts/i18n-audit.mjs` is importable (`auditSource`) and has
+  two new rules over every `.js` and `.jsx` but the catalog: a dead fallback,
+  and a non-ASCII letter in a string literal (a line opts out only with an
+  `i18n-ok:` reason). `scripts/i18n-audit-fixtures/` holds one failing sample
+  per rule and `test/i18n-audit.test.mjs` runs them; `test/font.test.mjs`
+  checks the default, the stored Easy-read choice and its attribute, the
+  pre-paint script, the CSS, and that both faces are in the build output.
+* **Moved to S7:** rejecting native dialogs. The audit rejects them in the
+  same change that replaces the six that remain, so the gate is green at
+  every step.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

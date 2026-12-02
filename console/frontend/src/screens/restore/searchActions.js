@@ -52,7 +52,10 @@ export default function makeSearchActions(r, { showStatus, t, hostname }, select
       id: iso.slice(0, 19) + 'Z',
       backup_id: hit.backup_id,
       unix: hit.snapshot_time,
-      time: new Date(hit.snapshot_time * 1000).toLocaleString(),
+      // The service's own form ("2006-01-02 15:04:05", local), as
+      // ListSnapshots gives it: a stable string, used to name a download.
+      // What is SHOWN is formatted from `unix` in the window's language.
+      time: localStamp(hit.snapshot_time),
     }
     r.setShowSnapshots(true)
     await selectSnapshot(snap)
@@ -68,4 +71,10 @@ export default function makeSearchActions(r, { showStatus, t, hostname }, select
   }
 
   return { handleSearch, handleCancelSearch, handleRestoreHit }
+}
+
+function localStamp(sec) {
+  const d = new Date(sec * 1000)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }

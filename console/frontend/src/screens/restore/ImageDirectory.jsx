@@ -1,9 +1,9 @@
 import { useTranslation } from '../../i18n/i18nContext'
-import { formatBytes } from '../../lib/format'
+import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
 
 // One folder of an open partition: where it is, and everything at this level.
 export default function ImageDirectory({ r }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const sortMark = (key) => r.imageSort.key === key ? (r.imageSort.dir > 0 ? ' ▲' : ' ▼') : ''
   return (
     <>
@@ -66,7 +66,7 @@ export default function ImageDirectory({ r }) {
                     <span>📄 {e.path.split('/').pop()}</span>
                   )}
                 </td>
-                <td className="col-date">{e.mtime ? new Date(e.mtime * 1000).toLocaleString() : '—'}</td>
+                <td className="col-date">{formatDateTime(fromUnix(e.mtime), language)}</td>
                 <td className="col-size">{formatBytes(e.size || 0)}</td>
               </tr>
             ))}
