@@ -28,7 +28,7 @@ export default function SetupScreen({ active, srv, cp, config, appVersion, statu
       {/* Show form first if no servers configured */}
       {srv.pbsServers.length === 0 ? (
         <>
-          <ServerWelcome config={config} appVersion={appVersion} />
+          <ServerWelcome />
           {form(true)}
         </>
       ) : (

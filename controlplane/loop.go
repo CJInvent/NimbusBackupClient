@@ -127,6 +127,10 @@ type Agent struct {
 	// machine the same way a suspension does.
 	OnOrgSuspended func(suspended bool)
 
+	// OnBranding receives the organization's name and the MSP's branding on
+	// every successful check-in (an empty name and nil from an older server).
+	OnBranding func(orgName string, b *Branding)
+
 	// OnUpdate receives the check-in's `update` and `agent_line` every cycle
 	// (both nil from an older server; update nil when there is nothing to
 	// install). Self-update and the line check live behind it.
@@ -396,6 +400,9 @@ func (a *Agent) CheckinNow() {
 	// server sent with it, not the previous cycle's.
 	if a.OnOrgSuspended != nil {
 		a.OnOrgSuspended(resp.OrgSuspended)
+	}
+	if a.OnBranding != nil {
+		a.OnBranding(resp.OrganizationName, resp.Branding)
 	}
 	if a.OnUpdate != nil {
 		a.OnUpdate(resp.Update, resp.AgentLine)

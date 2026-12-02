@@ -1,202 +1,47 @@
-# Nimbus Backup - Silent Installation Guide (Enterprise)
+# Deploying Nimbus Backup
 
-## 📋 Vue d'ensemble
+Machines are deployed from the control server, NimbusControl. Nothing about a
+backup server, a token or a secret is typed on a machine or written into a
+file by hand.
 
-Ce guide explique comment déployer Nimbus Backup en masse via GPO, Intune, ou scripts de déploiement.
+## One machine, or a handful
 
-## 🔧 Préparation
-
-### 1. Créer la configuration centralisée
-
-Copiez `config.example.json` et personnalisez-le pour votre environnement:
-
-```json
-{
-  "pbs_url": "https://pbs.mycompany.local:8007",
-  "auth_id": "windows-backups@pbs",
-  "secret": "xxxx-xxxx-xxxx-xxxx",
-  "datastore": "windows-clients",
-  "namespace": "workstations",
-  "backup_id": "",
-  "backup_dirs": ["C:\\Users", "C:\\ProgramData\\AppData"],
-  "exclusions": ["*.tmp", "*.log", "Temp\\*"],
-  "schedule": {
-    "enabled": true,
-    "time": "02:00",
-    "days": ["monday", "wednesday", "friday"]
-  },
-  "vss_enabled": true
-}
-```
-
-**Important:**
-- `backup_id` vide = utilise le hostname de la machine
-- Chemins Windows: utilisez `\\` pour échapper les backslashes
-
-### 2. Placer le fichier config
+On the organization's page in NimbusControl, **Installer** downloads an MSI
+that already carries the organization's enrollment (a one-time token, the
+control server's address and its certificate fingerprint). Run it; the
+service enrolls on its first start and the machine appears in the
+organization's fleet. Silent:
 
 ```powershell
-# Sur un partage réseau accessible
-\\ad-server\NETLOGON\nimbus\config.json
-# OU
-\\fileserver\Deployments\Nimbus\config.json
+msiexec /i NimbusBackup-<org>.msi /qn /norestart
 ```
 
-**Permissions requises:** Lecture pour "Domain Computers"
+The same download page offers a **deployment script** for GPO, Intune or an
+RMM tool: it fetches the current release with the organization's deploy token
+and installs it silently, and it is safe to run again (it upgrades in place or
+does nothing).
 
-## 🚀 Déploiement
+## What the installer does
 
-### Option A - GPO (Group Policy)
+* Installs the service (`NimbusBackup`, LocalSystem, automatic start) and the
+  console under `C:\Program Files\NimbusBackup`.
+* Writes the enrollment profile to `C:\ProgramData\NimbusBackup\`; the service
+  applies it once and deletes it (`docs/MSI-PROVISIONING.md`).
+* Programs and Features shows the MSP's support contact when NimbusControl has
+  one set (Settings, Branding); the stock package carries none.
 
-1. **Créer une GPO** dans `Computer Configuration > Policies > Software Settings > Software Installation`
+## Updates and removal
 
-2. **Ajouter le package MSI** avec options avancées:
-   ```
-   Package: \\server\share\NimbusBackup.msi
-   Deployment method: Assigned
-   ```
-
-3. **Paramètres d'installation**:
-   - Dans "Modifications", ajouter une transformation (.mst) OU
-   - Utiliser la ligne de commande avancée:
-     ```
-     CONFIGFILE="\\ad-server\NETLOGON\nimbus\config.json"
-     ```
-
-4. **Appliquer la GPO** au bon OU (ex: `Computers/Workstations`)
-
-### Option B - Intune (Microsoft Endpoint Manager)
-
-1. **Créer une application Win32**
-   - Fichier source: `NimbusBackup.msi`
-   - Format: Win32 app (.intunewin)
-
-2. **Commande d'installation**:
-   ```powershell
-   msiexec /i NimbusBackup.msi /qn CONFIGFILE="C:\Windows\Temp\nimbus-config.json"
-   ```
-
-3. **Script de pré-requis**:
-   ```powershell
-   # Télécharger config depuis Azure Storage ou créer localement
-   $config = Invoke-RestMethod "https://yourblob.blob.core.windows.net/configs/nimbus.json"
-   $config | Out-File "C:\Windows\Temp\nimbus-config.json"
-   ```
-
-4. **Détection**:
-   - Fichier: `C:\Program Files\RDEM Systems\NimbusBackup\bin\nimbus-service.exe`
-   - Service: `NimbusService` (Running)
-
-### Option C - Script PowerShell
+The control server offers updates at check-in and the service installs them
+silently (NimbusControl `docs/V4-CLIENT-RELEASES.md`). To remove a machine,
+retire it in NimbusControl first (that revokes its storage credential), then:
 
 ```powershell
-# deploy-nimbus.ps1
-$msiPath = "\\server\deploy\NimbusBackup.msi"
-$configPath = "\\server\deploy\nimbus-config.json"
-
-# Installation silencieuse avec config
-Start-Process msiexec.exe -ArgumentList "/i `"$msiPath`" /qn CONFIGFILE=`"$configPath`"" -Wait
-
-# Vérifier le service
-if (Get-Service -Name "NimbusService" -ErrorAction SilentlyContinue) {
-    Write-Host "✅ Nimbus Backup installed successfully"
-    Start-Service -Name "NimbusService"
-} else {
-    Write-Error "❌ Installation failed"
-    exit 1
-}
+msiexec /x NimbusBackup-<version>.msi /qn
 ```
 
-## 🔍 Vérification
+## Where to look when something is wrong
 
-### Vérifier l'installation
-
-```powershell
-# Service installé et démarré
-Get-Service NimbusService
-
-# Config présente
-Test-Path "C:\ProgramData\Nimbus\config.json"
-
-# Premier backup dans les logs
-Get-Content "C:\ProgramData\Nimbus\logs\service.log" -Tail 50
-```
-
-### Logs d'installation MSI
-
-En cas d'échec, générer un log détaillé:
-```powershell
-msiexec /i NimbusBackup.msi /qn CONFIGFILE="config.json" /l*v install.log
-```
-
-Chercher les erreurs:
-```powershell
-Select-String -Path install.log -Pattern "error|failed" -Context 2,2
-```
-
-## 🛡️ Sécurité
-
-### Protection du Token API
-
-Le fichier `config.json` contient le secret PBS. **Bonnes pratiques:**
-
-1. **Permissions NTFS strictes** sur le partage:
-   - `Domain Computers`: Lecture seule
-   - `Domain Admins`: Contrôle total
-   - Refuser: `Domain Users`
-
-2. **Chiffrement au repos** (optionnel):
-   ```powershell
-   # Chiffrer avec DPAPI (machine-level)
-   # À implémenter dans une future version
-   ```
-
-3. **Rotation du token**: Prévoir un script pour mettre à jour `config.json` et redémarrer les services.
-
-## 📊 Monitoring
-
-### Dashboard centralisé
-
-Utilisez l'API RDEM pour monitorer l'état des backups:
-```powershell
-# Script de monitoring (à planifier quotidiennement)
-$machines = Get-ADComputer -Filter * -SearchBase "OU=Workstations,DC=domain,DC=com"
-foreach ($machine in $machines) {
-    # Check last backup via API RDEM
-    # Send alert if > 24h
-}
-```
-
-## 🆘 Dépannage
-
-### Le service ne démarre pas
-
-1. Vérifier les Event Logs:
-   ```powershell
-   Get-EventLog -LogName Application -Source "NimbusService" -Newest 10
-   ```
-
-2. Tester manuellement:
-   ```powershell
-   cd "C:\Program Files\RDEM Systems\NimbusBackup\bin"
-   .\nimbus-service.exe --service
-   ```
-
-### Config non prise en compte
-
-```powershell
-# Vérifier le contenu
-Get-Content "C:\ProgramData\Nimbus\config.json" | ConvertFrom-Json | Format-List
-```
-
-## 📞 Support
-
-**RDEM Systems**
-- Web: https://nimbus.rdem-systems.com
-- Email: support@rdem-systems.com
-- Doc: https://nimbus.rdem-systems.com/docs
-
----
-
-**Version:** 0.2.0
-**Dernière mise à jour:** 2026-03-19
+* The machine's page in NimbusControl: its runs, its WARN and ERROR lines
+  (delivered with each check-in) and a log fetch on demand.
+* On the machine: `C:\ProgramData\NimbusBackup\service-*.log` and `backup-*.log`.

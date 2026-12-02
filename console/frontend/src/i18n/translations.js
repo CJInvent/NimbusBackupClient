@@ -112,7 +112,7 @@ const translations = {
     themeLight: "Clair",
     themeDark: "Sombre",
     accentLabel: "Couleur d'accent",
-    accentDefault: "Par défaut (orange)",
+    accentDefault: "Par défaut",
     themePink: "Rose",
     themeForest: "Forêt",
     themeSky: "Ciel",
@@ -146,7 +146,13 @@ const translations = {
     controlServerLastCheckin: "Dernier contact",
     // Header
     appTitle: "Nimbus Backup",
-    appSubtitle: "Client de sauvegarde pour Proxmox Backup Server - RDEM Systems",
+    appSubtitle: "Client de sauvegarde",
+    managedFor: "Géré pour {org}",
+    supportTitle: "Assistance",
+    supportEmail: "E-mail",
+    supportPhone: "Téléphone",
+    supportWeb: "Site web",
+    license: "Logiciel libre sous licence GNU GPL v3.",
 
     // Tabs
     tabServers: "Serveurs",
@@ -172,8 +178,6 @@ const translations = {
     serversTitle: "Configuration PBS",
     welcomeMessage: "Bienvenue !",
     welcomeText: "Configurez votre premier serveur PBS pour commencer les backups.",
-    noPBSYet: "Vous n'avez pas encore de serveur PBS ?",
-    orderStorage: "Commander du stockage Nimbus Backup",
     addYourServer: "Ajouter votre serveur PBS",
     addAnotherServer: "Ajouter un autre serveur PBS",
     editServer: "Modifier le serveur",
@@ -330,7 +334,6 @@ const translations = {
     searchSkippedWarning: "{n} snapshot(s) non parcouru(s) car absents du cache. Cochez « assembler » pour une recherche complète.",
     searchNoSnapshotsInRange: "Aucun snapshot dans la période choisie — élargissez les dates « Du / Au ».",
     searchNoResults: "Aucun fichier correspondant.",
-    chooseBackupUrl: "https://nimbus.rdem-systems.com/choisir-mon-backup/",
     searchRestoreThis: "Préparer la restauration",
     destinationPath: "Dossier de destination",
     browse: "Parcourir",
@@ -365,7 +368,6 @@ const translations = {
     // About
     aboutTitle: "À propos",
     version: "Version",
-    orderStorageCTA: "Commander du stockage Nimbus Backup",
     features: "Fonctionnalités",
     featuresList: {
       directories: "Sauvegarde répertoires & disques",
@@ -383,7 +385,6 @@ const translations = {
       logs: "Logs de debug intégrés",
       nogpu: "Pas de dépendance GPU"
     },
-    copyright: "© 2026 RDEM Systems",
     basedOn: "Basé sur proxmoxbackupclient_go par tizbac",
     techStack: "Interface Wails + React + Vite",
 
@@ -597,7 +598,7 @@ const translations = {
     themeLight: "Light",
     themeDark: "Dark",
     accentLabel: "Accent color",
-    accentDefault: "Default (orange)",
+    accentDefault: "Default",
     themePink: "Pink",
     themeForest: "Forest",
     themeSky: "Sky",
@@ -631,7 +632,13 @@ const translations = {
     controlServerLastCheckin: "Last check-in",
     // Header
     appTitle: "Nimbus Backup",
-    appSubtitle: "Backup client for Proxmox Backup Server - RDEM Systems",
+    appSubtitle: "Backup client",
+    managedFor: "Managed for {org}",
+    supportTitle: "Support",
+    supportEmail: "Email",
+    supportPhone: "Phone",
+    supportWeb: "Web",
+    license: "Free software under the GNU GPL v3.",
 
     // Tabs
     tabServers: "Servers",
@@ -657,8 +664,6 @@ const translations = {
     serversTitle: "PBS Configuration",
     welcomeMessage: "Welcome!",
     welcomeText: "Configure your first PBS server to start backups.",
-    noPBSYet: "Don't have a PBS server yet?",
-    orderStorage: "Order Nimbus Backup storage",
     addYourServer: "Add your PBS server",
     addAnotherServer: "Add another PBS server",
     editServer: "Edit server",
@@ -815,7 +820,6 @@ const translations = {
     searchSkippedWarning: "{n} snapshot(s) not scanned (not in cache). Tick “assemble” for a complete search.",
     searchNoSnapshotsInRange: "No snapshot in the chosen period — widen the “From / To” dates.",
     searchNoResults: "No matching file.",
-    chooseBackupUrl: "https://nimbus.rdem-systems.com/en/choose-backup/",
     searchRestoreThis: "Prepare restore",
     destinationPath: "Destination folder",
     browse: "Browse",
@@ -850,7 +854,6 @@ const translations = {
     // About
     aboutTitle: "About",
     version: "Version",
-    orderStorageCTA: "Order Nimbus Backup storage",
     features: "Features",
     featuresList: {
       directories: "Directory & disk backup",
@@ -868,7 +871,6 @@ const translations = {
       logs: "Integrated debug logs",
       nogpu: "No GPU dependency"
     },
-    copyright: "© 2026 RDEM Systems",
     basedOn: "Based on proxmoxbackupclient_go by tizbac",
     techStack: "Wails + React + Vite interface",
 
@@ -1082,7 +1084,7 @@ const translations = {
     themeLight: "Claro",
     themeDark: "Oscuro",
     accentLabel: "Color de acento",
-    accentDefault: "Predeterminado (naranja)",
+    accentDefault: "Predeterminado",
     themePink: "Rosa",
     themeForest: "Bosque",
     themeSky: "Cielo",
@@ -1116,7 +1118,13 @@ const translations = {
     controlServerLastCheckin: "Último contacto",
     // Header
     appTitle: "Nimbus Backup",
-    appSubtitle: "Cliente de copias de seguridad para Proxmox Backup Server - RDEM Systems",
+    appSubtitle: "Cliente de copias de seguridad",
+    managedFor: "Gestionado para {org}",
+    supportTitle: "Soporte",
+    supportEmail: "Correo",
+    supportPhone: "Teléfono",
+    supportWeb: "Web",
+    license: "Software libre bajo la licencia GNU GPL v3.",
 
     // Tabs
     tabServers: "Servidores",
@@ -1142,8 +1150,6 @@ const translations = {
     serversTitle: "Configuración PBS",
     welcomeMessage: "¡Bienvenido!",
     welcomeText: "Configure su primer servidor PBS para comenzar las copias de seguridad.",
-    noPBSYet: "¿Aún no tiene un servidor PBS?",
-    orderStorage: "Contratar almacenamiento Nimbus Backup",
     addYourServer: "Añada su servidor PBS",
     addAnotherServer: "Añadir otro servidor PBS",
     editServer: "Editar servidor",
@@ -1300,7 +1306,6 @@ const translations = {
     searchSkippedWarning: "{n} snapshot(s) sin analizar (no están en caché). Marque “ensamblar” para una búsqueda completa.",
     searchNoSnapshotsInRange: "Ningún snapshot en el periodo elegido — amplíe las fechas “Desde / Hasta”.",
     searchNoResults: "Ningún archivo coincide.",
-    chooseBackupUrl: "https://nimbus.rdem-systems.com/en/choose-backup/",
     searchRestoreThis: "Preparar restauración",
     destinationPath: "Carpeta de destino",
     browse: "Examinar",
@@ -1335,7 +1340,6 @@ const translations = {
     // About
     aboutTitle: "Acerca de",
     version: "Versión",
-    orderStorageCTA: "Contratar almacenamiento Nimbus Backup",
     features: "Funciones",
     featuresList: {
       directories: "Copia de directorios y discos",
@@ -1353,7 +1357,6 @@ const translations = {
       logs: "Registros de depuración integrados",
       nogpu: "Sin dependencia de GPU"
     },
-    copyright: "© 2026 RDEM Systems",
     basedOn: "Basado en proxmoxbackupclient_go de tizbac",
     techStack: "Interfaz Wails + React + Vite",
 

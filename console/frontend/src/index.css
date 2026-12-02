@@ -197,6 +197,17 @@ a { color: var(--nc-link); }
 }
 .header h1 { font-size: 18px; font-weight: 600; letter-spacing: .2px; margin-bottom: 2px; }
 .header p  { opacity: 0.75; font-size: 12px; }
+/* The MSP's (or the neutral) name and mark (V4-GUI-AUDIT 4.12). */
+.header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.header-brand { display: flex; align-items: center; gap: 10px; text-align: left; }
+.brand-mark { display: block; flex: none; max-width: 160px; object-fit: contain; }
+.about-title { text-align: center; }
+.about-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 20px; }
+.about-version { color: var(--nc-text-dim); }
+.about-support { margin: 20px auto 0; max-width: 520px; }
+.about-support ul { list-style: none; padding: 0; line-height: 2; }
+.about-credit { margin-top: 24px; text-align: center; color: var(--nc-text-dim); font-size: 12px; }
+.welcome-box { margin-bottom: 20px; background-color: color-mix(in srgb, var(--nc-accent) 8%, var(--nc-panel-head)); border-left: 4px solid var(--nc-accent); }
 
 
 

@@ -19,7 +19,15 @@ export function I18nProvider({ children }) {
     } catch (e) { /* tray unavailable — non-Windows or no binding */ }
   }, [language])
 
-  const t = (key) => {
+  // t('key', { name: value }) fills {name} placeholders; without params the
+  // string comes back as stored (callers that .replace() still work).
+  const t = (key, params) => {
+    const s = lookup(key)
+    if (!params || typeof s !== 'string') return s
+    return s.replace(/\{([a-zA-Z_]+)\}/g, (m, k) => (k in params ? String(params[k]) : m))
+  }
+
+  const lookup = (key) => {
     const keys = key.split('.')
     let value = translations[language]
 

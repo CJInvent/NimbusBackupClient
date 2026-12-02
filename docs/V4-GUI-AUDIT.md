@@ -1,8 +1,8 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-10-17).** S1 is built (`feat/gui-audit-s1`; section 5 says what
-it removed). S2 is built on top of it (`feat/gui-audit-s2`; section 5, "S2 as
-built"). S3 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-02).** S1 and S2 are built and merged; S3 is built
+(`feat/v4-finish-client`; section 5, "S3 as built"). S3b to S13 are
+specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -708,6 +708,50 @@ guards the screens from here: `npm test` renders every screen component from
 a fixture (70 cases, en, fr and es) and compares its text with
 `test/render.snapshots.json`, and fails a screen that reaches the bindings or
 a JavaScript file over 250 lines. The Frontend Gate runs it.
+
+**S3 as built (2026-12-02).** The upstream vendor is gone from the console,
+the installer and the metadata; the console speaks for the MSP.
+
+* **Branding from the control server.** NimbusControl now sends
+  `organization_name` and `branding` (product name, accent, logo by SHA-256,
+  support e-mail, phone and https page) at every check-in, and stamps the
+  contact into each provisioned MSI's Programs and Features rows
+  (`Releases\MsiInject::stampArp`, through the Property table's IDT form
+  because MSI SQL cannot quote an apostrophe). That answers 4.12's open
+  question. The service (`gui/branding.go`) sanitizes what it is told,
+  persists it beside `config.json` so a restart shows it at once, fetches the
+  logo from `/branding/logo` over the pinned connection only when its hash
+  changes, and keeps it only if the bytes match the hash and sniff as PNG,
+  JPEG, WebP or SVG. The status map carries it (logo as a data URL) only while
+  a control server is configured; standalone is the neutral name and mark.
+* **The console.** `lib/brand.js` and `useBrand`: the header shows the MSP's
+  mark and name and "Managed for <organization>" (the locked view gets the
+  header too); About shows the mark, name, version, the support contact
+  (`AboutSupport`, each line only when set) and the GPL credit and license
+  line; the brand accent becomes the DEFAULT accent through a CSSOM rule on
+  `:root:not([data-accent])`, so a person's own pick in the header still wins
+  (the swatch reads "Default", no longer "Default (orange)"); the window title
+  is the product name. The first-run box lost the storage offer; the
+  storage-order button, the vendor's logo URL, its site link and the
+  "(c) RDEM Systems" line are gone, with `chooseBackupUrl`, `copyright`,
+  `orderStorage*` and `noPBSYet` in all three catalogs. `t()` takes
+  `{name}` parameters.
+* **Checks.** `scripts/vendor-audit.mjs` (in `prebuild` and `npm test`) fails
+  on "rdem", "utm_" or any http(s) origin in `src/` and `index.html` except
+  the credit's repository, SVG namespaces and RFC 2606 example hosts in form
+  placeholders; `test/vendor.test.mjs` has a failing sample per rule. A CI
+  step greps `installer/`, `console/wails.json` and `console/*.go`.
+* **Installer and metadata.** Publisher "Nimbus Backup"; no ARP links in the
+  stock package; the Start-menu marker key is `HKCU\Software\NimbusBackup\Console`
+  (its component GUID is generated from the key path, so this is safe across
+  the major upgrade); the version resources and `wails.json` carry the neutral
+  name and the GPL; the console's crash report points at the support contact
+  on the About tab. `installer/DEPLOYMENT.md`, a pre-v4 fork document that
+  told people to put a PBS secret in a file, is replaced by the provisioned-MSI
+  procedure.
+* **Not in S3:** the tray's text (S12 takes it with the running percentage);
+  the module path, logo and icon bytes and upstream screenshots (S3b); the
+  remaining fork documents (S13).
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

@@ -8,15 +8,15 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "RDEM Systems",
-    "email": "contact@rdem-systems.com"
+    "name": "Nimbus Backup",
+    "email": ""
   },
   "info": {
-    "companyName": "RDEM Systems",
+    "companyName": "Nimbus Backup",
     "productName": "Nimbus Backup",
     "productVersion": "4.0.0",
-    "copyright": "© 2024-2026 RDEM Systems. All rights reserved.",
-    "comments": "Client de sauvegarde pour Proxmox Backup Server"
+    "copyright": "Free software under the GNU GPL v3",
+    "comments": "Backup client for Proxmox Backup Server"
   },
   "webview2": {
     "installmethod": "download"

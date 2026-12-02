@@ -161,6 +161,7 @@ func (a *App) StartControlPlane() {
 		OnDatapath:        a.applyDatapathFromCheckin,
 		OnPBSTarget:       a.applyPBSTargetFromCheckin,
 		OnOrgSuspended:    applyOrgSuspended,
+		OnBranding:        applyBranding,
 		OnUpdate:          applyUpdateFromCheckin,
 		HeldPBSCredential: a.heldPBSCredentialReport,
 		// V4-RUN-AUDIT §4: queued WARN/ERROR lines ride the check-in, the
@@ -361,6 +362,15 @@ func (a *App) ControlPlaneStatusMap() map[string]interface{} {
 		}
 		if !st.LastAttempt.IsZero() {
 			out["last_attempt"] = st.LastAttempt.UTC().Format(time.RFC3339)
+		}
+	}
+	// Who manages this machine (V4-GUI-AUDIT 2, 4.12). Only while a control
+	// server is configured: standalone is the neutral name with no contact,
+	// whatever a former server once said.
+	if cfg != nil && cfg.ControlServerURL != "" {
+		if b := brandStatusMap(); b != nil {
+			out["branding"] = b
+			out["organization_name"] = b["organization_name"]
 		}
 	}
 	if checkedAt := cachedPBSCheckedAt(); !checkedAt.IsZero() {

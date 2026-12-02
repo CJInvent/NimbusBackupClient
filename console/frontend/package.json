@@ -7,9 +7,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "i18n-audit": "node scripts/i18n-audit.mjs",
-    "prebuild": "node scripts/i18n-audit.mjs",
+    "prebuild": "node scripts/i18n-audit.mjs && node scripts/vendor-audit.mjs",
     "postbuild": "node scripts/check-dist.mjs",
-    "test": "node --test test/render.test.mjs test/history.test.mjs"
+    "test": "node scripts/vendor-audit.mjs && node --test test/render.test.mjs test/history.test.mjs test/vendor.test.mjs",
+    "vendor-audit": "node scripts/vendor-audit.mjs"
   },
   "dependencies": {
     "@fontsource/opendyslexic": "^5.3.0",
