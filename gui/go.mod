@@ -1,11 +1,11 @@
-module github.com/tizbac/proxmoxbackupclient_go/gui
+module nimbusbackup/gui
 
 go 1.27.0
 
 require (
 	controlplane v0.0.0
 	github.com/kardianos/service v1.3.0
-	github.com/tizbac/proxmoxbackupclient_go/gui/api v0.0.0
+	nimbusbackup/gui/api v0.0.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sys v0.50.0
 	imagebrowse v0.0.0
@@ -36,7 +36,7 @@ require (
 replace (
 	clientcommon => ../clientcommon
 	controlplane => ../controlplane
-	github.com/tizbac/proxmoxbackupclient_go/gui/api => ./api
+	nimbusbackup/gui/api => ./api
 	imagebrowse => ../imagebrowse
 	pbscommon => ../pbscommon
 	retry => ../pkg/retry

@@ -15,7 +15,7 @@
     "companyName": "Nimbus Backup",
     "productName": "Nimbus Backup",
     "productVersion": "4.0.0",
-    "copyright": "Free software under the GNU GPL v3",
+    "copyright": "Copyright Tiziano Bacocco, RDEM Systems and Nimbus Backup contributors. GNU GPL v3.",
     "comments": "Backup client for Proxmox Backup Server"
   },
   "webview2": {

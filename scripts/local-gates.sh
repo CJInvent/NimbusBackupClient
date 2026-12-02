@@ -103,6 +103,9 @@ if [ "${1:-all}" != "lint" ]; then
         bad "gosec not installed; security gate did not run"
     fi
 
+    step "our own identity: module path, binaries, upstream names (S3b)"
+    bash scripts/fork-distance-check.sh || bad "fork-distance check"
+
     step "tests: controlplane, the service and the console"
     ( cd controlplane && go test -race -count=1 ./... ) || bad "controlplane tests"
     ( cd gui          && go test -race -count=1 ./... ) || bad "service tests"

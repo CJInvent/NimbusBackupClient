@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"controlplane"
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // GetConfigWithHostname is /status's "configuration": the whole console view

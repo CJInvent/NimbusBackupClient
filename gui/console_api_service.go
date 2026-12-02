@@ -17,7 +17,7 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 	"pbscommon"
 	"security"
 )

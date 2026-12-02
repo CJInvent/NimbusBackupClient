@@ -246,9 +246,16 @@ jobs:
       # beside the console either: the installer, its documents and the
       # binaries' metadata (the console's own sources are checked by
       # scripts/vendor-audit.mjs, in npm test and prebuild).
+      # GUI audit S3b: the old module path, tracked binaries and the
+      # upstream names outside the credit (docs/UPSTREAM-DISTANCE.md 6).
+      - name: Our own identity (S3b)
+        run: bash scripts/fork-distance-check.sh
+
       - name: No upstream vendor in the installer or metadata (S3)
         run: |
-          if grep -rniE 'rdem|utm_' installer/ console/wails.json console/*.go; then
+          # A copyright line is the GPL notice, which names the upstream
+          # holders while their code remains (docs/UPSTREAM-DISTANCE.md 6).
+          if grep -rniE 'rdem|utm_' installer/ console/wails.json console/*.go | grep -viE 'copyright'; then
             echo "::error::the installer or the console's metadata names the upstream vendor"; exit 1
           fi
 
@@ -1034,7 +1041,7 @@ jobs:
               "FileDescription": "Nimbus Backup Service",
               "FileVersion": "$ver",
               "InternalName": "NimbusBackupSVC",
-              "LegalCopyright": "Free software under the GNU GPL v3",
+              "LegalCopyright": "Copyright Tiziano Bacocco, RDEM Systems and Nimbus Backup contributors. GNU GPL v3.",
               "OriginalFilename": "NimbusBackupSVC.exe",
               "ProductName": "Nimbus Backup",
               "ProductVersion": "$ver"

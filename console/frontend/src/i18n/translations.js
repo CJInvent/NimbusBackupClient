@@ -385,7 +385,7 @@ const translations = {
       logs: "Logs de debug intégrés",
       nogpu: "Pas de dépendance GPU"
     },
-    basedOn: "Basé sur proxmoxbackupclient_go par tizbac",
+    basedOn: "Basé sur proxmoxbackupclient_go de Tiziano Bacocco et sur NimbusBackupClient de RDEM Systems, dont le code reste sous leur copyright.",
     techStack: "Interface Wails + React + Vite",
 
     // Status Messages
@@ -871,7 +871,7 @@ const translations = {
       logs: "Integrated debug logs",
       nogpu: "No GPU dependency"
     },
-    basedOn: "Based on proxmoxbackupclient_go by tizbac",
+    basedOn: "Based on proxmoxbackupclient_go by Tiziano Bacocco and NimbusBackupClient by RDEM Systems, whose code remains under their copyright.",
     techStack: "Wails + React + Vite interface",
 
     // Status Messages
@@ -1357,7 +1357,7 @@ const translations = {
       logs: "Registros de depuración integrados",
       nogpu: "Sin dependencia de GPU"
     },
-    basedOn: "Basado en proxmoxbackupclient_go de tizbac",
+    basedOn: "Basado en proxmoxbackupclient_go de Tiziano Bacocco y en NimbusBackupClient de RDEM Systems, cuyo código sigue bajo su copyright.",
     techStack: "Interfaz Wails + React + Vite",
 
     // Status Messages

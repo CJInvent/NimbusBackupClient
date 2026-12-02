@@ -1,10 +1,10 @@
-module github.com/tizbac/proxmoxbackupclient_go/console
+module nimbusbackup/console
 
 go 1.27.0
 
 require (
 	github.com/getlantern/systray v1.2.2
-	github.com/tizbac/proxmoxbackupclient_go/gui/api v0.0.0
+	nimbusbackup/gui/api v0.0.0
 	github.com/wailsapp/wails/v2 v2.17.1
 	golang.org/x/sys v0.50.0
 )
@@ -51,4 +51,4 @@ require (
 // gui/api is the console's ONLY project dependency: the wire types and the
 // client of the service's local API (docs/V4-CONSOLE.md §2). Nothing else of
 // the service is reachable from this module.
-replace github.com/tizbac/proxmoxbackupclient_go/gui/api => ../gui/api
+replace nimbusbackup/gui/api => ../gui/api

@@ -3,7 +3,7 @@ package main
 import (
 	"sync"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // Run-registry glue: the seam that makes a scheduled backup visible.

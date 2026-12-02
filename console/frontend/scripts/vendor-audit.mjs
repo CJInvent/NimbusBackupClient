@@ -4,8 +4,12 @@
 // ("utm_"), and any link or image to another origin in src/ or index.html.
 // The console's logo is the MSP's, sent by its own control server as a data
 // URL; its links are the MSP's support contact, which arrives at run time.
-// Allowed: the GPL credit's upstream repository, and the XML namespaces an
-// inline SVG declares. Runs as part of `prebuild` and of `npm test`.
+// Allowed: the GPL credit's upstream repository, the XML namespaces an
+// inline SVG declares, and the credit line itself (`basedOn:` in the
+// catalogs): while their code remains, the GPL notice names the upstream
+// copyright holders, RDEM Systems among them (docs/UPSTREAM-DISTANCE.md
+// section 6). That is attribution, not branding. Runs in `prebuild` and
+// `npm test`.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +36,7 @@ export function audit(paths) {
   const out = []
   for (const p of paths) {
     readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*basedOn: "/.test(line)) return // the GPL credit (see above)
       for (const [re, what] of RULES) {
         for (const m of line.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))) {
           if (ALLOW.some((a) => m[0].startsWith(a))) continue

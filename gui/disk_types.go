@@ -1,6 +1,6 @@
 package main
 
-import "github.com/tizbac/proxmoxbackupclient_go/gui/api"
+import "nimbusbackup/gui/api"
 
 // PhysicalDiskInfo is the wire shape in gui/api (machine.go): what the disk
 // enumeration returns is what GET /disks serves, with no twin to convert from.

@@ -26,7 +26,7 @@ import (
 	"controlplane"
 	"security"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // snapshotLabel renders a snapshot for the audit trail in the shape PBS names

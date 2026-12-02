@@ -26,7 +26,7 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // Console is the bound type. Its fields are a context, a client and the
