@@ -7,8 +7,9 @@ was taken from that commit with the CI-pinned toolchain (`go1.26.9`), building
 The local build is a faithful model of the shipped one: 13,268,992 bytes stripped
 here against 13,459,968 shipped (the difference is CGO and the version resource).
 
-**Progress:** C1 (PR #30) and C2 (PR #31) merged; C3 built (§8), in review.
-Next: V4-LOCAL-API P1; P5 is also unblocked.
+**Progress:** C1 (PR #30), C2 (PR #31) and C3 (PR #33) merged. This document's
+phases are done; its D2 was built in V4-LOCAL-API P1 (that document's section
+10, "P1 as built"). Next: V4-LOCAL-API P2; P5 is also unblocked.
 
 **Decided (CJ, 2026-10-17):** D1 (b), the folder picker moves into the service;
 D2 (b), the service installs WebView2 and the console drops the downloader;
@@ -210,6 +211,9 @@ over. "NEW" marks a route the service does not have yet (section 4).
 | `GetScheduledJobs` | `GET /jobs` | reads the file |
 | `SaveScheduledJob`, `UpdateScheduledJob`, `DeleteScheduledJob` | `POST /jobs/create`, `/jobs/update`, `/jobs/delete/{id}` (routes exist; this closes GUI audit finding 3) | writes the file |
 | `GetJobHistory` | **removed**; the history table reads `GetRecentRuns` (section 4.2) | reads the file |
+| `GetManagedJobs` | `GET /jobs/managed` — **NEW** (GUI audit S8): the organization's jobs, read-only, with their next run | none (managed jobs were not shown) |
+| `RunJobNow` | `POST /jobs/run/{id}` — **NEW** (S8): Back up now on a job, through the handshake; the refusal is the call's error | none |
+| `SaveBackupSettings` | `POST /config/save`, now only the four backup settings and standalone only (S8) | none (the Backup tab's fields were never saved) |
 | the 14 restore bindings | unchanged (already API) | API |
 | `CheckDownloadSpace` | `POST /restore/query` op `space` — **NEW op**, declared in `api/restore.go`'s table with the `file_restore` right, computed by the process that writes the bytes | local |
 | `ListDrives`, `ListFolders`, `CreateFolder`, `DefaultSaveDir` | stay in the console through C3; V4-LOCAL-API P3 moves them to `/fs/list` and `/fs/mkdir`, served as the caller (D1) | local |
@@ -358,7 +362,9 @@ runs as SYSTEM; on start it checks for the Evergreen runtime and installs it
 machine-wide if missing) and build the console with `wv2runtime.error`: console
 about 9.3 MB. **Recommendation: (b).** It is the same rule this document
 applies everywhere: the console does no installing. **Decided (CJ,
-2026-10-17): (b).** Built in V4-LOCAL-API P1.
+2026-10-17): (b).** Built in V4-LOCAL-API P1: console 9,932,800 bytes. The
+strategy is `wails build -webview2 error` in Build GUI; `wails.json`'s
+`webview2` key, which this section once cited, is not read by the Wails CLI.
 
 **D3. `cleanup_legacy.go`.** On every GUI start it deletes a scheduled task and
 an HKCU Run value left by pre-MSI versions. It has to run as the user (HKCU),

@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 func TestEveryDeclaredOpReachesACaseInTheServiceDispatch(t *testing.T) {

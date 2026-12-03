@@ -9,7 +9,7 @@ export default function RestoreOptions({ r, isInPlace }) {
   return (
     <div style={{display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '12px'}}>
       <label style={{display: 'flex', alignItems: 'center', gap: '6px', opacity: isInPlace ? 0.5 : 1}}
-             title={isInPlace ? (t('overwriteForcedInPlace') || '') : ''}>
+             title={isInPlace ? t('overwriteForcedInPlace') : ''}>
         <input
           type="checkbox"
           checked={isInPlace ? true : r.restoreOptions.overwrite}
@@ -47,15 +47,6 @@ export default function RestoreOptions({ r, isInPlace }) {
           onChange={(e) => r.setRestoreOptions(o => ({...o, ads: e.target.checked}))}
         />
         {t('optionADS')}
-      </label>
-      <label style={{display: 'flex', alignItems: 'center', gap: '6px'}}
-             title={t('zipHint')}>
-        <input
-          type="checkbox"
-          checked={r.packageAsZip}
-          onChange={(e) => r.setPackageAsZip(e.target.checked)}
-        />
-        {t('optionZip')}
       </label>
     </div>
   )

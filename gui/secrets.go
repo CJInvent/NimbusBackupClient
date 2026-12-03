@@ -79,6 +79,9 @@ func loadOrCreateDEK() ([]byte, string, error) {
 	}
 
 	if data, err := os.ReadFile(path); err == nil {
+		// An install from before V4-LOCAL-API P5 left the file with
+		// ProgramData's inherited ACL: narrow it on every load.
+		lockMasterKey(path)
 		var mk masterKeyFile
 		if err := json.Unmarshal(data, &mk); err != nil {
 			return nil, "", fmt.Errorf("master key file corrupt: %w", err)
@@ -189,7 +192,20 @@ func writeMasterKey(path, protector string, blob []byte) error {
 	if err := atomicWriteFile(path, data, 0600); err != nil {
 		return fmt.Errorf("writing master key failed: %w", err)
 	}
+	lockMasterKey(path)
 	return nil
+}
+
+// lockMasterKey gives the master key file the narrow ACL the backup-key file
+// has: SYSTEM and Administrators only (docs/V4-LOCAL-API.md P5, V4-CONSOLE F2).
+// The console no longer decrypts anything, so no user process needs the file;
+// the old reason for sharing it (a user-context GUI had to unwrap the same
+// DEK) ended with V4-CONSOLE C2. A failure is logged and not fatal: refusing
+// to start would stop the machine's backups, and the ledger reads the ACL.
+func lockMasterKey(path string) {
+	if err := restrictToServiceOnly(path); err != nil {
+		writeWarnLog(fmt.Sprintf("[Secrets] WARNING: could not restrict the master key file to SYSTEM and Administrators: %v", err))
+	}
 }
 
 // encryptSecret seals a secret for storage. Empty values pass through, already

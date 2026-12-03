@@ -242,6 +242,23 @@ jobs:
         working-directory: console/frontend
         run: npm run build
 
+      # GUI audit S3: no upstream vendor or tracking parameter in what ships
+      # beside the console either: the installer, its documents and the
+      # binaries' metadata (the console's own sources are checked by
+      # scripts/vendor-audit.mjs, in npm test and prebuild).
+      # GUI audit S3b: the old module path, tracked binaries and the
+      # upstream names outside the credit (docs/UPSTREAM-DISTANCE.md 6).
+      - name: Our own identity (S3b)
+        run: bash scripts/fork-distance-check.sh
+
+      - name: No upstream vendor in the installer or metadata (S3)
+        run: |
+          # A copyright line is the GPL notice, which names the upstream
+          # holders while their code remains (docs/UPSTREAM-DISTANCE.md 6).
+          if grep -rniE 'rdem|utm_' installer/ console/wails.json console/*.go | grep -viE 'copyright'; then
+            echo "::error::the installer or the console's metadata names the upstream vendor"; exit 1
+          fi
+
   # S2 — compile views. Until V4-CONSOLE C3 gui/ was one package built twice,
   # split by the `service` tag and by windows/!windows, so a symbol had to
   # exist in four combinations. The console is its own module now and the tag
@@ -304,7 +321,7 @@ jobs:
           run_view gui windows ""
           # The console as shipped: with the tags `wails build` passes, which
           # pull in Wails' desktop code that a plain vet would not compile.
-          run_view console windows "desktop,wv2runtime.download,production"
+          run_view console windows "desktop,wv2runtime.error,production"
           exit $fail
 
       # NimbusControl builds its volume reader from these two packages, for
@@ -406,6 +423,21 @@ jobs:
         with:
           version: v2.15.0
           working-directory: console
+          args: --timeout=5m
+        env:
+          GOWORK: off
+          GOOS: windows
+          CGO_ENABLED: '0'
+
+      # The local API module (gui/api) in its windows view: the named pipe,
+      # the caller identity and the console's client (V4-LOCAL-API P1). It is
+      # a module of its own, so neither pass above reaches it, and it is the
+      # boundary between every logged-on user and a service running as SYSTEM.
+      - name: Run golangci-lint (local API)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.12.2
+          working-directory: gui/api
           args: --timeout=5m
         env:
           GOWORK: off
@@ -601,7 +633,7 @@ jobs:
           fi
           echo "All workspace modules passed."
 
-  # S7 + S8(token) + S10 — behavior that only real Windows can prove. VSS,
+  # S7 + S8(local API) + S10 — behavior that only real Windows can prove. VSS,
   # DPAPI and icacls compile on Linux and demonstrate nothing there.
   windows-smoke:
     name: Windows Smoke (S7/S8/S10)
@@ -614,15 +646,18 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      # S8 (token half): EnsureToken + the icacls DACL that guards the
-      # privileged local API. acl_nonwindows.go is a no-op, so this is the only
-      # place the real ACL path runs.
-      - name: Local API token + DACL smoke (S8)
+      # S8 (local API half): the named pipe and the caller identity
+      # (docs/V4-LOCAL-API.md §10, P1). The pipe exists only on Windows, so
+      # this is the only place its tests run: the identity the service reads,
+      # a non-elevated caller, a squatter on the pipe name, remote clients,
+      # a server that is not the service, and a body claiming an identity.
+      - name: Local API pipe + identity smoke (S8)
         shell: bash
         working-directory: gui/api
         env:
           GOWORK: off
         run: |
+          go mod download
           if go test -count=1 -v ./... > smoke.log 2>&1; then cat smoke.log; else
             cat smoke.log
             grep -E '^--- FAIL|_test\.go:[0-9]+|^# ' smoke.log | head -20 | while read -r l; do echo "::error::S8: $l"; done
@@ -654,7 +689,10 @@ jobs:
         env:
           GOWORK: off
         run: |
-          go test -count=1 -v -run 'Test(ImageConsumer|DirectoryConsumer|Checkin|RunHistory|VolumeMountPaths|PBSReachability|Storage|ServiceAPI)' ./...
+          # TheBootstrapper / WebView2: the service installs the WebView2
+          # runtime (V4-CONSOLE D2), and runs the download as SYSTEM only
+          # if Microsoft signed it.
+          go test -count=1 -v -run 'Test(ImageConsumer|DirectoryConsumer|Checkin|RunHistory|VolumeMountPaths|PBSReachability|Storage|ServiceAPI|TheBootstrapper|WebView2)' ./...
 
       # S10: create a real VSS snapshot through the production code path and
       # confirm the 0.2.150 diagnostics actually emit.
@@ -795,7 +833,7 @@ jobs:
             # The console ships only for Windows, and its Windows view is the
             # one that links Wails' desktop code and the tray: scan that one.
             goos=""; tags=""
-            if [ "$m" = "console" ]; then goos=windows; tags="-tags=desktop,wv2runtime.download,production"; fi
+            if [ "$m" = "console" ]; then goos=windows; tags="-tags=desktop,wv2runtime.error,production"; fi
             # Must stay an `if` CONDITION: Actions runs steps under `set -e`,
             # so capturing $? from a failing command aborts the step before the
             # reporting below can run. govulncheck exits 3 on findings.
@@ -964,7 +1002,7 @@ jobs:
         working-directory: console
         env:
           GOWORK: off
-        run: wails build -clean -platform windows/amd64 -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }}"
+        run: wails build -clean -platform windows/amd64 -webview2 error -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }} -X main.appBuild=${{ github.sha }}"
 
       # The console's size against its budget (docs/V4-CONSOLE.md section 5
       # item 4). Set close to the measured size, so the next unexplained
@@ -979,8 +1017,9 @@ jobs:
       # init-time tables link on import, and Wails' windows frontend imports
       # go-toast (with text/template) unconditionally. Shipped size at that
       # change: 13,012,480 (CI runs about 1.3% above local); the budget
-      # leaves about 290 KB above that. V4-LOCAL-API P1 lowers it (WebView2
-      # install moves to the service, D2).
+      # leaves about 290 KB above that. V4-LOCAL-API P1 (named pipe, `-webview2 error`)
+      # lowers it; the budget below is not lowered until CI re-measures the
+      # combined build (measured 9,932,800 on P1's older base).
       - name: Console size (budget)
         working-directory: console
         shell: pwsh
@@ -1020,11 +1059,11 @@ jobs:
               "ProductVersion": { "Major": $($p[0]), "Minor": $($p[1]), "Patch": $($p[2]), "Build": 0 }
             },
             "StringFileInfo": {
-              "CompanyName": "RDEM Systems",
+              "CompanyName": "Nimbus Backup",
               "FileDescription": "Nimbus Backup Service",
               "FileVersion": "$ver",
               "InternalName": "NimbusBackupSVC",
-              "LegalCopyright": "Copyright (c) 2024-2026 RDEM Systems",
+              "LegalCopyright": "Copyright Tiziano Bacocco, RDEM Systems and Nimbus Backup contributors. GNU GPL v3.",
               "OriginalFilename": "NimbusBackupSVC.exe",
               "ProductName": "Nimbus Backup",
               "ProductVersion": "$ver"

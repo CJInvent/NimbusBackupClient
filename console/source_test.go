@@ -33,6 +33,7 @@ var exemptFromNoLocalIO = map[string]string{
 	"pathpicker.go":        "the folder picker, listing as the user until V4-LOCAL-API P3 moves it into the service",
 	"diskspace_windows.go": "the picker's drive list and free space, until V4-LOCAL-API P3",
 	"diskspace_other.go":   "the picker's helpers off Windows (test builds)",
+	"elevate_windows.go":   "starts the elevated window with the shell's runas verb and waits for it (V4-LOCAL-API section 6): the one thing a window must do for itself, since only it can ask the person",
 }
 
 // forbiddenCalls are the selectors a console file may not use.

@@ -24,9 +24,10 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"sync/atomic"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // Console is the bound type. Its fields are a context, a client and the
@@ -47,9 +48,10 @@ type Console struct {
 	lastVolumeTruncated atomic.Bool
 }
 
-// NewConsole is the console of this machine's service.
+// NewConsole is the console of this machine's service: its named pipe,
+// refused unless the process serving it is the service (api.NewClient).
 func NewConsole() *Console {
-	return &Console{api: api.NewClient(api.TokenPath())}
+	return &Console{api: api.NewClient()}
 }
 
 // service returns the client once the service has answered, or the coded
@@ -78,7 +80,11 @@ func (c *Console) startup(ctx context.Context) {
 	if _, err := c.service(); err != nil {
 		writeInfoLog("Service unreachable at startup - the console shows status only until it comes back")
 	}
-	go c.setupSystemTray()
+	// The elevated window has no tray icon (V4-LOCAL-API 6.3): the first
+	// window keeps it.
+	if *elevatedTab == "" {
+		go c.setupSystemTray()
+	}
 }
 
 // domReady is Wails' OnDomReady.
@@ -88,6 +94,11 @@ func (c *Console) domReady(context.Context) {
 
 // beforeClose is Wails' OnBeforeClose: closing the window hides it to the tray.
 func (c *Console) beforeClose(context.Context) (prevent bool) {
+	if *elevatedTab != "" {
+		// Closing the elevated window ends the session on the tab it was for.
+		writeInfoLog("Console.beforeClose() called - ending the elevated window")
+		os.Exit(tabExitCode(*elevatedTab))
+	}
 	writeInfoLog("Console.beforeClose() called - minimizing to tray")
 	c.minimizeToTray()
 	return true

@@ -140,6 +140,30 @@ no further directory. Only one process hosts the agent at a time (the GUI
 delegates to the service when there is one), which the per-process set of
 active runs relies on.
 
+## Run telemetry (2026-12-02, NimbusControl docs/V4-RUN-TELEMETRY.md)
+
+`controlplane/telemetry` measures each run: atomic stage counters (read,
+reader blocked sending, worker idle, hash, dedup, upload) added at points the
+engines already visit, a 1 Hz sampler with 20 s windowed rates and an ETA
+(null before 30 s and 64 MiB, EWMA-smoothed), the bottleneck classifier, and
+per-disk 1 GiB region read times for image backups. Wiring:
+
+* `gui/controlplane_runreport.go` creates the run's sampler, feeds it from
+  `OnStats`, and starts `RunReporter.StartProgress`: one POST to
+  `/runs/{uuid}/progress` every `policy.run_progress_seconds` (0 or absent =
+  off, floor 5), one attempt with a 5 s timeout, dropped on failure, one at
+  once on each phase change, none after the terminal report (`stop` waits for
+  the sender). An answer's `progress_seconds` slows the sender.
+* The terminal success/warning report carries `telemetry` (the run's
+  averages, each disk's region profile with its pollution shares, and the
+  verdict with its shares and evidence); it is in the stored terminal report,
+  so a restart-delivered report still has it.
+* `gui/runs_attach.go` gives a standalone run its own sampler, and the
+  console's speed and ETA are the sampler's (`Peek`, no seq), never a second
+  computation.
+* Wire shapes are pinned by `controlplane/telemetry_wire_test.go`,
+  transcribed from NimbusControl's docs/AGENT-API.md.
+
 ## Known gaps / verify on a real build
 
 1. **Not compile-verified in CI sandbox**: `proxy.golang.org` egress is

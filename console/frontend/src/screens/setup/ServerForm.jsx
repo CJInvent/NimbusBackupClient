@@ -1,126 +1,44 @@
 import { useTranslation } from '../../i18n/i18nContext'
 
-// Add or edit a storage server. `first` is the form shown while none is
-// configured: its own title and button, and the API-token tip.
+// The standalone machine's backup storage (3.5, CJ's Q2): name, address, API
+// token ID and secret, datastore; namespace and certificate fingerprint under
+// Advanced. No Server ID (generated from the name) and no description.
+// `first` is the form shown while none is configured, with the token tip.
 export default function ServerForm({ first, editingServer, serverFormData, setServerFormData, onAdd, onUpdate, onCancel }) {
   const { t } = useTranslation()
-  const set = (field) => (e) => setServerFormData({...serverFormData, [field]: e.target.value})
+  const set = (field) => (e) => setServerFormData({ ...serverFormData, [field]: e.target.value })
+  const field = (key, label, type = 'text', placeholder = '') => (
+    <div className="form-group">
+      <label htmlFor={`srv-${key}`}>{t(label)}</label>
+      <input id={`srv-${key}`} type={type} value={serverFormData[key] || ''} onChange={set(key)} placeholder={placeholder} />
+    </div>
+  )
   return (
     <div className="card">
-      <h3>{editingServer ? `✏️ ${t('editServer')}` : `➕ ${t(first ? 'addYourServer' : 'addAnotherServer')}`}</h3>
-
-      <div className="form-group">
-        <label>{t('serverName')}</label>
-        <input
-          type="text"
-          value={serverFormData.name}
-          onChange={set('name')}
-          placeholder={t('phServerName')}
-        />
-      </div>
-
-      {!editingServer && (
-        <div className="form-group">
-          <label>{t('serverID')}</label>
-          <input
-            type="text"
-            value={serverFormData.id}
-            onChange={set('id')}
-            placeholder={t('phServerIdAuto')}
-          />
-        </div>
-      )}
-
-      <div className="form-group">
-        <label>{t('serverURL')}</label>
-        <input
-          type="text"
-          value={serverFormData.baseurl}
-          onChange={set('baseurl')}
-          placeholder="https://pbs-ssd.example.com:8007"
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('authID')}</label>
-        <input
-          type="text"
-          value={serverFormData.authid}
-          onChange={set('authid')}
-          placeholder="backup@pbs!token-name"
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('secret')}</label>
-        <input
-          type="password"
-          value={serverFormData.secret}
-          onChange={set('secret')}
-          placeholder={serverFormData.secret_set ? '•••••••• (laisser vide pour conserver le token actuel)' : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'}
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('datastore')}</label>
-        <input
-          type="text"
-          value={serverFormData.datastore}
-          onChange={set('datastore')}
-          placeholder="ssd-fast"
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('namespace')}</label>
-        <input
-          type="text"
-          value={serverFormData.namespace}
-          onChange={set('namespace')}
-          placeholder="clients"
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('certFingerprint')}</label>
-        <input
-          type="text"
-          value={serverFormData.certfingerprint}
-          onChange={set('certfingerprint')}
-          placeholder="AA:BB:CC:DD:..."
-        />
-      </div>
-
-      <div className="form-group">
-        <label>{t('description')}</label>
-        <textarea
-          value={serverFormData.description}
-          onChange={set('description')}
-          placeholder={t('phServerComment')}
-          rows="2"
-        />
-      </div>
-
-      <div style={{display: 'flex', gap: '10px', marginTop: '20px'}}>
+      <h3>{editingServer ? t('editServer') : t('addYourServer')}</h3>
+      {field('name', 'serverName', 'text', t('phServerName'))}
+      {field('baseurl', 'serverURL', 'text', 'https://pbs.example.com:8007')}
+      {field('authid', 'apiTokenId', 'text', 'backup@pbs!token-name')}
+      {field('secret', 'secret', 'password', serverFormData.secret_set ? t('secretKeepPh') : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx')}
+      {field('datastore', 'datastore', 'text', 'backups')}
+      <details className="form-advanced">
+        <summary>{t('advanced')}</summary>
+        {field('namespace', 'namespace', 'text', 'clients')}
+        {field('certfingerprint', 'certFingerprint', 'text', 'AA:BB:CC:DD:...')}
+      </details>
+      <div className="form-actions">
         {editingServer ? (
           <>
-            <button onClick={onUpdate} style={{flex: 1}}>
-              💾 {t('update')}
-            </button>
-            <button className="btn btn-secondary" onClick={onCancel} style={{flex: 1}}>
-              ❌ {t('cancel')}
-            </button>
+            <button type="button" onClick={onUpdate}>{t('update')}</button>
+            <button type="button" className="btn btn-secondary" onClick={onCancel}>{t('cancel')}</button>
           </>
         ) : (
-          <button onClick={onAdd} style={{flex: 1}}>
-            ➕ {t(first ? 'addFirstServer' : 'addServer')}
-          </button>
+          <button type="button" onClick={onAdd}>{t('addFirstServer')}</button>
         )}
       </div>
-
       {first && (
-        <div className="info-box" style={{marginTop: '20px'}}>
-          💡 <strong>{t('tipTitle')}</strong> {t('tipAPIToken')}<br/>
+        <div className="info-box form-tip">
+          <strong>{t('tipTitle')}</strong> {t('tipAPIToken')}<br />
           {t('tipAPITokenPath')}
         </div>
       )}

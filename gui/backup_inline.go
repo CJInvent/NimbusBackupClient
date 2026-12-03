@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"controlplane/telemetry"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -39,7 +40,11 @@ type BackupOptions struct {
 	// certificate, instances to try). nil for a direct PBS connection.
 	DataPath   *pbscommon.DataPath
 	BackupDirs []string // Multiple directories or drives to backup
-	BackupID   string
+	// RequestedDisks are a disk backup's targets as asked ("boot",
+	// "device:..."), before BackupDirs resolved them to paths: the history's
+	// "Run again" sends these.
+	RequestedDisks []string
+	BackupID       string
 	// SourceIDs, when set (data path mode), is the backup-id the SERVER
 	// assigned each directory, and the only id each may be written under:
 	// it replaces both the caller's BackupID and GenerateBackupID.
@@ -73,6 +78,12 @@ type BackupOptions struct {
 	// additive: OnComplete keeps firing with the success bool for existing
 	// consumers. OnResult is the source the sidecar (Group 1) and rich history read.
 	OnResult func(*BackupStatus)
+	// Telemetry measures this run for the control plane (live progress, the
+	// bottleneck, each disk's read profile; NimbusControl
+	// docs/V4-RUN-TELEMETRY.md). Set by attachControlPlaneHooks when a
+	// control plane is configured; nil otherwise, and every use is nil-safe.
+	Telemetry *telemetry.Run
+
 	// OnStats delivers structured live progress so the GUI can show real
 	// statistics instead of parsing them out of the progress message string.
 	OnStats func(*BackupProgressStats)
@@ -311,7 +322,18 @@ type ChunkState struct {
 	totalSize           *atomic.Uint64 // Total size, updated by background scan
 	uploadErrors        []string       // Collect upload errors to report at the end
 	errorsMutex         sync.Mutex     // Protect uploadErrors slice
+	// tel measures the payload stream's stages (docs/V4-RUN-TELEMETRY.md
+	// §5.2); nil for the catalog stream and when nothing measures the run.
+	// The directory engine is serial: the walker reads a file, then this
+	// stream hashes and uploads it, so the time between two HandleData
+	// calls is the reader's (and the worker's idle) time.
+	tel      *telemetry.Run
+	lastExit time.Time
 }
+
+// directoryTelemetry is the running directory backup's measurements, set
+// for the run like machineTelemetry; nil when no control plane measures it.
+var directoryTelemetry *telemetry.Run
 
 type DidxEntry struct {
 	offset uint64
@@ -344,6 +366,15 @@ func (c *ChunkState) Init(newchunk *atomic.Uint64, reusechunk *atomic.Uint64, fa
 }
 
 func (c *ChunkState) HandleData(b []byte, client *pbscommon.PBSClient) error {
+	if c.tel != nil {
+		now := time.Now()
+		if !c.lastExit.IsZero() {
+			gap := int64(now.Sub(c.lastExit))
+			c.tel.C.ReadNs.Add(gap)
+			c.tel.C.WorkerIdleNs.Add(gap)
+		}
+		defer func() { c.lastExit = time.Now() }()
+	}
 	chunkpos := c.C.Scan(b)
 
 	if chunkpos == 0 {
@@ -352,11 +383,18 @@ func (c *ChunkState) HandleData(b []byte, client *pbscommon.PBSClient) error {
 		for chunkpos > 0 {
 			c.currentChunk = append(c.currentChunk, b[:chunkpos]...)
 
+			tHash := time.Now()
 			digest := client.ChunkDigest(c.currentChunk)
 			bindigest := digest[:]
 			shahash := hex.EncodeToString(bindigest)
+			tDedup := time.Now()
+			_, known := c.knownChunks.Get(shahash)
+			if c.tel != nil {
+				c.tel.C.HashNs.Add(int64(tDedup.Sub(tHash)))
+				c.tel.C.DedupNs.Add(int64(time.Since(tDedup)))
+			}
 
-			if _, known := c.knownChunks.Get(shahash); !known {
+			if !known {
 				writeBackupLog(fmt.Sprintf("New chunk[%s] %d bytes", shahash, len(c.currentChunk)))
 
 				// Retry chunk upload with exponential backoff
@@ -366,9 +404,13 @@ func (c *ChunkState) HandleData(b []byte, client *pbscommon.PBSClient) error {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 				defer cancel()
 
+				tUp := time.Now()
 				err := retry.DoWithJitter(ctx, retryConfig, retry.DefaultRetryable, func() error {
 					return client.UploadDynamicCompressedChunk(c.wrid, shahash, chunkData)
 				})
+				if c.tel != nil {
+					c.tel.C.UploadNs.Add(int64(time.Since(tUp)))
+				}
 				if err != nil {
 					errMsg := fmt.Sprintf("⚠️  Failed to upload chunk %s after %d retries: %v", shahash, retryConfig.MaxAttempts, err)
 					writeBackupLog(errMsg)
@@ -944,7 +986,37 @@ func runBackupInlineInternal(opts BackupOptions) (returnErr error) {
 	const maxDirAttempts = 2
 	const sessionLostRetryWait = 25 * time.Minute
 
+	// Measurements (docs/V4-RUN-TELEMETRY.md §6.1 item 6): one serial
+	// pipeline, no region profile. Progress is the run's, not the folder's:
+	// finished folders' bytes are carried forward, and the run total is
+	// known only once the last folder's own size scan has finished.
+	if tel := opts.Telemetry; tel != nil {
+		tel.Workers = 1
+		directoryTelemetry = tel
+		defer func() { directoryTelemetry = nil }()
+	}
+	var doneBase uint64
+	runStats := opts.OnStats
+
 	for idx, dir := range opts.BackupDirs {
+		var dirDone uint64
+		lastDir := idx == len(opts.BackupDirs)-1
+		dirStats := runStats
+		if runStats != nil {
+			dirStats = func(st *BackupProgressStats) {
+				if st == nil {
+					return
+				}
+				dirDone = st.BytesDone
+				run := *st
+				run.BytesDone = doneBase + st.BytesDone
+				run.BytesTotal = 0 // unknown
+				if lastDir && st.BytesTotal > 0 {
+					run.BytesTotal = doneBase + st.BytesTotal
+				}
+				runStats(&run)
+			}
+		}
 		// A stopped run starts no further directory: each would take a
 		// shadow copy only to abort at its first write (F-76 R8).
 		if cerr := backupCancelled(opts.Ctx); cerr != nil {
@@ -959,7 +1031,7 @@ func runBackupInlineInternal(opts BackupOptions) (returnErr error) {
 		// PBS dedupes chunks, so retrying is cheap for the already-uploaded data.
 		var err error
 		for attempt := 1; attempt <= maxDirAttempts; attempt++ {
-			err = backupDirectory(opts.Ctx, client, &newchunk, &reusechunk, &failedchunk, dir, opts.UseVSS, progress, opts.OnStats, opts.ExcludeList, opts.OnPhase, opts.OnMilestone, opts.OnVSSWriterFailures)
+			err = backupDirectory(opts.Ctx, client, &newchunk, &reusechunk, &failedchunk, dir, opts.UseVSS, progress, dirStats, opts.ExcludeList, opts.OnPhase, opts.OnMilestone, opts.OnVSSWriterFailures)
 			if err == nil {
 				break
 			}
@@ -992,6 +1064,7 @@ func runBackupInlineInternal(opts BackupOptions) (returnErr error) {
 		allSkipped = append(allSkipped, client.SkippedFiles...)
 		allExcluded = append(allExcluded, client.ExcludedFiles...)
 		allOnlineOnly = append(allOnlineOnly, client.OnlineOnlyFiles...)
+		doneBase += dirDone
 
 		if err != nil {
 			errMsg := fmt.Sprintf("Backup failed for %s: %v", dir, err)
@@ -1298,6 +1371,7 @@ func backupReal(ctx context.Context, client *pbscommon.PBSClient, newchunk, reus
 
 	pxarChunk := ChunkState{}
 	pxarChunk.Init(newchunk, reusechunk, failedchunk, knownChunks, progress, totalSize, onStats, backupdir)
+	pxarChunk.tel = directoryTelemetry
 
 	pcat1Chunk := ChunkState{}
 	pcat1Chunk.Init(newchunk, reusechunk, failedchunk, knownChunks, nil, totalSize, nil, "")

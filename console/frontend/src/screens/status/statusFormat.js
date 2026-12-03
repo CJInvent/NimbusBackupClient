@@ -1,28 +1,9 @@
-// The status page's formatting and its per-day rollup.
+import { localDayKey } from '../../lib/context'
+// The status page's per-day rollup and reachability state.
 
-export function fmtBytes(n) {
-  if (!n) return '0 B'
-  const u = ['B', 'KB', 'MB', 'GB', 'TB']
-  let i = 0
-  let v = n
-  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
-  return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${u[i]}`
-}
-
-export function fmtDuration(sec) {
-  if (sec == null || sec < 0) return '—'
-  const s = Math.floor(sec)
-  if (s < 60) return `${s}s`
-  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`
-  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
-}
-
-export function fmtWhen(iso) {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString()
-}
+// Sizes, durations and dates come from lib/format (one module, V4-GUI-AUDIT
+// 4.6); re-exported here for the status screens' imports.
+export { formatBytes as fmtBytes, fmtDuration } from '../../lib/format'
 
 /*
  * Tri-state, not boolean. `reachable` is true, false, or null — and null means
@@ -50,7 +31,7 @@ export function rollupByDay(runs) {
   for (const r of runs) {
     const d = new Date(r.started_at)
     if (Number.isNaN(d.getTime())) continue
-    const key = d.toISOString().slice(0, 10)
+    const key = localDayKey(d)
     const cur = days.get(key) || { key, total: 0, failed: 0, running: 0, last: null }
     cur.total++
     if (r.state !== 'done') cur.running++

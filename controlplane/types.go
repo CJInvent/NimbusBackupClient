@@ -1,6 +1,9 @@
 // Package controlplane implements the NimbusControl agent contract
-// (NimbusControl docs/AGENT-API.md, v1). Standard library only.
+// (NimbusControl docs/AGENT-API.md, v1). Standard library only (telemetry is
+// this module's own measuring package).
 package controlplane
+
+import "controlplane/telemetry"
 
 // EnrollRequest — POST /api/agent/v1/enroll (one-time token).
 type EnrollRequest struct {
@@ -22,7 +25,11 @@ type EnrollResponse struct {
 // a standing expectation per (agent, job) from IntervalSeconds. REQUIRED for
 // every enabled job or dead machines go unnoticed.
 type InventoryJob struct {
-	Name            string `json:"name"`
+	Name string `json:"name"`
+	// Schedule is the job's calendar event (preferred: the server derives
+	// the expected interval from it). IntervalSeconds is the fallback for a
+	// server that cannot parse it.
+	Schedule        string `json:"schedule,omitempty"`
 	IntervalSeconds int    `json:"interval_seconds"`
 	// Sources are a DIRECTORY job's directories, exactly as the job names
 	// them. In data path mode this is how the portal's Back up now on a
@@ -36,6 +43,10 @@ type InventoryJob struct {
 type Inventory struct {
 	Jobs            []InventoryJob `json:"jobs"`
 	StorageIdentity *StorageStatus `json:"storage_identity,omitempty"`
+	// SecurityWarnings are this machine's security posture findings, coded
+	// ("[NB-4001] ..."), so the portal's machine page shows them (they were
+	// only in the agent log; GUI audit 3.10).
+	SecurityWarnings []string `json:"security_warnings,omitempty"`
 
 	// BreakGlassFileRestore reports that this agent is honouring its LOCAL
 	// emergency override (see breakglass.go) because the control plane has
@@ -224,6 +235,22 @@ type Policy struct {
 	// this must not have its machines contact a third party. Display-only on
 	// the server; see alternate_wan.go.
 	ReportAlternateWAN bool `json:"report_alternate_wan"`
+
+	// RunProgressSeconds is how often a running backup sends a live progress
+	// sample (POST /runs/{uuid}/progress, docs/V4-RUN-TELEMETRY.md §3.3).
+	// The zero value is OFF: an older server that never sends this key never
+	// receives samples it would not accept.
+	RunProgressSeconds int `json:"run_progress_seconds"`
+
+	// This machine's backup settings, set by its organization: they replace
+	// the same fields of the local configuration once a policy has arrived
+	// (App.effectiveBackupSettings). UploadLimitMbps caps backup upload in
+	// megabits/s, 0 = none. ExchangeAware runs the Exchange post-backup
+	// tasks; ExchangeLogTruncation also truncates committed logs. The zero
+	// values are no cap and both off.
+	UploadLimitMbps       int  `json:"upload_limit_mbps"`
+	ExchangeAware         bool `json:"exchange_aware"`
+	ExchangeLogTruncation bool `json:"exchange_log_truncation"`
 }
 
 // ManagedJob is one server-defined backup job. Field names mirror
@@ -315,6 +342,13 @@ type CheckinResponse struct {
 	// run somebody asked for is still attempted (PBS refuses it). Absent from
 	// an older server, which reads as false.
 	OrgSuspended bool `json:"org_suspended"`
+
+	// OrganizationName and Branding say who manages this machine
+	// (NimbusControl AGENT-API.md; docs/V4-GUI-AUDIT.md 2 and 4.12):
+	// display only. Branding is nil from an older server, which means the
+	// neutral built-in name and mark with no contact.
+	OrganizationName string    `json:"organization_name"`
+	Branding         *Branding `json:"branding,omitempty"`
 
 	// LogAckSeq is the highest log sequence the server has stored for this
 	// machine. The agent trims its queue up to it. It acknowledges what is
@@ -455,6 +489,13 @@ type RunReport struct {
 	PBSBackupTime *int64 `json:"pbs_backup_time"`
 	ErrorSummary  string `json:"error_summary,omitempty"`
 	LogTail       string `json:"log_tail,omitempty"` // <=16 KB
+
+	// Telemetry is the terminal summary (docs/V4-RUN-TELEMETRY.md §4.3,
+	// §5.4): the run's average speeds, its bottleneck verdict and, for an
+	// image backup, each disk's read profile. omitempty IS right here:
+	// absent means "this client reports none", which an older client, a
+	// failed run and a non-terminal report all honestly are.
+	Telemetry *telemetry.Report `json:"telemetry,omitempty"`
 }
 
 // RunEvent — POST /api/agent/v1/runs/{uuid}/events. One granular milestone
@@ -474,4 +515,17 @@ type RunEvent struct {
 type CommandResult struct {
 	OK     bool                   `json:"ok"`
 	Result map[string]interface{} `json:"result,omitempty"`
+}
+
+// Branding is the MSP's branding and support contact, as the control server
+// sends it at every check-in. An empty field is not drawn. The logo is named
+// by its SHA-256 (nil = none) and fetched from /branding/logo only when the
+// cached copy's hash differs.
+type Branding struct {
+	ProductName  string  `json:"product_name"`
+	Accent       string  `json:"accent"`
+	LogoSHA256   *string `json:"logo_sha256"`
+	SupportEmail string  `json:"support_email"`
+	SupportPhone string  `json:"support_phone"`
+	SupportURL   string  `json:"support_url"`
 }

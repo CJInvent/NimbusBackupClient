@@ -106,7 +106,7 @@ service:
 gui:
 	@echo "🎨 Building the console (version $(VERSION))..."
 	cd $(CONSOLE_DIR) && wails build -clean -platform $(shell go env GOOS)/$(shell go env GOARCH) \
-		-ldflags "-X main.appVersion=$(VERSION)"
+		-ldflags "-X main.appVersion=$(VERSION) -X main.appBuild=$(shell git rev-parse HEAD 2>/dev/null)"
 	@mkdir -p $(BUILD_DIR)
 	@cp $(CONSOLE_DIR)/build/bin/$(GUI_BIN)$(shell go env GOEXE) $(BUILD_DIR)/
 	@echo "✅ Built: $(BUILD_DIR)/$(GUI_BIN)"

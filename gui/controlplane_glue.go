@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 var (
@@ -161,6 +161,7 @@ func (a *App) StartControlPlane() {
 		OnDatapath:        a.applyDatapathFromCheckin,
 		OnPBSTarget:       a.applyPBSTargetFromCheckin,
 		OnOrgSuspended:    applyOrgSuspended,
+		OnBranding:        applyBranding,
 		OnUpdate:          applyUpdateFromCheckin,
 		HeldPBSCredential: a.heldPBSCredentialReport,
 		// V4-RUN-AUDIT §4: queued WARN/ERROR lines ride the check-in, the
@@ -363,6 +364,15 @@ func (a *App) ControlPlaneStatusMap() map[string]interface{} {
 			out["last_attempt"] = st.LastAttempt.UTC().Format(time.RFC3339)
 		}
 	}
+	// Who manages this machine (V4-GUI-AUDIT 2, 4.12). Only while a control
+	// server is configured: standalone is the neutral name with no contact,
+	// whatever a former server once said.
+	if cfg != nil && cfg.ControlServerURL != "" {
+		if b := brandStatusMap(); b != nil {
+			out["branding"] = b
+			out["organization_name"] = b["organization_name"]
+		}
+	}
 	if checkedAt := cachedPBSCheckedAt(); !checkedAt.IsZero() {
 		out["pbs_last_checked_at"] = checkedAt.UTC().Format(time.RFC3339)
 	}
@@ -479,6 +489,7 @@ func (a *App) cpBuildInventory() controlplane.Inventory {
 		// the answer changes with the hardware, not with the cycle.
 		Disks: cpDisks(),
 	}
+	inv.SecurityWarnings = a.GetSecurityWarnings()
 	jobs, err := a.GetScheduledJobs()
 	if err != nil {
 		return inv
@@ -489,7 +500,8 @@ func (a *App) cpBuildInventory() controlplane.Inventory {
 		}
 		inv.Jobs = append(inv.Jobs, controlplane.InventoryJob{
 			Name:            j.Name,
-			IntervalSeconds: 86400,
+			Schedule:        jobScheduleExpr(j),
+			IntervalSeconds: jobIntervalSeconds(j, time.Now()),
 			// The portal's Back up now on this job gets its directories'
 			// backup-ids from here (data path mode).
 			Sources: directorySources(j.BackupType, j.BackupDirs),

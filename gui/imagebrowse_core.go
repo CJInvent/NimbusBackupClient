@@ -41,8 +41,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
 	"io"
+	"nimbusbackup/gui/api"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,10 +198,10 @@ func (a *App) openVolumeReader(pbsID, backupID, snapshotID, backupType, diskArch
 	}
 	ts, err := time.Parse("2006-01-02T15:04:05Z", snapshotID)
 	if err != nil {
-		return nil, 0, nil, ibFail(fmt.Errorf("[NB-3410] invalid snapshot ID: %v", err))
+		return nil, 0, nil, ibFail(fmt.Errorf("%s :: %v", errImgSnapshotID, err))
 	}
 	if diskArchive == "" || !strings.HasSuffix(diskArchive, ".img.fidx") {
-		return nil, 0, nil, ibFail(fmt.Errorf("[NB-3412] not a disk image archive: %q", diskArchive))
+		return nil, 0, nil, ibFail(fmt.Errorf("%s :: %q", errImgNotDisk, diskArchive))
 	}
 
 	client := &pbscommon.PBSClient{
@@ -223,13 +223,13 @@ func (a *App) openVolumeReader(pbsID, backupID, snapshotID, backupType, diskArch
 
 	if err := attachRestoreKey(client, "image-browse"); err != nil {
 		client.Close()
-		return nil, 0, nil, ibFail(fmt.Errorf("[NB-3416] %v", err))
+		return nil, 0, nil, ibFail(fmt.Errorf("%s :: %v", errImgRead, err))
 	}
 
 	ra, size, err := client.NewFIDXReaderAt(diskArchive, 64, nil)
 	if err != nil {
 		client.Close()
-		return nil, 0, nil, ibFail(fmt.Errorf("[NB-3413] open disk image %s (type %s): %v",
+		return nil, 0, nil, ibFail(fmt.Errorf("%s :: %s (type %s): %v", errImgOpen,
 			diskArchive, normalizeImageBackupType(backupType), err))
 	}
 	if lookahead {
@@ -252,7 +252,7 @@ func (a *App) withPartition(pbsID, backupID, snapshotID, backupType, diskArchive
 	fn func(fs imagebrowse.Filesystem, p imagebrowse.Partition, ra *pbscommon.FIDXReaderAt) error) error {
 
 	if partIndex < 1 {
-		return ibFail(errors.New("[NB-3415] no partition selected — choose a partition to browse"))
+		return ibFail(errors.New(errImgNoPartition))
 	}
 	ra, size, closer, err := a.openVolumeReader(pbsID, backupID, snapshotID, backupType, diskArchive, lookahead)
 	if err != nil {
@@ -262,7 +262,7 @@ func (a *App) withPartition(pbsID, backupID, snapshotID, backupType, diskArchive
 
 	parts, err := imagebrowse.ListPartitions(ra, size)
 	if err != nil {
-		return ibFail(fmt.Errorf("[NB-3414] read partition table of %s: %v", diskArchive, err))
+		return ibFail(fmt.Errorf("%s :: %s: %v", errImgPartTable, diskArchive, err))
 	}
 	var chosen *imagebrowse.Partition
 	for i := range parts {
@@ -272,14 +272,14 @@ func (a *App) withPartition(pbsID, backupID, snapshotID, backupType, diskArchive
 		}
 	}
 	if chosen == nil {
-		return ibFail(fmt.Errorf("[NB-3415] partition %d not found on %s", partIndex, diskArchive))
+		return ibFail(fmt.Errorf("%s :: partition %d on %s", errImgNoPartition, partIndex, diskArchive))
 	}
 
 	fs, err := imagebrowse.OpenFilesystem(ra, *chosen)
 	if err != nil {
 		// OpenFilesystem's errors are already user-facing ("BitLocker-protected
 		// volume — restore the full image instead"), so pass them through.
-		return ibFail(fmt.Errorf("[NB-3419] partition %d (%s): %v", partIndex, chosen.Filesystem, err))
+		return ibFail(fmt.Errorf("%s :: partition %d (%s): %v", errImgFilesystem, partIndex, chosen.Filesystem, err))
 	}
 	return fn(fs, *chosen, ra)
 }
@@ -299,7 +299,7 @@ func (a *App) ListVolumePartitions(pbsID, backupID, snapshotID, backupType, disk
 
 	parts, err := imagebrowse.ListPartitions(ra, size)
 	if err != nil {
-		return nil, ibFail(fmt.Errorf("[NB-3414] read partition table of %s: %v", diskArchive, err))
+		return nil, ibFail(fmt.Errorf("%s :: %s: %v", errImgPartTable, diskArchive, err))
 	}
 
 	out := make([]api.VolumePartition, 0, len(parts))
@@ -449,7 +449,7 @@ func (a *App) ListVolumeDirectory(pbsID, backupID, snapshotID, backupType, diskA
 	c, ok := volumeTreeCache[key]
 	volumeTreeMu.Unlock()
 	if !ok {
-		return nil, ibFail(errors.New("[NB-3428] no scan cached for this partition — open it with Browse files first"))
+		return nil, ibFail(errors.New(errImgNotScanned))
 	}
 	return c.children(dir), nil
 }
@@ -475,7 +475,7 @@ func (a *App) DownloadFilesFromVolume(pbsID, backupID, snapshotID, backupType, d
 		return ibFail(errors.New(errDestPathRequired))
 	}
 	if len(includePaths) == 0 {
-		return ibFail(errors.New("[NB-3420] nothing selected to download"))
+		return ibFail(errors.New(errNothingSelected))
 	}
 	if !strings.HasSuffix(strings.ToLower(destPath), ".zip") {
 		destPath += ".zip"
@@ -488,12 +488,12 @@ func (a *App) DownloadFilesFromVolume(pbsID, backupID, snapshotID, backupType, d
 	// Space enforcement — authoritative here, regardless of the frontend
 	// preflight. Store-method zip output ≈ input bytes (+ tiny headers).
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
-		return ibFail(fmt.Errorf("[NB-3402] cannot create %s: %v", filepath.Dir(destPath), err))
+		return ibFail(fmt.Errorf("%s :: %s: %v", errDestPrepare, filepath.Dir(destPath), err))
 	}
 	if needed > 0 {
 		sc, err := evaluateSpace(filepath.Dir(destPath), needed)
 		if err == nil && !sc.Fits {
-			return ibFail(fmt.Errorf("[NB-3403] not enough space: need %s, only %s free",
+			return ibFail(fmt.Errorf("%s :: need %s, only %s free", errDestSpace,
 				formatBytesGo(needed), formatBytesGo(sc.FreeBytes)))
 		}
 	}
@@ -530,7 +530,7 @@ func (a *App) DownloadFilesFromVolume(pbsID, backupID, snapshotID, backupType, d
 			}
 			out, cerr := os.Create(destPath)
 			if cerr != nil {
-				return ibFail(fmt.Errorf("[NB-3421] create %s: %v", destPath, cerr))
+				return ibFail(fmt.Errorf("%s :: %s: %v", errFileWrite, destPath, cerr))
 			}
 			nFiles, nBytes, perr = streamVolumeZip(fs, files, total, out, a.ibEmitTask, cancelled)
 			if perr != nil {
@@ -576,21 +576,21 @@ func (a *App) RestoreFilesFromVolume(pbsID, backupID, snapshotID, backupType, di
 		return ibFail(errors.New(errDestPathRequired))
 	}
 	if len(includePaths) == 0 {
-		return ibFail(errors.New("[NB-3420] select the files or folders to restore"))
+		return ibFail(errors.New(errNothingSelected))
 	}
 	needed := uint64(0)
 	if neededBytes > 0 {
 		needed = uint64(neededBytes)
 	}
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
-		return ibFail(fmt.Errorf("[NB-3402] cannot create %s: %v", destDir, err))
+		return ibFail(fmt.Errorf("%s :: %s: %v", errDestPrepare, destDir, err))
 	}
 	sc, err := evaluateSpace(destDir, needed)
 	if err != nil {
-		return ibFail(fmt.Errorf("[NB-3402] cannot check free space for %s: %v", destDir, err))
+		return ibFail(fmt.Errorf("%s :: %s: %v", errDestPrepare, destDir, err))
 	}
 	if !sc.Fits {
-		return ibFail(fmt.Errorf("[NB-3403] not enough space to restore: need %s, only %s free",
+		return ibFail(fmt.Errorf("%s :: need %s, only %s free", errDestSpace,
 			formatBytesGo(needed), formatBytesGo(sc.FreeBytes)))
 	}
 
@@ -681,7 +681,7 @@ func (a *App) RestoreFilesFromVolume(pbsID, backupID, snapshotID, backupType, di
 					target = t
 				}
 				if _, serr := os.Stat(target); serr == nil && !overwrite {
-					return fmt.Errorf("[NB-3427] %s already exists (tick Overwrite to replace it)", target)
+					return fmt.Errorf("%s :: %s", errFileExists, target)
 				}
 				if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 					return ibFail(err)
@@ -690,15 +690,15 @@ func (a *App) RestoreFilesFromVolume(pbsID, backupID, snapshotID, backupType, di
 				// Stream the file's bytes straight to the destination.
 				w, cerr := os.Create(target)
 				if cerr != nil {
-					return ibFail(fmt.Errorf("[NB-3421] create %s: %v", target, cerr))
+					return ibFail(fmt.Errorf("%s :: %s: %v", errFileWrite, target, cerr))
 				}
 				if _, eerr := fs.ExtractFile(f, &countingWriter{w: w, t: prog}); eerr != nil {
 					_ = w.Close()
 					_ = os.Remove(target) // don't leave a half-written file
-					return ibFail(fmt.Errorf("[NB-3421] extract %s: %v", f, eerr))
+					return ibFail(fmt.Errorf("%s :: %s: %v", errFileWrite, f, eerr))
 				}
 				if cerr := w.Close(); cerr != nil {
-					return ibFail(fmt.Errorf("[NB-3421] finalize %s: %v", target, cerr))
+					return ibFail(fmt.Errorf("%s :: %s: %v", errFileWrite, target, cerr))
 				}
 				count++
 
@@ -780,7 +780,7 @@ func expandVolumeSelection(fs imagebrowse.Filesystem, selections []string) ([]st
 	for _, sel := range selections {
 		st, err := fs.Stat(sel)
 		if err != nil {
-			return nil, ibFail(fmt.Errorf("[NB-3424] cannot read %s: %v", sel, err))
+			return nil, ibFail(fmt.Errorf("%s :: %s: %v", errSelRead, sel, err))
 		}
 		if !st.IsDir {
 			files = append(files, st.Path)
@@ -788,10 +788,10 @@ func expandVolumeSelection(fs imagebrowse.Filesystem, selections []string) ([]st
 		}
 		entries, werr := imagebrowse.Walk(fs, sel, volumeWalkCap, nil)
 		if errors.Is(werr, imagebrowse.ErrTooManyEntries) {
-			return nil, ibFail(fmt.Errorf("[NB-3426] the folder %s holds too many files for one operation — select subfolders instead", sel))
+			return nil, ibFail(fmt.Errorf("%s :: %s", errSelTooMany, sel))
 		}
 		if werr != nil {
-			return nil, ibFail(fmt.Errorf("[NB-3425] cannot read the folder %s: %v", sel, werr))
+			return nil, ibFail(fmt.Errorf("%s :: %s: %v", errSelFolderRead, sel, werr))
 		}
 		for _, e := range entries {
 			if !e.IsDir {
@@ -808,7 +808,7 @@ var _ io.Writer = (*os.File)(nil)
 // errVolumeRestoreCancelled is returned when the user cancels an in-flight
 // volume-file restore. Surfaced to the frontend so it can show "cancelled" rather
 // than a scary error.
-var errVolumeRestoreCancelled = errors.New("[NB-3429] restore cancelled by user")
+var errVolumeRestoreCancelled = errors.New(errImgCancelled)
 
 // CancelVolumeFileRestore aborts an in-progress volume-file restore, if one is
 // running.

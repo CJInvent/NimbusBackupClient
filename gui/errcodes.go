@@ -56,4 +56,54 @@ const (
 	// the local API skipped it.
 	errDestPathInvalid    = "[NB-3013] destination path refused"
 	errServerNameRequired = "[NB-1008] PBS server name required"
+	// Shown in the console with the id after " :: " (localizeMessage).
+	errServerNotFound = "[NB-1012] PBS server not found"
+	// This computer's backup settings (POST /config/save, GUI audit S8).
+	errSettingsManaged = "[NB-1018] this computer's backup settings are set by its organization"
+	errSettingInvalid  = "[NB-1019] not a valid backup setting"
+	// The file search's progress line: a code and its figures, worded by the
+	// console in the window's language (docs/V4-GUI-AUDIT.md Appendix B).
+	msgSearching    = "[NB-3014] searching"
+	msgSearchFinish = "[NB-3015] search finished"
+
+	// Field checks the service makes before it stores a setting; the
+	// validator's own reason travels after " :: ".
+	errInvalidAuthID      = "[NB-1020] the API token ID is not valid"
+	errInvalidDatastore   = "[NB-1021] the datastore name is not valid"
+	errInvalidBackupID    = "[NB-1022] the backup ID is not valid"
+	errInvalidFingerprint = "[NB-1023] the certificate fingerprint is not valid"
+	errInvalidBackupDir   = "[NB-1024] the backup folder path is not valid"
+	errSearchModeUnknown  = "[NB-3016] unknown search mode"
+	errRestoreModeUnknown = "[NB-3017] unknown restore mode"
+	errInPlaceMetaRead    = "[NB-3018] the backup's metadata could not be read for an in-place restore"
+
+	// Downloads and disk-image browsing (3401-3431). The base says what
+	// happened; the path, the sizes or the system's reason follow " :: ".
+	errTempSpace       = "[NB-3401] not enough space on the temporary drive"
+	errDestPrepare     = "[NB-3402] the destination folder could not be prepared"
+	errDestSpace       = "[NB-3403] not enough space on the destination drive"
+	errImgSnapshotID   = "[NB-3410] invalid snapshot ID"
+	errImgNotDisk      = "[NB-3412] not a disk image"
+	errImgOpen         = "[NB-3413] the disk image could not be opened"
+	errImgPartTable    = "[NB-3414] the partition table could not be read"
+	errImgNoPartition  = "[NB-3415] no such partition - choose a partition to browse"
+	errImgRead         = "[NB-3416] the disk image could not be read"
+	errImgFilesystem   = "[NB-3419] the partition's file system could not be read"
+	errNothingSelected = "[NB-3420] nothing is selected - select the files or folders first"
+	errFileWrite       = "[NB-3421] a file could not be written"
+	errSelRead         = "[NB-3424] a selected item could not be read"
+	errSelFolderRead   = "[NB-3425] a selected folder could not be read"
+	errSelTooMany      = "[NB-3426] a selected folder holds too many files for one operation - select subfolders instead"
+	errFileExists      = "[NB-3427] a file with this name already exists - tick Overwrite to replace it"
+	errImgNotScanned   = "[NB-3428] this partition has not been scanned yet - open it with Browse files first"
+	errImgCancelled    = "[NB-3429] restore cancelled"
+	errZipWrite        = "[NB-3430] the zip file could not be written"
+	errImgBusy         = "[NB-3431] another disk-image operation is already running on this computer"
+
+	// Security posture (secposture_windows.go): what the machine found about
+	// itself, shown in the console and reported with the inventory
+	// (GUI audit 3.10). The what-to-do is in each translation.
+	errPostureOldWindows = "[NB-4001] this Windows build predates the speculative-execution mitigations" //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
+	errPostureNoBTI      = "[NB-4002] this processor cannot mitigate branch-target speculation"          //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
+	errPostureUpdates    = "[NB-4003] Windows Update has not succeeded recently"                         //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
 )

@@ -4,12 +4,10 @@
 package main
 
 import (
-	"errors"
-	"fmt"
+	"net/http"
 	"os"
 
-	"controlplane"
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // GetConfigWithHostname is /status's "configuration": the whole console view
@@ -33,27 +31,35 @@ func (a *App) GetConfigWithHostname() map[string]interface{} {
 // outage override for unmanaged work (direct mode only; in data path mode
 // there is nothing to back up to without the server).
 func (a *App) StartBackup(backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error {
-	if !UnmanagedBackupsPermitted() {
-		return ErrUnmanagedBackupsDisabled
+	rid, err := a.PrepareManualBackup(backupType, backupDirs)
+	if err != nil {
+		return err
 	}
-	if c := currentControlPlaneClient(); c != nil {
-		const jobName = "Manual backup"
-		resp, err := c.RequestBackup(controlplane.BackupRequest{JobName: jobName, Managed: false,
-			Sources: directorySources(backupType, backupDirs)})
-		var refused *controlplane.RefusedError
-		switch {
-		case err == nil:
-			stashRunGrant(resp.RequestID, resp.Grant)
-			registerRunReporter(backupID, jobName, backupType, resp.RequestID, api.TriggerManual, 0)
-		case errors.As(err, &refused) || datapathProxy() || !unmanagedOverrideInEffect():
-			writeWarnLog(fmt.Sprintf("[Backup] not started: the control server did not allow it: %v", err))
-			return fmt.Errorf("the control server did not allow this backup: %w", err)
-		default:
-			writeWarnLog(fmt.Sprintf("[Backup] the control server is unreachable (%v); running under the local outage override without a request id", err))
-		}
+	return a.RunManualBackup(rid, backupType, backupDirs, diskTargets, excludeList, backupID, useVSS, compression)
+}
+
+// PrepareManualBackup is StartBackup's first half, run before the local API
+// answers: the local gate, then the handshake. The request id is "" when
+// there is no server to ask (standalone, or the outage override).
+func (a *App) PrepareManualBackup(backupType string, backupDirs []string) (string, error) {
+	if !UnmanagedBackupsPermitted() {
+		return "", api.Refuse(http.StatusForbidden, ErrUnmanagedBackupsDisabled)
+	}
+	return askToRun(manualJobName, 0, false, directorySources(backupType, backupDirs))
+}
+
+// RunManualBackup is StartBackup's second half: the run, under the request
+// id the handshake answered.
+func (a *App) RunManualBackup(requestID, backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error {
+	if requestID != "" {
+		registerRunReporter(backupID, manualJobName, backupType, requestID, api.TriggerManual, 0)
 	}
 	return a.runJob(backupType, backupDirs, diskTargets, excludeList, backupID, useVSS, compression)
 }
+
+// manualJobName is what the server and the history call a backup started at
+// the machine without a job.
+const manualJobName = "Manual backup"
 
 // runJob runs a job's backup in this process: the pipeline itself. Reached
 // from executeJob (whose own gates already ran) and from StartBackup.

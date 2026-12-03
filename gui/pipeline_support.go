@@ -55,7 +55,8 @@ func (a *App) CancelActiveBackup() bool {
 // awareness. Best-effort and fully logged: an Exchange task failure is recorded
 // but never retroactively fails an already-successful backup.
 func (a *App) maybeRunExchangePostBackup() {
-	if a.config == nil || (!a.config.ExchangeAware && !a.config.ExchangeLogTruncation) {
+	aware, truncate := a.exchangeSettings()
+	if !aware && !truncate {
 		return
 	}
 	installed, version := detectExchange()
@@ -64,6 +65,6 @@ func (a *App) maybeRunExchangePostBackup() {
 		return
 	}
 	writeInfoLog(fmt.Sprintf("[Exchange] Running post-backup tasks for Exchange %s (health=%v, truncateLogs=%v)",
-		version, a.config.ExchangeAware, a.config.ExchangeLogTruncation))
-	runExchangePostBackup(version, a.config.ExchangeAware, a.config.ExchangeLogTruncation)
+		version, aware, truncate))
+	runExchangePostBackup(version, aware, truncate)
 }

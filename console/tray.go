@@ -5,21 +5,18 @@ package main
 import (
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/getlantern/systray"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-var storageTrayFault atomic.Bool
-
 var (
 	trayInitialized = false
 	menuShow        *systray.MenuItem
 	menuStatus      *systray.MenuItem
 	menuQuit        *systray.MenuItem
-	trayLang        = "fr" // default matches the frontend's i18n default
+	trayLang        = "en" // until the window says which (SetTrayLanguage)
 
 	// trayExitedCh closes once systray's own message loop has confirmed the
 	// icon is removed (see onExit's doc comment). Callers that are about to
@@ -45,66 +42,69 @@ func waitForTrayExit(timeout time.Duration) {
 	}
 }
 
-// trayText returns the tray strings for a language. Kept in Go (not the
-// frontend i18n files) because the tray exists even when no window/webview
-// is open. Keys: show, showTip, status, statusTip, quit, quitTip, tooltip.
-// NOTE: the tray MENU's colors are drawn by Windows itself and cannot be
-// themed by the app; language is ours, chrome is the OS's.
-func trayText(lang string) map[string]string {
-	switch lang {
-	case "en":
-		return map[string]string{
-			"show": "🖥️ Show window", "showTip": "Open the Nimbus Backup interface",
-			"status": "📊 Backup status", "statusTip": "View scheduled backup status",
-			"quit": "❌ Quit", "quitTip": "Close Nimbus Backup",
-			"tooltip":      "Nimbus Backup — scheduled backups active",
-			"storageError": "Storage identity error — manual intervention required",
-		}
-	case "es":
-		return map[string]string{
-			"show": "🖥️ Mostrar ventana", "showTip": "Abrir la interfaz de Nimbus Backup",
-			"status": "📊 Estado de las copias", "statusTip": "Ver el estado de las copias programadas",
-			"quit": "❌ Salir", "quitTip": "Cerrar Nimbus Backup",
-			"tooltip":      "Nimbus Backup — copias programadas activas",
-			"storageError": "Error de identidad del almacenamiento — intervención requerida",
-		}
-	default: // fr
-		return map[string]string{
-			"show": "🖥️ Afficher la fenêtre", "showTip": "Ouvrir l'interface Nimbus Backup",
-			"status": "📊 État des sauvegardes", "statusTip": "Voir l'état des sauvegardes planifiées",
-			"quit": "❌ Quitter", "quitTip": "Fermer Nimbus Backup",
-			"tooltip":      "Nimbus Backup — sauvegardes planifiées actives",
-			"storageError": "Identité du stockage — intervention requise",
-		}
+// SetTrayLanguage is Wails-bound: the frontend calls it at startup and on
+// every language change so the tray follows the window's language live.
+func (c *Console) SetTrayLanguage(lang string) {
+	if _, ok := trayStrings[lang]; !ok {
+		return
+	}
+	trayMu.Lock()
+	trayLang = lang
+	trayMu.Unlock()
+	c.renderTray()
+}
+
+// trayMu guards trayLang and trayNow, which the poller and the bindings both
+// touch.
+var (
+	trayMu  sync.Mutex
+	trayNow trayState
+)
+
+// renderTray draws the current state in the current language: the menu's
+// titles, the status line, the tooltip, and the icon (a storage fault has
+// its own).
+func (c *Console) renderTray() {
+	if !trayInitialized || menuShow == nil {
+		return
+	}
+	trayMu.Lock()
+	lang, st := trayLang, trayNow
+	trayMu.Unlock()
+	open, openTip, closeT, closeTip := trayMenu(lang, st.Product)
+	menuShow.SetTitle(open)
+	menuShow.SetTooltip(openTip)
+	menuQuit.SetTitle(closeT)
+	menuQuit.SetTooltip(closeTip)
+	status, tip := trayLines(lang, st, time.Now())
+	menuStatus.SetTitle(status)
+	systray.SetTooltip(tip)
+	if st.StorageFault {
+		systray.SetIcon(storageErrorIcon())
+	} else {
+		systray.SetIcon(TrayIconData)
 	}
 }
 
-// SetTrayLanguage is Wails-bound: the frontend calls it at startup and on
-// every language change so the tray follows the GUI language live.
-func (c *Console) SetTrayLanguage(lang string) {
-	if lang != "fr" && lang != "en" && lang != "es" {
-		return
-	}
-	trayLang = lang
-	if !trayInitialized {
-		return
-	}
-	tt := trayText(lang)
-	systray.SetTooltip(tt["tooltip"])
-	if menuShow != nil {
-		menuShow.SetTitle(tt["show"])
-		menuShow.SetTooltip(tt["showTip"])
-	}
-	if menuStatus != nil {
-		menuStatus.SetTitle(tt["status"])
-		menuStatus.SetTooltip(tt["statusTip"])
-	}
-	if menuQuit != nil {
-		menuQuit.SetTitle(tt["quit"])
-		menuQuit.SetTooltip(tt["quitTip"])
-	}
-	if storageTrayFault.Load() {
-		c.updateStorageTray(map[string]interface{}{"error": "latched"})
+// pollTray keeps the tray's state current: the run in flight every 3 s, the
+// rest every minute (tray_poll.go). It runs for the life of the console.
+func (c *Console) pollTray() {
+	slow := time.Time{}
+	for {
+		now := time.Now()
+		trayMu.Lock()
+		st := trayNow
+		trayMu.Unlock()
+		st.ServiceDown = !c.trayActive(&st)
+		if !st.ServiceDown && now.Sub(slow) >= time.Minute {
+			c.traySlow(&st, now)
+			slow = now
+		}
+		trayMu.Lock()
+		trayNow = st
+		trayMu.Unlock()
+		c.renderTray()
+		time.Sleep(3 * time.Second)
 	}
 }
 
@@ -128,31 +128,33 @@ func onReady(c *Console) func() {
 	return func() {
 		// Set tray icon from embedded PNG data (icon.go)
 		systray.SetIcon(TrayIconData)
-		systray.SetTitle("Nimbus Backup")
-		tt := trayText(trayLang)
-		systray.SetTooltip(tt["tooltip"])
+		systray.SetTitle(neutralProduct)
+		open, openTip, closeT, closeTip := trayMenu(trayLang, "")
+		systray.SetTooltip(neutralProduct)
 
-		// Add menu items — strings follow the GUI language (SetTrayLanguage).
-		menuShow = systray.AddMenuItem(tt["show"], tt["showTip"])
+		// The words follow the window's language (SetTrayLanguage) and the
+		// organization's product name (pollTray).
+		menuShow = systray.AddMenuItem(open, openTip)
 		systray.AddSeparator()
 
-		menuStatus = systray.AddMenuItem(tt["status"], tt["statusTip"])
-		menuStatus.Disable() // For display only
+		menuStatus = systray.AddMenuItem("", "")
+		menuStatus.Disable() // a line to read, not an action
 
 		systray.AddSeparator()
-		menuQuit = systray.AddMenuItem(tt["quit"], tt["quitTip"])
+		menuQuit = systray.AddMenuItem(closeT, closeTip)
+		go c.pollTray()
 
 		// Handle menu item clicks
 		go func() {
 			for {
 				select {
 				case <-menuShow.ClickedCh:
-					writeInfoLog("Tray: Show window clicked")
+					writeInfoLog("Tray: Open clicked")
 					// Show the main window
 					runtime.WindowShow(c.ctx)
 					runtime.WindowUnminimise(c.ctx)
 				case <-menuQuit.ClickedCh:
-					writeInfoLog("Tray: Quit clicked")
+					writeInfoLog("Tray: Close clicked (the service keeps running)")
 					// Ask systray to remove the icon (Shell_NotifyIcon NIM_DELETE)
 					// and request Wails shutdown in parallel.
 					systray.Quit()
@@ -221,25 +223,12 @@ func attemptTrayCleanupBeforeCrash() {
 	waitForTrayExit(300 * time.Millisecond)
 }
 
+// updateStorageTray records the storage fault the window just read, so the
+// tray shows it at once rather than at the poller's next minute.
 func (c *Console) updateStorageTray(status map[string]interface{}) {
-	if !trayInitialized {
-		return
-	}
 	text, _ := status["error"].(string)
-	failed := text != ""
-	storageTrayFault.Store(failed)
-	tt := trayText(trayLang)
-	if failed {
-		systray.SetIcon(storageErrorIcon())
-		systray.SetTooltip("Nimbus Backup — " + tt["storageError"])
-		if menuStatus != nil {
-			menuStatus.SetTitle(tt["storageError"])
-		}
-	} else {
-		systray.SetIcon(TrayIconData)
-		systray.SetTooltip(tt["tooltip"])
-		if menuStatus != nil {
-			menuStatus.SetTitle(tt["status"])
-		}
-	}
+	trayMu.Lock()
+	trayNow.StorageFault = text != ""
+	trayMu.Unlock()
+	c.renderTray()
 }

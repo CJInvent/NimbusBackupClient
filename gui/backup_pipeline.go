@@ -213,9 +213,10 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 		if req.BackupType == "machine" {
 			kind = "vm"
 		}
-		rejected := BackupOptions{BackupID: req.BackupID, BackupType: kind}
-		cpFinish, _ := attachControlPlaneHooks(&rejected)
-		runFinish := attachRunRegistry(&rejected)
+		rejected := BackupOptions{BackupID: req.BackupID, BackupType: kind, BackupDirs: req.BackupDirs,
+			RequestedDisks: req.DiskTargets, ExcludeList: req.ExcludeList, UseVSS: req.UseVSS}
+		cpFinish, rejectedUUID := attachControlPlaneHooks(&rejected)
+		runFinish := attachRunRegistry(&rejected, rejectedUUID)
 		cpFinish(err)
 		runFinish(err)
 		return err
@@ -228,6 +229,9 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 	// --- Assemble --------------------------------------------------------
 
 	var lastRelayedMsg string
+	// The organization's upload cap once a policy has arrived, else this
+	// computer's own (effectiveBackupSettings).
+	uploadMbps, _, _ := a.effectiveBackupSettings()
 	opts := BackupOptions{
 		ValidateSource:  r.sourceValidator,
 		BaseURL:         pbsCfg.BaseURL,
@@ -243,7 +247,7 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 		UseVSS:          req.UseVSS,
 		Compression:     compression,
 		ExcludeList:     req.ExcludeList,
-		UploadLimitMbps: a.config.UploadLimitMbps,
+		UploadLimitMbps: uploadMbps,
 
 		OnProgress: func(percent float64, message string) {
 			// Engines report a 0..1 fraction; callbacks and the GUI use
@@ -288,8 +292,9 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 	// RunMachineBackup never emits OnResult, so without them an image backup
 	// is never reported as finished at all — to the portal or to the local
 	// status panel.
+	opts.RequestedDisks = req.DiskTargets
 	cpFinish, runUUID := attachControlPlaneHooks(&opts)
-	runFinish := attachRunRegistry(&opts)
+	runFinish := attachRunRegistry(&opts, runUUID)
 	// AFTER the hooks: they find this run's reporter and registry entry by
 	// the job's own id. What PBS sees is the server's (data path mode).
 	if r.pbsMachineID != "" {

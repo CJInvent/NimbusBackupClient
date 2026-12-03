@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // call is one request the fake service received. Op is the restore op named
@@ -104,6 +104,12 @@ func (f *fakeService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(api.RunsResponse{Runs: []api.Run{}, ServerTime: now})
 	case r.URL.Path == "/backup":
 		reply(api.BackupResponse{Success: true, JobID: "run-1-1"})
+	case r.URL.Path == "/config/save":
+		reply(map[string]any{"success": true})
+	case r.URL.Path == "/jobs/managed":
+		reply(api.ManagedJobsResponse{Jobs: []api.ManagedJobView{{ID: "managed-7", Name: "Nightly (org)", Schedule: "*-*-* 02:00"}}})
+	case strings.HasPrefix(r.URL.Path, "/jobs/run/"):
+		reply(map[string]any{"success": true})
 	case r.URL.Path == "/jobs":
 		reply(api.JobsResponse{Jobs: []api.ScheduledJob{{ID: "job-1", Name: "Nightly", ScheduleTime: "02:00"}}})
 	case r.URL.Path == "/pbs/servers":
@@ -141,21 +147,12 @@ func newTestConsole(t *testing.T) (*Console, *fakeService) {
 	f := &fakeService{pbsTest: api.PBSTestResponse{OK: true}}
 	ts := httptest.NewServer(f)
 	t.Cleanup(ts.Close)
-	c := &Console{api: api.NewClientAt(ts.URL, writeTestToken(t))}
+	c := &Console{api: api.NewClientAt(ts.URL)}
 	if _, err := c.service(); err != nil {
 		t.Fatalf("the fake service was not found: %v", err)
 	}
 	f.take() // the probe
 	return c, f
-}
-
-func writeTestToken(t *testing.T) string {
-	t.Helper()
-	p := filepath.Join(t.TempDir(), "api-token")
-	if err := os.WriteFile(p, []byte("test-only"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return p
 }
 
 // bindingCase calls one binding. want is the requests it must make, in order;
@@ -179,6 +176,9 @@ func first[T any](_ T, err error) error { return err }
 var bindingCases = map[string]bindingCase{
 	// The console's own facts: no request at all.
 	"GetVersion":              {call: func(c *Console) error { c.GetVersion(); return nil }},
+	"GetBuild":                {call: func(c *Console) error { c.GetBuild(); return nil }},
+	"GetStartTab":             {call: func(c *Console) error { c.GetStartTab(); return nil }},
+	"EndElevated":             {call: func(c *Console) error { c.EndElevated("restore"); return nil }},
 	"SetTrayLanguage":         {call: func(c *Console) error { c.SetTrayLanguage("en"); return nil }},
 	"LastVolumeListTruncated": {call: func(c *Console) error { c.LastVolumeListTruncated(); return nil }},
 	// The folder picker lists as the user until V4-LOCAL-API P3.
@@ -193,6 +193,10 @@ var bindingCases = map[string]bindingCase{
 		return first(c.CreateFolder(dir, "new"))
 	}},
 	"DefaultSaveDir": {call: func(c *Console) error { c.DefaultSaveDir(); return nil }},
+
+	// Elevation: who the service thinks this window is, and the second window.
+	"GetCaller": {call: func(c *Console) error { return first(c.GetCaller()) }, want: []call{get("/caller")}},
+	"Elevate":   {call: func(c *Console) error { _, err := c.Elevate("restore"); _ = err; return nil }},
 
 	// The machine and its configuration.
 	"GetSystemInfo":         {call: func(c *Console) error { c.GetSystemInfo(); return nil }, want: []call{get("/status")}},
@@ -232,6 +236,11 @@ var bindingCases = map[string]bindingCase{
 		return c.UpdateScheduledJob(api.ScheduledJob{ID: "job-1", Name: "Nightly", ScheduleTime: "03:00"})
 	}, want: []call{post("/jobs/update")}},
 	"DeleteScheduledJob": {call: func(c *Console) error { return c.DeleteScheduledJob("job-1") }, want: []call{del("/jobs/delete/job-1")}},
+	"SaveBackupSettings": {call: func(c *Console) error {
+		return c.SaveBackupSettings(map[string]any{"upload_limit_mbps": 20})
+	}, want: []call{post("/config/save")}},
+	"GetManagedJobs": {call: func(c *Console) error { return first(c.GetManagedJobs()) }, want: []call{get("/jobs/managed")}},
+	"RunJobNow":      {call: func(c *Console) error { return c.RunJobNow("managed-7") }, want: []call{post("/jobs/run/managed-7")}},
 
 	// PBS servers.
 	"ListPBSServers":  {call: func(c *Console) error { return first(c.ListPBSServers()) }, want: []call{get("/pbs/servers")}},
@@ -404,7 +413,7 @@ func TestTheServiceTypeIsNotBound(t *testing.T) {
 // without sending anything when the service cannot be reached.
 var writeBindings = []string{
 	"SaveControlServerConfig", "ApproveStorageIdentity", "StartBackup", "StopBackup",
-	"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob",
+	"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob", "RunJobNow", "SaveBackupSettings",
 	"AddPBSServer", "UpdatePBSServer", "DeletePBSServer", "SetDefaultPBSServer",
 	"TestPBSConnection", "GetServerFingerprint", "PinPBSServerFingerprint",
 	"CheckDownloadSpace", "ListSnapshots", "SearchFiles", "DownloadSelection",
@@ -417,7 +426,7 @@ func TestWritesRefuseWithoutAServiceAndDoNothingElse(t *testing.T) {
 	ts := httptest.NewServer(http.NotFoundHandler())
 	ts.Close() // an address nothing answers on
 	for _, name := range writeBindings {
-		c := &Console{api: api.NewClientAt(ts.URL, writeTestToken(t))}
+		c := &Console{api: api.NewClientAt(ts.URL)}
 		err := bindingCases[name].call(c)
 		if err == nil || !strings.Contains(err.Error(), "[NB-2011]") {
 			t.Errorf("%s with no service = %v, want NB-2011", name, err)
@@ -428,7 +437,7 @@ func TestWritesRefuseWithoutAServiceAndDoNothingElse(t *testing.T) {
 func TestReadsWithoutAServiceAreEmptyOrAnError(t *testing.T) {
 	ts := httptest.NewServer(http.NotFoundHandler())
 	ts.Close()
-	c := &Console{api: api.NewClientAt(ts.URL, writeTestToken(t))}
+	c := &Console{api: api.NewClientAt(ts.URL)}
 	if info := c.GetSystemInfo(); info["service_available"] != false || info["hostname"] != "" {
 		t.Errorf("GetSystemInfo with no service = %v", info)
 	}
@@ -496,13 +505,17 @@ func TestJobWritesAreRefusedWhileLocked(t *testing.T) {
 	// so the org's lock never saw them. Against the REAL local API server
 	// with the lock on, each is refused and the service is never reached.
 	h := &lockedHandler{}
-	srv := api.NewServer("127.0.0.1:0", h, "test-only")
+	srv := api.NewServer(h)
 	srv.SetLockedFunc(func() bool { return true })
-	ts := httptest.NewServer(srv.Handler())
+	// The pipe gives the service its caller; a test server is given one, an
+	// elevated administrator, so the lock is the only thing that refuses.
+	ts := httptest.NewUnstartedServer(srv.Handler())
+	ts.Config.ConnContext = api.FixedCallerContext(api.Caller{UserSID: "S-1-5-21-1-2-3-500", SessionID: 1, Elevated: true, Admin: true})
+	ts.Start()
 	t.Cleanup(ts.Close)
-	c := &Console{api: api.NewClientAt(ts.URL, writeTestToken(t))}
+	c := &Console{api: api.NewClientAt(ts.URL)}
 
-	for _, name := range []string{"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob",
+	for _, name := range []string{"SaveScheduledJob", "UpdateScheduledJob", "DeleteScheduledJob", "RunJobNow",
 		"AddPBSServer", "SaveControlServerConfig", "StartBackup"} {
 		err := bindingCases[name].call(c)
 		var se *api.StatusError

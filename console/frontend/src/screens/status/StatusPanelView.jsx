@@ -2,11 +2,15 @@ import { useTranslation } from '../../i18n/i18nContext'
 import ConnectionTile from './ConnectionTile'
 import LiveRun from './LiveRun'
 import RecentRuns from './RecentRuns'
-import { fmtWhen, reachabilityState } from './statusFormat'
+import StorageTiles from './StorageTiles'
+import { formatDateTime } from '../../lib/format'
+import { localizeMessage } from '../../lib/messages'
 
-// The status page itself, from what useStatusPanel read.
-export default function StatusPanelView({ version, hostname, conns, active, recent, serviceUp }) {
-  const { t } = useTranslation()
+// The status page (3.2): the Status tab of every state, and all a locked
+// console shows. On a managed machine it names no backup server, datastore,
+// namespace or backup id (R1): storage is one "Backup storage" tile.
+export default function StatusPanelView({ version, hostname, conns, active, recent, serviceUp, managed, locked }) {
+  const { t, language } = useTranslation()
   const pbs = (conns && conns.pbs) || []
   const cp = (conns && conns.control_plane) || {}
 
@@ -17,7 +21,7 @@ export default function StatusPanelView({ version, hostname, conns, active, rece
           <h1 className="panel-title">{t('panelTitle')}</h1>
           <div className="panel-sub">{hostname || ''}{version ? ` · ${version}` : ''}</div>
         </div>
-        <div className="panel-managed">{t('panelManagedNotice')}</div>
+        {locked && <div className="panel-managed">{t('panelManagedNotice')}</div>}
       </header>
 
       <section className="panel-section">
@@ -29,27 +33,15 @@ export default function StatusPanelView({ version, hostname, conns, active, rece
             lines={[serviceUp ? t('panelServiceRunning') : t('panelServiceDown')]}
           />
           <ConnectionTile
-            title={t('panelControlServer')}
+            title={t('panelMgmtServer')}
             state={!cp.configured ? 'unknown' : cp.connected ? 'ok' : 'down'}
             lines={[
-              cp.configured ? cp.server_host : t('panelNotManaged'),
-              cp.configured && cp.last_success ? `${t('panelLastCheckin')} ${fmtWhen(cp.last_success)}` : null,
-              cp.configured && cp.last_error ? cp.last_error : null,
+              !cp.configured ? t('panelNotManaged') : cp.connected ? t('panelConnected') : t('panelNotConnected'),
+              cp.configured && cp.last_success ? `${t('panelLastCheckin')} ${formatDateTime(cp.last_success, language)}` : null,
             ]}
+            details={cp.configured ? [cp.server_host, cp.last_error ? localizeMessage(t, cp.last_error) : null] : null}
           />
-          {pbs.map(p => (
-            <ConnectionTile
-              key={p.id}
-              title={p.name || p.id}
-              state={reachabilityState(p.reachable)}
-              lines={[
-                p.host,
-                p.datastore,
-                p.checked_at ? `${t('panelChecked')} ${fmtWhen(p.checked_at)}` : t('panelNeverChecked'),
-              ]}
-            />
-          ))}
-          {pbs.length === 0 ? <div className="panel-empty">{t('panelNoDestinations')}</div> : null}
+          <StorageTiles pbs={pbs} managed={managed} />
         </div>
       </section>
 

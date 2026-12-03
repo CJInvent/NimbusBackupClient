@@ -18,6 +18,11 @@ const app = typeof window !== 'undefined' && window.go && window.go.main ? (wind
 // Configuration, version, machine
 export const GetConfigWithHostname = app.GetConfigWithHostname
 export const GetVersion = app.GetVersion
+export const GetBuild = app.GetBuild
+export const GetCaller = app.GetCaller
+export const GetStartTab = app.GetStartTab
+export const Elevate = app.Elevate
+export const EndElevated = app.EndElevated
 export const GetSystemInfo = app.GetSystemInfo
 export const GetLastBackupDirs = app.GetLastBackupDirs
 export const GetSecurityWarnings = app.GetSecurityWarnings
@@ -41,6 +46,9 @@ export const SaveScheduledJob = app.SaveScheduledJob
 export const UpdateScheduledJob = app.UpdateScheduledJob
 export const GetScheduledJobs = app.GetScheduledJobs
 export const DeleteScheduledJob = app.DeleteScheduledJob
+export const GetManagedJobs = app.GetManagedJobs
+export const RunJobNow = app.RunJobNow
+export const SaveBackupSettings = app.SaveBackupSettings
 export const GetActiveRuns = app.GetActiveRuns
 export const GetRecentRuns = app.GetRecentRuns
 export const GetConnections = app.GetConnections

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"controlplane/telemetry"
 	"sync"
 	"time"
 
@@ -90,6 +91,49 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 		return func(error) {}, "" // control plane not configured
 	}
 	rep.SetPBSTarget(opts.BaseURL, opts.Datastore, opts.Namespace)
+
+	// Live progress and the terminal measurement summary
+	// (docs/V4-RUN-TELEMETRY.md). Fed from the engine's own stats, so both
+	// engines report; the image engine adds stage timings and disk regions
+	// through opts.Telemetry. The sender runs on its own goroutine at the
+	// org's cadence (policy run_progress_seconds, 0 = off) and never makes
+	// the backup wait.
+	tel := telemetry.NewRun(nil)
+	if opts.UploadLimitMbps > 0 {
+		tel.UploadLimitBps = int64(opts.UploadLimitMbps * 1e6 / 8)
+	}
+	opts.Telemetry = tel
+	tel.SetPhase(telemetry.PhaseConnecting)
+	tel.Start()
+	cadence := func() int {
+		cpMu.Lock()
+		ag := cpAgent
+		cpMu.Unlock()
+		if ag == nil {
+			return 0
+		}
+		return ag.CurrentPolicy().RunProgressSeconds
+	}
+	stopProgress := rep.StartProgress(tel, cadence)
+	prevStats := opts.OnStats
+	opts.OnStats = func(st *BackupProgressStats) {
+		if st != nil {
+			total := int64(st.BytesTotal)
+			if total <= 0 {
+				total = -1
+			}
+			tel.SetProgress(int64(st.BytesDone), total)
+			tel.SetUploaded(int64(st.BytesUploaded))
+			tel.SetChunks(int64(st.NewChunks), int64(st.ReusedChunks), int64(st.FailedChunks))
+		}
+		if prevStats != nil {
+			prevStats(st)
+		}
+	}
+	endTelemetry := func() {
+		stopProgress()
+		tel.Stop()
+	}
 	// WARN/ERROR lines written while this run is the only one active carry its
 	// run_uuid to the server (logqueue.go). Ended by the finalizer on every
 	// path, including when the engine reported its own outcome.
@@ -102,7 +146,11 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 			// First confirmation only: for VSS jobs this fires when the
 			// shadow copy EXISTS (the product definition of "backing up");
 			// multi-directory jobs confirm once per dir — report once.
-			runningOnce.Do(rep.Running)
+			runningOnce.Do(func() {
+				rep.Running()
+				tel.SetPhase(telemetry.PhaseReading)
+				rep.SendProgressNow(tel, cadence) // a phase change goes at once (§3.3)
+			})
 		}
 		if prevPhase != nil {
 			prevPhase(phase)
@@ -173,10 +221,12 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 			case reportFailed:
 				rep.Failed(summary, tail)
 			case reportWarning:
-				rep.Warning(opts.BackupType, s.BackupID, s.BackupTime, totalsOf(s), summary, tail)
+				endTelemetry()
+				rep.Warning(opts.BackupType, s.BackupID, s.BackupTime, withTelemetry(totalsOf(s), tel), summary, tail)
 			default:
+				endTelemetry()
 				rep.Success(opts.BackupType, s.BackupID, s.BackupTime,
-					totalsOf(s), tail)
+					withTelemetry(totalsOf(s), tel), tail)
 			}
 		}
 		if prevResult != nil {
@@ -186,6 +236,7 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 
 	return func(err error) {
 		defer endLogCtx()
+		defer endTelemetry()
 		reportedMu.Lock()
 		already := reported
 		reportedMu.Unlock()
@@ -200,7 +251,8 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 			rep.Failed(summary, err.Error())
 			return
 		case reportWarning:
-			rep.Warning(opts.BackupType, opts.BackupID, time.Now().Unix(), controlplane.RunTotals{}, summary, "")
+			endTelemetry()
+			rep.Warning(opts.BackupType, opts.BackupID, time.Now().Unix(), withTelemetry(controlplane.RunTotals{}, tel), summary, "")
 			return
 		}
 		// Succeeded, but this engine gave us no BackupStatus, so the PBS
@@ -209,7 +261,8 @@ func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
 		// the SUCCESS is still strictly better than leaving the run in
 		// "preparing" forever, and closing that metadata gap is exactly
 		// what end-to-end backup-job correlation is for.
-		rep.Success(opts.BackupType, opts.BackupID, time.Now().Unix(), controlplane.RunTotals{}, "")
+		endTelemetry()
+		rep.Success(opts.BackupType, opts.BackupID, time.Now().Unix(), withTelemetry(controlplane.RunTotals{}, tel), "")
 	}, rep.RunUUID()
 }
 
@@ -235,4 +288,12 @@ func containsString(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// withTelemetry attaches the run's terminal measurement summary: only to a
+// run that produced a backup (success, warning). A failed run's speeds and
+// regions describe a backup that does not exist.
+func withTelemetry(t controlplane.RunTotals, tel *telemetry.Run) controlplane.RunTotals {
+	t.Telemetry = tel.Report(time.Now())
+	return t
 }

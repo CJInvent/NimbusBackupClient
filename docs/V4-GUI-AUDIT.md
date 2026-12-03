@@ -1,8 +1,9 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-10-17).** S1 is built (`feat/gui-audit-s1`; section 5 says what
-it removed). S2 is built on top of it (`feat/gui-audit-s2`; section 5, "S2 as
-built"). S3 to S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-03).** S1 and S2 are built and merged; S3 to S13 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S13 as built").
+S13 is built ("S13 as built"). The Windows tray check and Appendix D's five
+facts need the bed (ledger). Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -708,6 +709,448 @@ guards the screens from here: `npm test` renders every screen component from
 a fixture (70 cases, en, fr and es) and compares its text with
 `test/render.snapshots.json`, and fails a screen that reaches the bindings or
 a JavaScript file over 250 lines. The Frontend Gate runs it.
+
+**S3 as built (2026-12-02).** The upstream vendor is gone from the console,
+the installer and the metadata; the console speaks for the MSP.
+
+* **Branding from the control server.** NimbusControl now sends
+  `organization_name` and `branding` (product name, accent, logo by SHA-256,
+  support e-mail, phone and https page) at every check-in, and stamps the
+  contact into each provisioned MSI's Programs and Features rows
+  (`Releases\MsiInject::stampArp`, through the Property table's IDT form
+  because MSI SQL cannot quote an apostrophe). That answers 4.12's open
+  question. The service (`gui/branding.go`) sanitizes what it is told,
+  persists it beside `config.json` so a restart shows it at once, fetches the
+  logo from `/branding/logo` over the pinned connection only when its hash
+  changes, and keeps it only if the bytes match the hash and sniff as PNG,
+  JPEG, WebP or SVG. The status map carries it (logo as a data URL) only while
+  a control server is configured; standalone is the neutral name and mark.
+* **The console.** `lib/brand.js` and `useBrand`: the header shows the MSP's
+  mark and name and "Managed for <organization>" (the locked view gets the
+  header too); About shows the mark, name, version, the support contact
+  (`AboutSupport`, each line only when set) and the GPL credit and license
+  line; the brand accent becomes the DEFAULT accent through a CSSOM rule on
+  `:root:not([data-accent])`, so a person's own pick in the header still wins
+  (the swatch reads "Default", no longer "Default (orange)"); the window title
+  is the product name. The first-run box lost the storage offer; the
+  storage-order button, the vendor's logo URL, its site link and the
+  "(c) RDEM Systems" line are gone, with `chooseBackupUrl`, `copyright`,
+  `orderStorage*` and `noPBSYet` in all three catalogs. `t()` takes
+  `{name}` parameters.
+* **Checks.** `scripts/vendor-audit.mjs` (in `prebuild` and `npm test`) fails
+  on "rdem", "utm_" or any http(s) origin in `src/` and `index.html` except
+  the credit's repository, SVG namespaces and RFC 2606 example hosts in form
+  placeholders; `test/vendor.test.mjs` has a failing sample per rule. A CI
+  step greps `installer/`, `console/wails.json` and `console/*.go`.
+* **Installer and metadata.** Publisher "Nimbus Backup"; no ARP links in the
+  stock package; the Start-menu marker key is `HKCU\Software\NimbusBackup\Console`
+  (its component GUID is generated from the key path, so this is safe across
+  the major upgrade); the version resources and `wails.json` carry the neutral
+  name and the GPL; the console's crash report points at the support contact
+  on the About tab. `installer/DEPLOYMENT.md`, a pre-v4 fork document that
+  told people to put a PBS secret in a file, is replaced by the provisioned-MSI
+  procedure.
+* **Not in S3:** the tray's text (S12 takes it with the running percentage);
+  the module path, logo and icon bytes and upstream screenshots (S3b); the
+  remaining fork documents (S13).
+
+**S3b as built (2026-12-02).** Tier 1 of `docs/UPSTREAM-DISTANCE.md`:
+
+* Module paths: `nimbusbackup/gui`, `nimbusbackup/gui/api`,
+  `nimbusbackup/console` (were `github.com/tizbac/proxmoxbackupclient_go/...`),
+  in every import and `go.mod`; every module builds and tests.
+* The application and tray icon (`console/build/windows/icon.ico`, 16 to
+  256 px) is new artwork: the console's neutral shield mark. The unused
+  upstream icon bytes (`clientcommon/icon.go`) and logo (`gui/logo.webp`) are
+  deleted.
+* Deleted: the upstream screenshots, the root build scripts (`build*.bat`,
+  `build*.sh`, from the Fyne era), `installer/wix/build.bat` (CI and
+  `scripts/build-provisioned-msi.ps1` build the MSI),
+  `installer/config.example.json` (a pre-v4 config with a PBS secret in it)
+  and `installer/BUILD_INSTRUCTIONS.md`; `installer/README.md` is rewritten.
+  No compiled binary is tracked any more (the four the distance document
+  found were already gone).
+* The GPL credit names both upstream copyright holders, as section 6 of the
+  distance document requires while their code remains: the About credit line
+  and the binaries' copyright resources say "Tiziano Bacocco, RDEM Systems and
+  Nimbus Backup contributors". That is attribution, not branding, and both
+  audits allow exactly those lines.
+* `scripts/fork-distance-check.sh` (CI and `scripts/local-gates.sh`) fails on
+  an import of the old module path, a tracked `.exe` or `.dll`, or "rdem" or
+  "tizbac" in tracked code, build or installer files outside a copyright or
+  credit line.
+* Left as it is: the single-instance mutex name in `clientcommon`
+  (`proxmoxbackupclient_go`), because changing it would let an old and a new
+  console run side by side during an upgrade; it is invisible.
+
+**S4 as built (2026-12-02).**
+
+* **Catalog.** The thirteen dead `t('key') || 'literal'` fallbacks are gone;
+  the live French literals ("Au démarrage", the restore source placeholder)
+  are keys; the language menu shows each language in its own name without
+  flags. The parallel Servers-tab key sets had already gone with S1's dead
+  branch; a sweep found 26 more keys nothing referenced and removed them
+  (the `err_NB*` keys stay: `localizeMessage` builds their names). The
+  service's French strings are coded: `[NB-1012] PBS server not found`, and
+  the file search's progress line is `[NB-3014]` / `[NB-3015]` with its
+  figures, worded by the console.
+* **Format.** One module (`lib/format.js`): `formatBytes` (the status page's
+  compact form everywhere), `fmtRate`, `fmtDuration`, `fmtEta` and
+  `formatDateTime(value, language)`, which writes dates in the window's
+  language (`en-US`, `fr-FR`, `es-ES`), never `'fr-FR'` or the system's.
+  `statusFormat.js` keeps only the day rollup and the reachability state.
+  Snapshot cards and the contents heading format `unix`; `time` stays the
+  service's stable string, used to name a download.
+* **Typography (4.10).** Inter is the default face (400, 500, 700; latin and
+  latin-extended; WOFF2, bundled, `@fontsource/inter`), with "Segoe UI",
+  system UI and Arial behind it; "Easy-read (OpenDyslexic)" is the second
+  choice, in a "Font" group under the text sizes in the A menu, stored as
+  `nimbus.font`, applied as `html[data-font="easyread"]` by `lib/font.js`
+  and by index.html's pre-paint script. Changing figures are set in tabular
+  numerals.
+* **Audit.** `scripts/i18n-audit.mjs` is importable (`auditSource`) and has
+  two new rules over every `.js` and `.jsx` but the catalog: a dead fallback,
+  and a non-ASCII letter in a string literal (a line opts out only with an
+  `i18n-ok:` reason). `scripts/i18n-audit-fixtures/` holds one failing sample
+  per rule and `test/i18n-audit.test.mjs` runs them; `test/font.test.mjs`
+  checks the default, the stored Easy-read choice and its attribute, the
+  pre-paint script, the CSS, and that both faces are in the build output.
+* **Moved to S7:** rejecting native dialogs. The audit rejects them in the
+  same change that replaces the six that remain, so the gate is green at
+  every step.
+
+**S5 as built (2026-12-02).**
+
+* **One context** (`lib/context.js`, `machineContext`): the state
+  (`service-down`, `locked`, `enrolling`, `managed`, `standalone`) and the
+  flags of section 2, from the control server's status, the lock and whether
+  the service answers. `useMachineContext` now records `serviceUp` (a failed
+  read used to be swallowed) and asks every 10 s. A standalone machine is
+  never "locked": it has no organization to lock it.
+* **The window per state.** Service down: one sentence and what to do, under
+  the neutral name and mark. Enrolling: "This computer is connecting to your
+  management server.", and when an attempt failed, that it cannot be reached
+  and when it retries, with the localized code; no fields. Locked: the header
+  and the status page. Managed and standalone: tabs from `tabsFor` (managed:
+  Status, Back up, Restore only when the policy is known and permits it,
+  About; standalone adds Setup), as buttons with tab roles; Status is the
+  default; a tab the state stops showing falls back to Status. Standalone's
+  Status tab opens with "Set up this computer" and its two paths.
+* **The status page (3.2).** The computer's own hostname (not the backup id);
+  "Management server" connected or not and the last check-in, its address and
+  last error (localized) under Details; on a managed machine one "Backup
+  storage" tile (reachable, not reachable, not checked yet, or "has not been
+  assigned yet", neutral) that names no server; the "managed" notice only
+  when locked. The live run: job name or "Manual backup" (never the backup
+  id), the trigger in words, a short Run ID, chunks under Details. The
+  seven-day rollup groups by this computer's days; recent runs are tiles,
+  their errors through `localizeMessage`.
+* **Tests.** Render cases for every state; the **R1 gate** renders every
+  managed case from fixtures that carry a server host, datastore, namespace
+  and backup id and fails if any reaches the markup; finding 4 (storage not
+  assigned: neutral, no welcome box); a 22:00 Chicago run lands on its own
+  day; the context's states and tabs.
+* **Taken from S6:** a managed machine has no Setup tab any more (it is not
+  in `tabsFor`). S6 keeps the standalone form's reduction and 3.4's
+  management-server card.
+
+**S6 as built (2026-12-02).** Setup is a standalone machine's tab only
+(S5 took it away from managed machines).
+
+* **Management server (3.4).** Titled "Management server", with what it is
+  for; the address and the one-time enrollment token, the fingerprint under
+  Advanced; a connection line only once an address is set, its error
+  localized. No agent id. Once enrolled the machine is managed and the tab
+  is gone, so nothing here can change an enrolled identity.
+* **Backup storage (3.5, Q2).** One server: name, address, "API token ID",
+  secret (the French "keep the current token" placeholder is a key now),
+  datastore; namespace and fingerprint under Advanced. No Server ID (still
+  generated from the name), no description, no "Multi-PBS" box. The
+  configured server is a tile (test, edit, delete), and the form shows only
+  while there is none or one is being edited. An older configuration holding
+  more than one keeps a tile each and "Use for backups" in place of the
+  default star.
+* 31 catalog keys the old forms and table used are gone.
+* **Left for S7:** the delete confirmation and the certificate pin prompt are
+  still native dialogs; S7 replaces every one.
+
+**S7 as built (2026-12-02).**
+
+* **Notices (4.3).** `lib/notices.js` is the rule set as a pure reducer:
+  *progress* is replaced by whatever happens next; a *result* (ok, info or
+  warning tone) stays until the next action or Dismiss; an *error* stays
+  until Dismiss, and a later progress or result does not hide it. No timer
+  anywhere (a test reads the five files and fails on `setTimeout` or
+  `setInterval`). `hooks/useNotices` gives every action maker one `notify`
+  (`progress`, `ok`, `info`, `warn`, `error`, `dismiss`); each message goes
+  through `localizeMessage`, so an `[NB-nnnn]` error from the service reads
+  in the window's language with its code, and an `Error` object shows its
+  message, not `Error: ...`. The 92 `showStatus` calls are all `notify`
+  calls; `useStatusMessage`, `StatusNotice` and the info line duplicated in
+  the progress card are gone.
+* **Deviation from 4.3, "next to the control".** The notice is one sticky
+  line directly under the tabs (`screens/frame/Notice.jsx`), always in view
+  whatever the scroll position, carrying its state's symbol, its words and
+  Dismiss; an error is announced as an alert. One place for the whole
+  window, because a persisting error must stay visible when the person
+  moves to another tab, and the same rule holds on every screen. The
+  per-control busy states (spinners, "Restoring...") stay where they were.
+* **Dialogs (4.2).** `hooks/useDialog` and `components/Dialog` replace every
+  native dialog: restore in place ("Overwrite and restore", Cancel
+  focused), the 90 % drive warning before a download, deleting a backup
+  storage server ("Delete server", Cancel focused) and the self-signed
+  certificate pin, which shows the fingerprint ("Trust and pin"). Escape
+  cancels; a second question answers the first with no. The three
+  `window.alert` calls in disk-image browsing were duplicates of the error
+  notice and are gone.
+* **Symbols (4.5).** `lib/symbols.js` holds the thirteen allowed glyphs
+  (speed, elapsed, remaining, data, chunks, folder, phase; success, failure,
+  warning, running; file, disk), each with a label key in all three
+  languages; `components/Sym` draws one with `role="img"` and that label.
+  Every other emoji is gone from 40 files: buttons, headings, tabs, menu
+  items, the theme menu's icons, info boxes and the default-server star
+  (now the word, "Main (Default)"). The restore beta box's supported and
+  unsupported lines keep their meaning as success and failure symbols.
+* **The audit (`scripts/i18n-audit.mjs`).** Three new rules, each with a
+  fixture that must fail: `showStatus(` (the retired helper),
+  `native-dialog` (`window.confirm`, `alert`, `prompt`, or a bare call of
+  one), and `emoji` (any Extended_Pictographic character outside
+  `lib/symbols.js`, comments included; © ® ™ are not emoji). The notice
+  rule now reads `notify.x('literal')`.
+* **Tests.** `test/notices.test.mjs` (the reducer's rules, the symbol per
+  state, no timers, every symbol labelled in en/fr/es); render cases for
+  Notice (result, progress, error in French) and Dialog (dangerous, and the
+  default words in Spanish).
+* **Errors still to word (S8 to S11).** A few call sites still prefix a
+  service error with "Error:" or "Connection failed"; the service's
+  `[NB-nnnn]` codes are localized, but the "what to do" sentence per error
+  (4.3's second bullet) is each screen's step.
+
+**S8 as built (2026-12-02).** The Back up tab is three sections and the
+mode toggle is gone.
+
+* **The run in flight** (any trigger) is the progress card, with **Stop** on
+  it; there is no other Stop.
+* **Back up now** ("Custom", 3.6): what to take (`useTargets`: folders and
+  exclusions, or whole disks), "Back up open files (VSS)", and the button.
+  No Backup ID: the console sends none, `/backup` keys the run by the
+  machine's name, and in data path mode the grant names what PBS sees. Not
+  drawn on a managed machine whose organization restricts unmanaged
+  backups (`ctx.restrictUnmanaged`, known only once a policy has arrived).
+* **Jobs** (3.7): tiles. The organization's (`GET /jobs/managed`, new,
+  read-only, with each job's next occurrence in its own time zone) say "Set
+  by your organization" and offer **Back up now** only. This computer's say
+  "Created on this computer" and offer Back up now, Edit (in place of the
+  tile) and Delete (in-app dialog naming the job). Each shows its schedule
+  in words, what it takes, its last run (from the history, by name) and
+  its next. **New job** opens the same editor. Local jobs are drawn only
+  where Back up now is (Q4).
+* **Schedules (Q8).** `lib/schedule.js` presets compile to the calendar
+  event managed jobs use: every day at, weekdays at, once a week (day and
+  time), every N hours (1, 2, 3, 4, 6, 8, 12), or only at startup; "also at
+  startup" is a box. An expression no preset makes (`*-*-01 03:00`) is kept
+  and shown as it is. The service stores it in `ScheduledJob.Schedule`
+  (new), computes the next run with `controlplane.ParseCalendar`, and tells
+  the server the largest gap between occurrences as the job's expected
+  interval (a weekday job is not late over a weekend; it was a flat day).
+  A job saved before keeps its daily `scheduleTime` and runs on it.
+* **The service validates a local job** (`gui/job_schedule.go`): a name
+  (NB-1013), unique on this machine case-insensitively, the organization's
+  job names included because `run_backup` looks managed jobs up first
+  (NB-1014); a valid schedule (NB-1015); a schedule or startup (NB-1016).
+  It assigns a new job's id and keeps `lastRun` across an update.
+  `/jobs/create` and `/jobs/update` answer a coded refusal as 400 with the
+  code alone, so the console can translate it.
+* **Back up now on a job** is `POST /jobs/run/{id}` (new; refused while
+  locked, not on the allowlist): the organization's jobs go through the
+  handshake as managed, this computer's after the local gate as unmanaged.
+  **The server now checks the managed claim** (NimbusControl `a573ae6`):
+  `managed: true` lifted `restrict_unmanaged_backups` on the machine's word;
+  the job must now be one of the enabled jobs that apply to the machine.
+* **This computer's backup settings** (upload limit, Exchange tasks) were
+  fields on this tab that nothing saved: the console kept them in memory.
+  On a managed machine they are now the organization's, as policy keys
+  `upload_limit_mbps`, `exchange_aware` and `exchange_log_truncation`
+  (NimbusControl `ee87ffa`), applied once a policy has arrived
+  (`effectiveBackupSettings`). On a standalone machine they are a card on
+  the Setup tab, saved through `POST /config/save`, which **no longer
+  replaces the whole configuration**: it merges these keys (and `usevss`),
+  refuses any other (NB-1019) and refuses on an enrolled machine (NB-1018).
+* **The default language** was French on every new install (the fork's).
+  It is the stored choice, else this computer's, else English.
+* **Removed:** `useBackupForm`, `BackupModeField`, `ScheduleOptions`,
+  `BackupButtons`, `BackupSettings`, `ScheduledJobs`, 26 catalog keys.
+* **Tests.** Go: local job validation, calendar next run and interval,
+  managed job views, unknown job ids, the narrow settings save, the
+  received policy carrying the settings, `/jobs/run/` and `/jobs/managed`
+  refused while locked, the bindings' routes. Front end: schedule presets
+  round-trip and wording, render cases for standalone, managed and
+  restricted Back up tabs, every tile, the editor and the picker; every
+  coded Go error has en/fr/es text (`test/errcodes.test.mjs`; the disk
+  image codes are listed for S10, which rewords them).
+
+**S9 as built (2026-12-02).** What the person sees of the handshake
+(V4-RUN-AUDIT 1.3a).
+
+* **Asking.** On a managed machine the button reads "Asking the server..."
+  while the request is out (standalone: "Starting...").
+* **The answer comes back with the request.** `/backup` used to answer
+  200 at once and run the gate and the handshake in its goroutine, so a
+  refusal surfaced later as a failed run. It now runs them first
+  (`PrepareManualBackup`) and answers a refusal as its error (409 with the
+  code), with no run registered; the run then starts under the request id
+  (`RunManualBackup`). `POST /jobs/run/{id}` does the same.
+* **Refused.** Each reason is a code with a sentence that says what to do,
+  shown as an error notice that stays until dismissed: suspended (NB-2014),
+  restricted to managed backups (NB-2015), data path busy or in
+  maintenance (NB-2016), not ready (not provisioned, key required; NB-2017),
+  deactivated (401/403; NB-2018), server unreachable (NB-2019; under the
+  outage override the run goes ahead instead, as before), anything else
+  with the server's words as detail (NB-2020); a job already running is
+  NB-2021.
+* **Accepted.** "Backup starting." and the progress card from the active
+  run poll, the same card as every other trigger.
+* **Tests.** Go: each refusal code maps to its NB code; `/backup` refused by
+  the handshake answers 409 with the code and registers no run, and an
+  answered one runs under the request id. Front end: every handshake code
+  reads in en, fr and es with its detail kept; a refused notice in French.
+
+**S10 as built (2026-12-02).** The Restore tab starts at "Backups of this
+computer" and asks for nothing first.
+
+* **The list is the first thing shown**, read when the tab first opens
+  (Refresh beside it), newest first. No storage server picker (standalone
+  keeps one server, Q2; an older configuration with several restores from
+  its default), no Backup ID field, no "List snapshots" button, no beta box,
+  no instructions box for the old flow.
+* **"This computer's" is the service's to resolve**: a snapshots query
+  that names no backup-id. Through the data path the listing is the
+  machine's own namespace already, and the browse grant now comes with what
+  each group is (NimbusControl `041edc9`: `sources`, the machine's id and
+  each directory it has backed up, display data beside the grant), so each
+  card says "C:\Users\alice\Documents" or "Whole disk (image)". Direct to
+  PBS, a datastore may hold other computers, so only this computer's groups
+  are kept: its name (whole, or as the first part of a split group
+  `NAME_...`; `NAME0` is another computer), a configured id, and its local
+  jobs' ids. Search with no prefix uses the same filter.
+* **Cards**: when, and what it is of. No backup id anywhere; a download's
+  default file name is the backup's time, not its id.
+* **Disks** in a whole-disk backup are "Disk 1", "Disk 2", by their place
+  in the job (`drive-sata<n>.img.fidx` is not shown). Deviation: "(boot)"
+  is not added, because a snapshot does not record which target was the
+  boot drive; the partition table beside it shows the EFI and Windows
+  partitions.
+* **Search** is standalone only (Q1: on a managed machine finding files
+  across backups is the server's browse); its option reads "Include backups
+  not yet indexed (slower)" and it searches this computer's backups.
+* **Another computer's backup in place**: a standalone computer may still
+  do it deliberately (the box); a managed one is told it is done from the
+  management portal and the button is blocked (Q1).
+* **Two buttons**: "Restore to folder" (or "Restore in place") and
+  "Download as zip", which needs a selection and says so. The "Package as
+  zip" box that silently turned Restore into Download is gone, and the
+  option matrix no longer greys options for it.
+* **Fixed**: clicking a folder's name toggled it twice (found in S2); the
+  origin banner's time is formatted in the window's language; tooltips
+  and headings no longer say PBS or snapshot.
+* **Codes**: the disk-image and download errors (NB-3401 to 3431) put their
+  paths and sizes after " :: " now, so they translate without losing them,
+  and have en/fr/es text; another-image-operation-running got its own code
+  (NB-3431, it shared 3430 with zip failures). French error strings left in
+  the service (search patterns, restore modes, the configuration's field
+  checks) are coded English (NB-1020 to 1024, 3016 to 3018).
+* **Not here**: the Elevate button and the caller-scoped browse are
+  V4-LOCAL-API P3 and P4.
+* **Tests.** Go: this computer's snapshots direct (other computers and
+  longer names excluded) and through the data path (sources attached); the
+  browse grant's sources parsed. NimbusControl: the browse grant's sources
+  and `BackupIds::known`. Front end: R1 over the managed restore screen with
+  a whole-disk backup open (no backup id, no archive name; "Disk 1" and the
+  directory shown), render cases for the header (managed: no search), the
+  list loading and empty, the managed cross-computer block, the two
+  buttons.
+
+**S11 as built (2026-12-02).** The history is the service's run registry
+(the status page's source too; C2 already stopped reading the file), the
+newest ten, as tiles.
+
+* **A tile** shows the run's state symbol, its name ("Manual backup" in the
+  window's language for a run with no job) and when; a failed one its
+  localized error. Opened: started, ended, how long, how it started (in
+  words), data read, the result (a success reads "Backup finished." in the
+  window's language rather than the engine's English line; a failure its
+  coded error), and the **Run ID** with **Copy**.
+* **The Run ID** is the id the management server knows the run by: the
+  registry now records the control plane's `run_uuid` (`SetRunUUID`), so
+  the person and their provider name the same run; a standalone run shows
+  the registry's own id. "Run ID" in all three languages; no "Backup Job
+  ID" anywhere.
+* **Run again**, for any finished run, sends the same request: a job's run
+  backs that job up now (`RunJobNow`, the organization's or this
+  computer's, through the handshake); a manual run sends what it was asked
+  to take. The registry now keeps a disk run's targets as asked ("boot",
+  not the resolved device path) and a folder run's exclusions, so the
+  repeat is the same backup; a validation failure records its request too.
+  A run whose job is gone says so.
+* **Run names**: the portal already shows a console run as "Manual backup"
+  with "A person at the machine" as how it started, so no server change.
+* **Tests.** Go: the request (targets, exclusions) and the Run ID survive a
+  restart. Front end: the row mapping (Run ID from `run_uuid`, no backup id,
+  lists always lists), the duration, "Run ID" present and "Backup Job ID"
+  absent in en/fr/es, the opened tile.
+
+**S12 as built (2026-12-03).** About, the tray, the storage panel and the
+security warnings.
+
+* **Tray.** Its words are a table in `console/tray_text.go` (en, fr, es;
+  `tray_text_test.go` runs on Linux). `console/tray_poll.go` polls: the
+  active run every 3 s; the last result, next run, product name and storage
+  fault every 60 s. `console/tray.go` draws "Open <product>", a status line
+  ("Backing up: n%" while a run is in flight), and "Close (backups keep
+  running)". The product name is the brand's on a managed machine.
+* **About.** Version and **build**: the commit the binary was built from is
+  stamped with `-X main.appBuild=<sha>` (the release workflow and `make
+  gui`), returned by `GetBuild` (first seven characters, empty for a local
+  build) and drawn beside the version only when there is one ("Version
+  1.01.03 · Build a1b2c3d"; "Build" / "Build" / "Compilación"). Marketing
+  lists are gone; the computer's name, support contact and credits stay.
+* **Storage panel** (`components/StorageIdentityPanel.jsx`): awaiting,
+  approved and error states, errors localized by code, no link to the
+  server, and a sentence saying who approves (this window on a standalone
+  computer, the administrator on a managed one). Storage errors are coded
+  NB-2030 to NB-2035.
+* **Security warnings** are coded (NB-4001 to NB-4003), sent in the
+  inventory as `security_warnings`, and shown by the server on the machine
+  page (NimbusControl `fc6024e`). Local jobs send their calendar `schedule`
+  in the inventory too.
+* **Tests.** `tray_text_test.go` (every string in all three languages, the
+  percentage line); render cases for the storage panel in its four states
+  (awaiting standalone with checkboxes, awaiting managed, approved
+  collapsed, error in French); `S12: the storage panel draws no link and no
+  checkbox on a managed machine`; `S12: the About tab shows the build...`;
+  the `GetBuild` binding in `console_bindings_test.go`.
+* **Not proven yet (needs Windows).** The tray's status line in flight, at
+  idle, with a storage fault and with the service stopped; the brand's name
+  on a managed machine; the language switch. These are ledger rows on W1.
+
+**S13 as built (2026-12-03).** Appendix C, read and settled.
+
+| File | Done |
+|---|---|
+| `MULTI_PBS_GUIDE.md`, `MULTI_PBS_USER_GUIDE.md` | Removed. French guides to a feature the console no longer exposes; vendor links; nothing in them that `ARCHITECTURE.md` or the server docs lack. |
+| `README.fr.md` | Removed. It described multi-server selection and disabled options that no longer exist and was not maintained in parity; `README.md` is the reference. |
+| `RELEASE_NOTES.md` | Removed. A fork status page (standalone `.exe`, multi-PBS); `CHANGELOG.md` and the release's "Changes since" carry history. |
+| `MSI_BUILD_GUIDE.md` | Refreshed: current paths, the machine-backup section replaced by what the MSI contains, an example version. |
+| `MSI_UNINSTALL_TEST.md` | Rewritten in English against `Product.wxs` (the `KEEP_CONFIG` dialog, the real data files, the silent switch). |
+| `ARCHITECTURE.md` | Added "The console's machine context and its six states"; the docs-freeze line no longer names removed guides. |
+| `CHANGELOG.md` line 104 | The stale "image backups don't yet report the real backup-time" statement is no longer in the file; nothing to edit. |
+| Link check | `scripts/check-doc-links.sh` (every relative Markdown link must resolve; run by hand and by the rule sweep, not yet a CI job). |
+
+Appendix D's five facts need the bed (W1 and W2); they are ledger rows
+`D-1` to `D-5` and are not answered here. Facts 1 and 3 are covered by
+the state tests in code (an enrolled machine renders no welcome box;
+`ListSnapshots` resolves through the machine's storage), but "proven by
+reading code" is what the appendix says is not enough.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its

@@ -1,6 +1,6 @@
 import { useTranslation } from '../../i18n/i18nContext'
 import { isVolumeSnapshot } from '../../lib/snapshots'
-import { formatBytes } from '../../lib/format'
+import { formatBytes, formatDateTime, fromUnix } from '../../lib/format'
 import VolumeDisks from './VolumeDisks'
 import ImageDirectory from './ImageDirectory'
 import FileTree from './FileTree'
@@ -8,19 +8,19 @@ import FileTree from './FileTree'
 // Snapshot navigation tree: a disk image's disks and partitions, one
 // partition's folders, or a file backup's tree; and what is selected.
 export default function SnapshotContents({ r }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return (
     <div style={{marginTop: '24px'}}>
       <div style={{display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap'}}>
-        <h3 style={{margin: 0}}>📂 {t('snapshotContents')} — {r.selectedSnapshot.time}</h3>
+        <h3 style={{margin: 0}}>{t('snapshotContents')} — {formatDateTime(fromUnix(r.selectedSnapshot.unix), language)}</h3>
         <button
           className="btn"
           type="button"
           onClick={r.handleReloadSnapshot}
-          title={t('reloadTreeHint') || 'Bypass local cache and re-download the snapshot tree'}
+          title={t('reloadTreeHint')}
           style={{padding: '4px 10px', fontSize: '13px'}}
         >
-          🔄 {t('reloadTree') || 'Recharger'}
+           {t('reloadTree')}
         </button>
       </div>
       <p style={{fontSize: '13px', color: 'var(--nc-text-dim)', marginBottom: '8px', marginTop: '6px'}}>

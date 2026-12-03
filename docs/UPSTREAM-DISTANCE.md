@@ -190,6 +190,12 @@ Tests carried over almost unchanged: 8 files, 1388 lines.
 
 ## 5. Shared things that are not code
 
+**Tier 1 done 2026-12-02** (`docs/V4-GUI-AUDIT.md`, "S3b as built"): module
+paths renamed, icon replaced, upstream logo, icon bytes, screenshots, build
+scripts and config example deleted, vendor strings gone from the product, and
+`scripts/fork-distance-check.sh` holding it. The table below is the record of
+what was found.
+
 | Item | Where | Note |
 |---|---|---|
 | Module path `github.com/tizbac/proxmoxbackupclient_go/gui` | `gui/go.mod`, 13 Go files | Mechanical rename; touches every import |

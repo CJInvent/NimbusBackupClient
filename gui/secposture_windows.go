@@ -56,10 +56,10 @@ func checkSpeculationControl() string {
 	if r != 0 {
 		// STATUS_NOT_IMPLEMENTED / invalid class: a Windows build predating the
 		// Spectre/Meltdown mitigations - genuinely old and unpatched.
-		return "This Windows build predates Spectre/Meltdown mitigations - the platform may be unpatched against speculative-execution attacks. Update Windows and the system firmware/BIOS."
+		return errPostureOldWindows
 	}
 	if flags&bpbDisabledNoHardwareSupport != 0 {
-		return "This CPU/microcode lacks hardware support for branch-target speculative-execution mitigation (Spectre v2). Windows Update does not deliver microcode for many chipsets - apply the manufacturer's latest BIOS/UEFI firmware. Note: backup credentials are decrypted in memory on this machine."
+		return errPostureNoBTI
 	}
 	return ""
 }
@@ -89,7 +89,7 @@ func checkUpdateRecency() string {
 		return ""
 	}
 	if age := time.Since(t); age > 60*24*time.Hour {
-		return fmt.Sprintf("Windows Update last succeeded %d days ago - security and microcode updates may not be reaching this machine. Verify Windows Update / WSUS is working.", int(age.Hours()/24))
+		return fmt.Sprintf("%s :: %d days ago", errPostureUpdates, int(age.Hours()/24))
 	}
 	return ""
 }

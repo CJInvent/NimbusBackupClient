@@ -111,9 +111,8 @@ Version: %s
 
 Console log: %s
 
-Please report this issue to RDEM Systems:
-- Website: https://nimbus.rdem-systems.com
-- Include this crash_report.txt file
+Please send this crash_report.txt file to whoever supports this computer
+(the support contact is on the About tab when it opens).
 `, time.Now().Format("2006-01-02 15:04:05"), appVersion, message, consoleLogPath())
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to write crash report: %v\n", err)

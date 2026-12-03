@@ -15,7 +15,10 @@
   <?ifndef FullVersion ?>
     <?define FullVersion = "$(var.ProductVersion)" ?>
   <?endif ?>
-  <?define Manufacturer = "RDEM Systems" ?>
+  <!-- The publisher Programs and Features shows. Neutral: the MSP's own
+       support contact is stamped into each provisioned copy by the control
+       server (NimbusControl Releases\MsiInject; docs/V4-GUI-AUDIT.md 4.12). -->
+  <?define Manufacturer = "Nimbus Backup" ?>
   <!-- The product's identity for MajorUpgrade: every release keeps this value,
        or installed machines cannot upgrade in place. Never change it
        (NimbusControl docs/V4-CLIENT-RELEASES.md, D11). -->
@@ -42,7 +45,7 @@
     <!-- CompressionLevel="high" is LZX:21. light.exe's default is MSZip
          (deflate), which left ~1 MB on the table for a payload that is two
          Go binaries. Set here rather than as light -dcl:high so every build
-         path gets it: CI, build.bat and scripts/build-provisioned-msi.ps1.
+         path gets it: CI and scripts/build-provisioned-msi.ps1.
          CI's "MSI payload compression" step fails if the cabinet is not LZX. -->
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
@@ -116,7 +119,7 @@
              only that key path; InstalledVersion is its own per-machine
              component below. -->
         <RegistryValue Root="HKCU"
-                       Key="Software\RDEMSystems\NimbusBackup"
+                       Key="Software\NimbusBackup\Console"
                        Name="installed"
                        Type="integer"
                        Value="1"
@@ -205,10 +208,10 @@
          upgrade impact. NOTE: do NOT set ARPNOMODIFY here — WixUI_InstallDir
          already defines it, and a second definition is a duplicate-symbol
          build error (LGHT0091). -->
-    <Property Id="ARPURLINFOABOUT" Value="https://nimbus.rdem-systems.com/" />
-    <Property Id="ARPHELPLINK" Value="https://nimbus.rdem-systems.com/" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/rdemsystems/NimbusBackupClient/releases" />
-    <Property Id="ARPCONTACT" Value="contact@rdem-systems.com" />
+    <!-- No contact or links in the stock package: whoever supports the
+         machine is the MSP, whose contact the control server stamps into
+         each provisioned copy (ARPCONTACT, ARPHELPTELEPHONE, ARPHELPLINK,
+         ARPURLINFOABOUT; docs/V4-GUI-AUDIT.md 4.12). -->
 
     <!-- UI -->
     <UIRef Id="WixUI_InstallDir" />

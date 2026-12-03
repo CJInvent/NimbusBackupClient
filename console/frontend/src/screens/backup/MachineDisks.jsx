@@ -6,7 +6,7 @@ export default function MachineDisks({ physicalDisks, disksLoading, disksError, 
   return (
     <>
       <div className="info-box" style={{backgroundColor: 'var(--nc-warn-bg)', borderColor: 'var(--nc-warn-border)'}}>
-        ⚠️ <strong>{t('machineBackupWarning')}</strong><br/>
+         <strong>{t('machineBackupWarning')}</strong><br/>
         {t('machineBackupWarningHint')}
       </div>
 
@@ -14,15 +14,15 @@ export default function MachineDisks({ physicalDisks, disksLoading, disksError, 
         <label>{t('physicalDisksToBackup')}</label>
         {disksLoading ? (
           <div style={{padding: '10px', backgroundColor: 'var(--nc-panel-head)', borderRadius: '4px'}}>
-            🔍 {t('loadingDisks')}
+             {t('loadingDisks')}
           </div>
         ) : disksError ? (
           <div style={{padding: '10px', backgroundColor: 'var(--nc-err-bg)', borderRadius: '4px'}}>
-            ❌ {t('diskDetectionError')}: {disksError}
+             {t('diskDetectionError')}: {disksError}
           </div>
         ) : physicalDisks.length === 0 ? (
           <div style={{padding: '10px', backgroundColor: 'var(--nc-warn-bg)', borderRadius: '4px'}}>
-            ⚠️ {t('noDisksDetected')}
+             {t('noDisksDetected')}
           </div>
         ) : (
           <div style={{display: 'flex', flexDirection: 'column', gap: '8px'}}>

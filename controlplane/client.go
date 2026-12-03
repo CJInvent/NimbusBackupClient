@@ -3,6 +3,7 @@ package controlplane
 import (
 	"bytes"
 	"context"
+	"controlplane/telemetry"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
@@ -106,6 +107,35 @@ func (c *Client) http() *http.Client {
 	return c.httpc
 }
 
+// MaxLogoBytes bounds a fetched logo, as the server bounds an upload.
+const MaxLogoBytes = 2 << 20
+
+// FetchLogo downloads the MSP's logo from /branding/logo over the same pinned
+// connection as every other call (the route is public, so no credentials are
+// sent). The caller checks the bytes against the hash the check-in named.
+func (c *Client) FetchLogo(ctx context.Context) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.BaseURL, "/")+"/branding/logo", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("controlplane: logo: HTTP %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, MaxLogoBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxLogoBytes {
+		return nil, errors.New("controlplane: logo larger than 2 MiB")
+	}
+	return b, nil
+}
+
 // Enroll redeems a one-time token for an identity. On success the caller
 // MUST persist resp.AgentID + resp.Secret via the secure store before
 // making any other call.
@@ -185,6 +215,30 @@ func (c *Client) ReportRun(r RunReport) error {
 // never a replacement for it.
 func (c *Client) PostRunEvent(runUUID string, ev RunEvent) error {
 	return c.post("/api/agent/v1/runs/"+runUUID+"/events", ev, nil, true)
+}
+
+// ProgressResult is the server's answer to a progress sample.
+type ProgressResult struct {
+	Applied         bool `json:"applied"`
+	ProgressSeconds int  `json:"progress_seconds,omitempty"`
+}
+
+// PostRunProgress sends one live sample (POST /api/agent/v1/runs/{uuid}/
+// progress). ONE attempt, bounded by ProgressTimeout: a late sample is worth
+// nothing, and the backup must never wait on it.
+func (c *Client) PostRunProgress(runUUID string, p *telemetry.Progress) (ProgressResult, error) {
+	var out ProgressResult
+	if p == nil {
+		return out, nil
+	}
+	body, err := json.Marshal(p)
+	if err != nil {
+		return out, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), ProgressTimeout)
+	defer cancel()
+	err = c.onceCtx(ctx, "/api/agent/v1/runs/"+runUUID+"/progress", body, &out, true)
+	return out, err
 }
 
 // PostCommandResult completes a command (idempotence contract: only 'sent'

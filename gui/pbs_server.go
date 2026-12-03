@@ -36,7 +36,7 @@ func (pbs *PBSServer) Validate() error {
 		return errors.New(errServerURLRequired)
 	}
 	if err := security.ValidateURL(pbs.BaseURL); err != nil {
-		return fmt.Errorf("URL invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidURL, err)
 	}
 
 	// Validate AuthID
@@ -44,7 +44,7 @@ func (pbs *PBSServer) Validate() error {
 		return errors.New(errAuthIDRequired)
 	}
 	if err := security.ValidateAuthID(pbs.AuthID); err != nil {
-		return fmt.Errorf("authentication ID invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidAuthID, err)
 	}
 
 	// Validate Secret (non-empty check)
@@ -57,13 +57,13 @@ func (pbs *PBSServer) Validate() error {
 		return errors.New(errDatastoreRequired)
 	}
 	if err := security.ValidateDatastore(pbs.Datastore); err != nil {
-		return fmt.Errorf("datastore invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidDatastore, err)
 	}
 
 	// Validate Certificate Fingerprint if present
 	if pbs.CertFingerprint != "" {
 		if err := security.ValidateFingerprint(pbs.CertFingerprint); err != nil {
-			return fmt.Errorf("empreinte certificat invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidFingerprint, err)
 		}
 	}
 

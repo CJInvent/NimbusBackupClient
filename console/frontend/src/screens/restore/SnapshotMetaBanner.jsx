@@ -1,8 +1,9 @@
 import { useTranslation } from '../../i18n/i18nContext'
+import { formatDateTime } from '../../lib/format'
 
 // Backup origin banner — driven by the .nimbus_backup_meta.json sidecar
 export default function SnapshotMetaBanner({ snapshotMeta }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   return (
     <div style={{
       marginTop: '20px',
@@ -17,12 +18,12 @@ export default function SnapshotMetaBanner({ snapshotMeta }) {
       columnGap: '12px',
       rowGap: '4px'
     }}>
-      <strong>{t('metaOriginalPath') || 'Source d\'origine'}</strong>
+      <strong>{t('metaOriginalPath')}</strong>
       <span style={{fontFamily: 'monospace'}}>{snapshotMeta.original_path || '—'}</span>
-      <strong>{t('metaHostname') || 'Machine'}</strong>
+      <strong>{t('metaHostname')}</strong>
       <span>{snapshotMeta.hostname || '—'}{snapshotMeta.os ? ` (${snapshotMeta.os})` : ''}{snapshotMeta.vss_used ? ' · VSS' : ''}</span>
-      <strong>{t('metaBackupTime') || 'Sauvegardé le'}</strong>
-      <span>{snapshotMeta.backup_time || '—'}{snapshotMeta.client_version ? ` · client ${snapshotMeta.client_version}` : ''}</span>
+      <strong>{t('metaBackupTime')}</strong>
+      <span>{formatDateTime(snapshotMeta.backup_time, language)}{snapshotMeta.client_version ? ` · ${t('metaClientVersion').replace('{v}', snapshotMeta.client_version)}` : ''}</span>
     </div>
   )
 }

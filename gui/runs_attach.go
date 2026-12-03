@@ -1,6 +1,11 @@
 package main
 
-import "github.com/tizbac/proxmoxbackupclient_go/gui/api"
+import (
+	"controlplane/telemetry"
+	"time"
+
+	"nimbusbackup/gui/api"
+)
 
 // Wiring the engine's hooks into the run registry. Service-only: only the
 // service links a backup engine (docs/V4-PIPELINE.md §3.1), so only the
@@ -17,7 +22,7 @@ import "github.com/tizbac/proxmoxbackupclient_go/gui/api"
 // one. Only a run nobody announced (a portal command, or a code path added
 // later that forgets) gets a fresh entry, and it is labelled TriggerService
 // rather than silently called manual.
-func attachRunRegistry(opts *BackupOptions) func(error) {
+func attachRunRegistry(opts *BackupOptions, runUUID string) func(error) {
 	reg := currentRunRegistry()
 	if reg == nil {
 		return func(error) {} // service not yet wired
@@ -42,7 +47,10 @@ func attachRunRegistry(opts *BackupOptions) func(error) {
 
 	// What the run was asked to back up: the console's history loads a
 	// finished run back into the backup form from it.
-	reg.SetRequest(runID, opts.BackupDirs, opts.UseVSS)
+	reg.SetRequest(runID, opts.BackupDirs, opts.RequestedDisks, opts.ExcludeList, opts.UseVSS)
+	if runUUID != "" {
+		reg.SetRunUUID(runID, runUUID)
+	}
 
 	prevPhase := opts.OnPhase
 	opts.OnPhase = func(phase string) {
@@ -68,9 +76,31 @@ func attachRunRegistry(opts *BackupOptions) func(error) {
 		}
 	}
 
+	// One sampler per run whether or not a control plane is configured: the
+	// control-plane hooks create it when they run (they attach first), and a
+	// standalone run gets its own here. The GUI's speed and ETA are the
+	// sampler's, never a second computation.
+	tel := opts.Telemetry
+	ownTel := tel == nil
+	if ownTel {
+		tel = telemetry.NewRun(nil)
+		opts.Telemetry = tel
+		tel.Start()
+	}
+
 	prevStats := opts.OnStats
 	opts.OnStats = func(stats *BackupProgressStats) {
 		if stats != nil {
+			if ownTel {
+				total := int64(stats.BytesTotal)
+				if total <= 0 {
+					total = -1
+				}
+				tel.SetProgress(int64(stats.BytesDone), total)
+				tel.SetUploaded(int64(stats.BytesUploaded))
+			}
+			p := tel.Peek(time.Now())
+			reg.Live(runID, p.ReadBps, p.UploadBps, p.EtaSeconds)
 			reg.Stats(runID, stats.BytesDone, stats.BytesTotal, stats.NewChunks, stats.ReusedChunks)
 			if stats.CurrentDir != "" {
 				reg.SetCurrentDir(runID, stats.CurrentDir)
@@ -98,6 +128,9 @@ func attachRunRegistry(opts *BackupOptions) func(error) {
 	// a status panel showing a backup still going hours after it finished is
 	// the same class of wrong as not showing it at all.
 	return func(err error) {
+		if ownTel {
+			tel.Stop()
+		}
 		if err != nil {
 			reg.Complete(runID, false, err.Error())
 			return

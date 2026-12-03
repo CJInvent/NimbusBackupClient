@@ -58,6 +58,11 @@ type Grant struct {
 	// the server). The server names every backup group; this machine never
 	// derives one from its hostname or a path in proxy mode.
 	BackupIDs []GrantBackupID `json:"backup_ids,omitempty"`
+	// Sources come with a BROWSE grant, beside it on the wire: what each of
+	// this machine's groups is (its own id is Source "machine", the rest
+	// directories), so a restore screen can name a backup without showing
+	// an id. Display only; nothing here is authorized by it.
+	Sources []GrantBackupID `json:"-"`
 }
 
 // GrantBackupID pairs a source with the backup-id the server assigned it:
@@ -213,7 +218,8 @@ type RestoreRequest struct {
 // not_own_snapshot, direct_mode, ...) are *RefusedError.
 func (c *Client) RequestRestore(req RestoreRequest) (*Grant, error) {
 	var out struct {
-		Grant *Grant `json:"grant"`
+		Grant   *Grant          `json:"grant"`
+		Sources []GrantBackupID `json:"sources"`
 	}
 	if err := c.post("/api/agent/v1/restore-request", req, &out, true); err != nil {
 		return nil, asRefused(err)
@@ -221,6 +227,7 @@ func (c *Client) RequestRestore(req RestoreRequest) (*Grant, error) {
 	if err := out.Grant.Validate(); err != nil {
 		return nil, err
 	}
+	out.Grant.Sources = out.Sources
 	return out.Grant, nil
 }
 

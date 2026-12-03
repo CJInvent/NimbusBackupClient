@@ -20,7 +20,7 @@ export default function makeSelectionActions(r) {
     })
   }
 
-  // Row click semantics: ctrl(⌘)+click toggles the row; shift+click selects
+  // Row click semantics: ctrl()+click toggles the row; shift+click selects
   // the contiguous visible range from the last clicked row; plain click on a
   // dir expands/collapses (files: toggles the checkbox).
   const handleRowClick = (e, entry) => {

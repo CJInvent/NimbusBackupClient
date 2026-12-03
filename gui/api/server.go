@@ -2,19 +2,23 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
+	"time"
 )
 
 // Server handles HTTP API requests from the GUI
 type Server struct {
-	addr  string
-	app   BackupHandler
-	token string // shared local-auth token required on every route (H-01)
-	mux   *http.ServeMux
+	app BackupHandler
+	mux *http.ServeMux
+	// routes is the declared route table (routes.go).
+	routes []route
 
 	// runs is the SINGLE store of backup runs — see runs.go. It replaced a
 	// map whose only writer was handleBackup, which is why a scheduled
@@ -60,6 +64,14 @@ type BackupHandler interface {
 	SaveControlPlaneFromMap(m map[string]interface{}) error
 }
 
+// manualBackupStarter is the optional two-step form of StartBackup: the
+// gate and the handshake (whose refusal /backup answers with), then the run
+// under the request id the handshake returned.
+type manualBackupStarter interface {
+	PrepareManualBackup(backupType string, backupDirs []string) (requestID string, err error)
+	RunManualBackup(requestID, backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error
+}
+
 // postureReporter is the optional source of /status's security_warnings: the
 // machine's security posture, computed by the service (docs/V4-CONSOLE.md
 // §4.1) rather than probed from the user's session.
@@ -67,15 +79,14 @@ type postureReporter interface {
 	GetSecurityWarnings() []string
 }
 
-// NewServer creates a new API server. token is the shared local-auth secret that
-// every request must present in the X-Nimbus-Token header (H-01).
-func NewServer(addr string, handler BackupHandler, token string) *Server {
+// NewServer creates a new API server. Who may call it is not its
+// constructor's business: every request must arrive on a connection that
+// carries a Windows identity (Serve, authMiddleware).
+func NewServer(handler BackupHandler) *Server {
 	s := &Server{
-		addr:  addr,
-		app:   handler,
-		token: token,
-		mux:   http.NewServeMux(),
-		runs:  NewRunRegistry(),
+		app:  handler,
+		mux:  http.NewServeMux(),
+		runs: NewRunRegistry(),
 
 		restoreJobs: newRestoreJobRegistry(),
 	}
@@ -96,58 +107,82 @@ func (s *Server) ActiveRestoreCount() int { return s.restoreJobs.running() }
 func (s *Server) SetVersion(v string) { s.version = v }
 
 func (s *Server) setupRoutes() {
-	s.mux.HandleFunc("/status", s.handleStatus)
-	s.mux.HandleFunc("/storage/identity", s.handleStorageIdentity)
-	s.mux.HandleFunc("/backup", s.handleBackup)
-	s.mux.HandleFunc("/connections", s.handleConnections)
-	s.mux.HandleFunc("/runs/active", s.handleRunsActive)
-	s.mux.HandleFunc("/runs/recent", s.handleRunsRecent)
-	s.mux.HandleFunc("/runs/", s.handleRunByID)
-	s.mux.HandleFunc("/backup/cancel", s.handleBackupCancel)
-	s.mux.HandleFunc("/jobs", s.handleJobs)
-	s.mux.HandleFunc("/jobs/create", s.handleJobCreate)
-	s.mux.HandleFunc("/jobs/update", s.handleJobUpdate)
-	s.mux.HandleFunc("/jobs/delete/", s.handleJobDelete)
-	s.mux.HandleFunc("/pbs/fingerprint", s.handlePinFingerprint)
-	s.mux.HandleFunc("/pbs/save", s.handleSavePBSServer)
-	s.mux.HandleFunc("/pbs/delete/", s.handleDeletePBSServer)
-	s.mux.HandleFunc("/pbs/default", s.handleSetDefaultPBS)
+	s.handle("/status", s.handleStatus, NeedUser, NeedNone)
+	// Who the service thinks is calling (caller.go).
+	s.handle("/caller", s.handleCaller, NeedUser, NeedNone)
+	s.handle("/storage/identity", s.handleStorageIdentity, NeedUser, NeedAdmin)
+	s.handle("/backup", s.handleBackup, NeedNone, NeedUser)
+	s.handle("/connections", s.handleConnections, NeedUser, NeedNone)
+	s.handle("/runs/active", s.handleRunsActive, NeedUser, NeedNone)
+	s.handle("/runs/recent", s.handleRunsRecent, NeedUser, NeedNone)
+	s.handle("/runs/", s.handleRunByID, NeedUser, NeedNone)
+	s.handle("/backup/cancel", s.handleBackupCancel, NeedNone, NeedUser)
+	s.handle("/jobs", s.handleJobs, NeedUser, NeedNone)
+	s.handle("/jobs/create", s.handleJobCreate, NeedNone, NeedAdmin)
+	s.handle("/jobs/update", s.handleJobUpdate, NeedNone, NeedAdmin)
+	s.handle("/jobs/delete/", s.handleJobDelete, NeedNone, NeedAdmin)
+	s.handle("/jobs/managed", s.handleManagedJobs, NeedUser, NeedNone)
+	s.handle("/jobs/run/", s.handleJobRun, NeedNone, NeedUser)
+	s.handle("/pbs/fingerprint", s.handlePinFingerprint, NeedNone, NeedAdmin)
+	s.handle("/pbs/save", s.handleSavePBSServer, NeedNone, NeedAdmin)
+	s.handle("/pbs/delete/", s.handleDeletePBSServer, NeedNone, NeedAdmin)
+	s.handle("/pbs/default", s.handleSetDefaultPBS, NeedNone, NeedAdmin)
 	// Read and probe PBS through the service (pbs.go), so the console needs
 	// neither config.json nor the token (docs/V4-CONSOLE.md §4.1).
-	s.mux.HandleFunc("/pbs/servers", s.handleListPBSServers)
-	s.mux.HandleFunc("/pbs/test", s.handleTestPBS)
-	s.mux.HandleFunc("/pbs/discover", s.handleDiscoverPBS)
+	s.handle("/pbs/servers", s.handleListPBSServers, NeedUser, NeedNone)
+	s.handle("/pbs/test", s.handleTestPBS, NeedNone, NeedAdmin)
+	s.handle("/pbs/discover", s.handleDiscoverPBS, NeedNone, NeedAdmin)
 	// Facts about this machine the console used to establish itself
 	// (machine.go).
-	s.mux.HandleFunc("/disks", s.handleDisks)
-	s.mux.HandleFunc("/exchange", s.handleExchange)
-	s.mux.HandleFunc("/config/save", s.handleSaveConfig)
-	s.mux.HandleFunc("/controlplane/status", s.handleControlPlaneStatus)
-	s.mux.HandleFunc("/controlplane/save", s.handleControlPlaneSave)
+	s.handle("/disks", s.handleDisks, NeedUser, NeedNone)
+	s.handle("/exchange", s.handleExchange, NeedUser, NeedNone)
+	s.handle("/config/save", s.handleSaveConfig, NeedNone, NeedAdmin)
+	s.handle("/controlplane/status", s.handleControlPlaneStatus, NeedUser, NeedNone)
+	s.handle("/controlplane/save", s.handleControlPlaneSave, NeedNone, NeedAdmin)
 
 	// Restore lives behind the service, like backup. Three routes and one
 	// declared op table — see restore.go for why it is shaped that way.
-	s.mux.HandleFunc("/restore/query", s.handleRestoreQuery)
-	s.mux.HandleFunc("/restore/job", s.handleRestoreJobStart)
-	s.mux.HandleFunc("/restore/job/", s.handleRestoreJobState)
-	s.mux.HandleFunc("/restore/control", s.handleRestoreControl)
+	s.handle("/restore/query", s.handleRestoreQuery, NeedNone, NeedUser)
+	s.handle("/restore/job", s.handleRestoreJobStart, NeedNone, NeedUser)
+	s.handle("/restore/job/", s.handleRestoreJobState, NeedUser, NeedNone)
+	s.handle("/restore/control", s.handleRestoreControl, NeedNone, NeedUser)
 }
 
 // Handler is the whole server as served: the routes behind the read-only
-// lockdown, behind authentication. Start serves it; a test can serve it on
-// its own listener and drive the real stack.
+// lockdown, behind authentication. Serve serves it; a test can serve it on
+// its own listener and drive the real stack, giving the listener an identity
+// with FixedCallerContext.
 //
 // readOnlyMiddleware sits INSIDE auth: an unauthenticated caller gets 401 and
 // learns nothing, rather than 403 and learns this machine is managed and
-// locked.
+// locked. The route table (routes.go) is innermost: what the lockdown lets
+// through is still checked against the caller's rights.
 func (s *Server) Handler() http.Handler {
-	return s.authMiddleware(s.readOnlyMiddleware(s.mux))
+	return s.authMiddleware(s.readOnlyMiddleware(s.routeMiddleware(s.mux)))
 }
 
-// Start starts the HTTP server
-func (s *Server) Start() error {
-	log.Printf("Starting API server on %s", s.addr)
-	return http.ListenAndServe(s.addr, s.Handler())
+// Serve answers the local API on ln, the named pipe ListenPipe opened, until
+// ln is closed.
+//
+// One request per connection (keep-alives off): the service reads the caller
+// from the connection, and a connection that carried a second request would
+// carry it under the first one's identity check. The header timeout bounds a
+// client that connects and never writes, which would otherwise hold a pipe
+// instance and a goroutine for ever.
+func (s *Server) Serve(ln net.Listener) error {
+	srv := &http.Server{
+		Handler:           s.Handler(),
+		ConnContext:       connContext,
+		ReadHeaderTimeout: 10 * time.Second,
+		ErrorLog:          log.New(log.Writer(), "[API] ", 0),
+	}
+	srv.SetKeepAlivesEnabled(false)
+	log.Printf("Local API serving on %s", ln.Addr())
+	err := srv.Serve(ln)
+	if errors.Is(err, http.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -193,10 +228,26 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate request
+	// The console sends no backup id any more (GUI audit 3.6, OPQ 3.4): this
+	// machine's name keys a manual run here, and in data path mode the grant
+	// names the ids PBS sees.
 	if req.BackupID == "" {
-		s.writeError(w, "backup_id is required", http.StatusBadRequest)
-		return
+		req.BackupID, _ = os.Hostname()
+	}
+
+	// ASK BEFORE ANSWERING (V4-RUN-AUDIT 1.3a, GUI audit S9): the local gate
+	// and the server's handshake run before this request is answered, so a
+	// refusal comes back as this call's error, coded, and no run is shown
+	// that never started. The run itself stays asynchronous.
+	requestID := ""
+	starter, twoStep := s.app.(manualBackupStarter)
+	if twoStep {
+		rid, err := starter.PrepareManualBackup(req.BackupType, req.BackupDirs)
+		if err != nil {
+			s.writeError(w, err.Error(), statusOf(err, http.StatusConflict))
+			return
+		}
+		requestID = rid
 	}
 
 	// Start backup asynchronously (don't block HTTP request).
@@ -241,15 +292,14 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 			compression = "fastest"
 		}
 
-		err := s.app.StartBackup(
-			req.BackupType,
-			req.BackupDirs,
-			req.DiskTargets,
-			req.ExcludeList,
-			req.BackupID,
-			req.UseVSS,
-			compression,
-		)
+		var err error
+		if twoStep {
+			err = starter.RunManualBackup(requestID, req.BackupType, req.BackupDirs, req.DiskTargets,
+				req.ExcludeList, req.BackupID, req.UseVSS, compression)
+		} else {
+			err = s.app.StartBackup(req.BackupType, req.BackupDirs, req.DiskTargets, req.ExcludeList,
+				req.BackupID, req.UseVSS, compression)
+		}
 
 		// Complete() is idempotent, so this is a safety net rather than a
 		// second writer: if the engine's OnComplete callback fired, this is
@@ -319,6 +369,70 @@ func (s *Server) handleJobs(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, JobsResponse{Jobs: jobs}, http.StatusOK)
 }
 
+// writeJobError answers a job write's failure. A coded error ([NB-xxxx]) is
+// the person's mistake or a refusal, worded for the console, and travels
+// alone (localizeMessage translates it); anything else is the service's own
+// failure.
+func (s *Server) writeJobError(w http.ResponseWriter, what string, err error) {
+	if strings.Contains(err.Error(), "[NB-") {
+		s.writeError(w, err.Error(), statusOf(err, http.StatusBadRequest))
+		return
+	}
+	s.writeError(w, fmt.Sprintf("%s: %v", what, err), statusOf(err, http.StatusInternalServerError))
+}
+
+// jobRunner is the optional half of BackupHandler behind the console's job
+// list (docs/V4-GUI-AUDIT.md 3.7): the organization's jobs, read-only, and
+// Back up now on any job. A handler without it answers 501.
+type jobRunner interface {
+	ManagedJobViews() []ManagedJobView
+	RunJobNow(id string) error
+}
+
+// handleManagedJobs is GET /jobs/managed. Not on the lockdown allowlist: the
+// locked status page does not list jobs.
+func (s *Server) handleManagedJobs(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		s.writeError(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	jr, ok := s.app.(jobRunner)
+	if !ok {
+		s.writeError(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	jobs := jr.ManagedJobViews()
+	if jobs == nil {
+		jobs = []ManagedJobView{}
+	}
+	s.writeJSON(w, ManagedJobsResponse{Jobs: jobs}, http.StatusOK)
+}
+
+// handleJobRun is POST /jobs/run/{id}: back this job up now. The answer is
+// whether the run may start (the handshake on an enrolled machine); the run
+// itself shows in /runs/active.
+func (s *Server) handleJobRun(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		s.writeError(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	id, ok := pathID(r, "/jobs/run/")
+	if !ok {
+		s.writeError(w, "Job ID required", http.StatusBadRequest)
+		return
+	}
+	jr, ok := s.app.(jobRunner)
+	if !ok {
+		s.writeError(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	if err := jr.RunJobNow(id); err != nil {
+		s.writeJobError(w, "Failed to start the job", err)
+		return
+	}
+	s.writeJSON(w, map[string]interface{}{"success": true}, http.StatusOK)
+}
+
 func (s *Server) handleJobCreate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		s.writeError(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -332,7 +446,7 @@ func (s *Server) handleJobCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.app.SaveScheduledJobFromMap(job); err != nil {
-		s.writeError(w, fmt.Sprintf("Failed to create job: %v", err), http.StatusInternalServerError)
+		s.writeJobError(w, "Failed to create job", err)
 		return
 	}
 
@@ -356,7 +470,7 @@ func (s *Server) handleJobUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.app.UpdateScheduledJobFromMap(job); err != nil {
-		s.writeError(w, fmt.Sprintf("Failed to update job: %v", err), http.StatusInternalServerError)
+		s.writeJobError(w, "Failed to update job", err)
 		return
 	}
 
@@ -380,7 +494,7 @@ func (s *Server) handleJobDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.app.DeleteScheduledJobFromMap(jobID); err != nil {
-		s.writeError(w, fmt.Sprintf("Failed to delete job: %v", err), http.StatusInternalServerError)
+		s.writeJobError(w, "Failed to delete job", err)
 		return
 	}
 

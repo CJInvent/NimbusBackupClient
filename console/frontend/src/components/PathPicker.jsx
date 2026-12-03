@@ -60,7 +60,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
 
   const freeOk = !listing || !needBytes || needBytes <= (listing.free_bytes || 0)
 
-  const confirm = () => {
+  const choose = () => {
     if (!listing) return
     if (mode === 'save') {
       const name = (fileName || '').trim()
@@ -94,7 +94,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
   }
 
   return (
-    <div className="nc-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}>
+    <div className="nc-modal-backdrop" onClick={(e) =>{ if (e.target === e.currentTarget) onCancel() }}>
       <div className="nc-modal">
         <div className="nc-modal-head">
           {mode === 'save' ? t('pickerSaveTitle') : t('pickerFolderTitle')}
@@ -111,7 +111,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
                 onClick={() => load(d.path)}
                 title={d.ready ? `${fmt(d.free_bytes)} ${t('pickerFree')}` : t('pickerNotReady')}
               >
-                <span className="nc-drive-name">💽 {d.path}{d.label ? ` (${d.label})` : ''}</span>
+                <span className="nc-drive-name">{d.path}{d.label ? ` (${d.label})` : ''}</span>
                 {d.ready && <span className="nc-drive-space">{fmt(d.free_bytes)} {t('pickerFree')}</span>}
               </button>
             ))}
@@ -120,7 +120,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
           {/* Folder pane */}
           <div className="nc-picker-main">
             <div className="nc-picker-path">
-              <button className="btn" disabled={!listing || !listing.parent} onClick={() => load(listing.parent)}>⬆ {t('pickerUp')}</button>
+              <button className="btn" disabled={!listing || !listing.parent} onClick={() => load(listing.parent)}>{t('pickerUp')}</button>
               <input
                 type="text"
                 className="mono"
@@ -129,7 +129,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
                 onKeyDown={(e) => { if (e.key === 'Enter') load(e.currentTarget.value) }}
                 spellCheck={false}
               />
-              <button className="btn" onClick={() => setShowNewFolder(v => !v)}>➕ {t('pickerNewFolder')}</button>
+              <button className="btn" onClick={() => setShowNewFolder(v => !v)}>{t('pickerNewFolder')}</button>
             </div>
 
             {showNewFolder && (
@@ -153,7 +153,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
               )}
               {!busy && listing && (listing.folders || []).map(f => (
                 <div key={f.path} className="nc-picker-row" onDoubleClick={() => load(f.path)} onClick={() => load(f.path)}>
-                  📁 <span>{f.name}</span>
+                   <span>{f.name}</span>
                 </div>
               ))}
             </div>
@@ -165,7 +165,7 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
                   type="text"
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') confirm() }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') choose() }}
                   spellCheck={false}
                 />
               </div>
@@ -183,14 +183,14 @@ export default function PathPicker({ mode = 'folder', initialPath = '', defaultF
           </div>
         )}
 
-        {error && <div className="nc-picker-error">❌ {error}</div>}
+        {error && <div className="nc-picker-error">{error}</div>}
 
         <div className="nc-modal-foot">
           <button className="btn" onClick={onCancel}>{t('cancel')}</button>
           <button
             className="btn btn-primary"
             disabled={!listing || !freeOk || listing.writable === false}
-            onClick={confirm}
+            onClick={choose}
           >
             {mode === 'save' ? t('pickerSave') : t('pickerChoose')}
           </button>

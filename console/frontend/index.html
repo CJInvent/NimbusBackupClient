@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nimbus Backup - RDEM Systems</title>
+    <title>Nimbus Backup</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         /* Neutral fallback background — index.css (theme tokens) takes over
@@ -28,6 +28,11 @@
                 }
                 var size = localStorage.getItem('nimbus.fontsize');
                 document.documentElement.setAttribute('data-fontsize', size || 'small');
+                // The font choice (V4-GUI-AUDIT 4.10), before the first paint
+                // so an Easy-read reader never sees a flash of the default.
+                if (localStorage.getItem('nimbus.font') === 'easyread') {
+                    document.documentElement.setAttribute('data-font', 'easyread');
+                }
             } catch (e) { /* localStorage unavailable — defaults apply */ }
         })();
     </script>

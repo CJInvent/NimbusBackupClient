@@ -127,6 +127,10 @@ type Agent struct {
 	// machine the same way a suspension does.
 	OnOrgSuspended func(suspended bool)
 
+	// OnBranding receives the organization's name and the MSP's branding on
+	// every successful check-in (an empty name and nil from an older server).
+	OnBranding func(orgName string, b *Branding)
+
 	// OnUpdate receives the check-in's `update` and `agent_line` every cycle
 	// (both nil from an older server; update nil when there is nothing to
 	// install). Self-update and the line check live behind it.
@@ -221,6 +225,24 @@ func (a *Agent) CurrentPolicy() Policy {
 		}
 	}
 	return p
+}
+
+// ReceivedPolicy is the policy in force and whether the server has delivered
+// one at all (in this process, and not expired under PolicyMaxAge). A
+// setting the organization owns applies only when this says so; before it,
+// the machine's own configuration stands.
+func (a *Agent) ReceivedPolicy() (Policy, bool) {
+	p, ok := a.policy.Load().(Policy)
+	if !ok {
+		return Policy{}, false
+	}
+	if a.PolicyMaxAge > 0 {
+		at, ok := a.policyAt.Load().(time.Time)
+		if !ok || time.Since(at) > a.PolicyMaxAge {
+			return Policy{}, false
+		}
+	}
+	return p, true
 }
 
 // backupKeyBox wraps the advertisement so a stored nil pointer is
@@ -396,6 +418,9 @@ func (a *Agent) CheckinNow() {
 	// server sent with it, not the previous cycle's.
 	if a.OnOrgSuspended != nil {
 		a.OnOrgSuspended(resp.OrgSuspended)
+	}
+	if a.OnBranding != nil {
+		a.OnBranding(resp.OrganizationName, resp.Branding)
 	}
 	if a.OnUpdate != nil {
 		a.OnUpdate(resp.Update, resp.AgentLine)

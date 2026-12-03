@@ -1,7 +1,7 @@
 import { ListVolumePartitions, ListVolumeFiles, LastVolumeListTruncated, ListVolumeDirectory } from '../../lib/bindings'
 
 // Browsing a disk image: its partitions, then one partition's folders.
-export default function makeImageActions(r, { showStatus, t }) {
+export default function makeImageActions(r, { notify, t }) {
   // Step 1: list the disk's partitions. We do NOT auto-open one — picking for
   // the user dropped them inside the WinRE recovery volume, which looked like
   // a bug because it was one.
@@ -13,21 +13,20 @@ export default function makeImageActions(r, { showStatus, t }) {
     r.setSnapshotEntries([])
     r.setSelectedPaths(new Set())
     r.setImageDisk(null)
-    showStatus(`💿 ${t('volumeReadingParts')}`, 'info')
+    notify.progress(t('volumeReadingParts'))
     try {
       const parts = await ListVolumePartitions(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         disk
       )
       r.setImagePartitions({ disk, rows: parts || [] })
-      showStatus(`✅ ${(parts || []).length} ${t('volumePartsFound')}`, 'success')
+      notify.ok(`${(parts || []).length} ${t('volumePartsFound')}`)
     } catch (err) {
-      const msg = '❌ ' + (err && err.message ? err.message : String(err))
-      showStatus(msg, 'error')
-      try { window.alert(msg) } catch (e) { /* no-op */ }
+      const msg = (err && err.message ? err.message : String(err))
+      notify.error(msg)
     } finally {
       r.setLoadingParts(false)
     }
@@ -36,16 +35,15 @@ export default function makeImageActions(r, { showStatus, t }) {
   // Step 2: open the partition the user chose.
   const handleBrowseImageDisk = async (disk, partIndex, forceRefresh = false) => {
     if (!r.selectedSnapshot) {
-      showStatus('❌ ' + t('errNoSnapshotSelected'), 'error')
+      notify.error(t('errNoSnapshotSelected'))
       return
     }
     if (!ListVolumeFiles) {
       // The Go binding isn't present — surface it unmistakably rather than
       // silently doing nothing (this is what "the button does nothing" looked
       // like: an early return with no feedback).
-      const msg = '❌ ' + (t('volumeBindingMissing') || 'Image browsing is unavailable in this build (backend method not found).')
-      showStatus(msg, 'error')
-      try { window.alert(msg) } catch (e) { /* no-op */ }
+      const msg = t('volumeBindingMissing')
+      notify.error(msg)
       return
     }
     r.setSnapshotEntries([])
@@ -54,11 +52,11 @@ export default function makeImageActions(r, { showStatus, t }) {
     r.setImageDisk(null)
     r.setImageTruncated(false)
     r.setBrowsingImage(true)
-    showStatus(`💿 ${t('volumeReadingTree')}`, 'info')
+    notify.progress(t('volumeReadingTree'))
     try {
       const res = await ListVolumeFiles(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         disk,
@@ -77,14 +75,13 @@ export default function makeImageActions(r, { showStatus, t }) {
       if (entries.length === 0) {
         // Succeeded but empty — say so explicitly instead of snapping back to
         // the disk list, which reads as "nothing happened".
-        showStatus('⚠️ ' + (t('volumeEmptyTree') || 'No files found on this partition.'), 'info')
+        notify.progress(t('volumeEmptyTree'))
       } else {
-        showStatus(`✅ ${entries.length} ${t('entriesLoaded')}`, 'success')
+        notify.ok(`${entries.length} ${t('entriesLoaded')}`)
       }
     } catch (err) {
-      const msg = '❌ ' + (err && err.message ? err.message : String(err))
-      showStatus(msg, 'error')
-      try { window.alert(msg) } catch (e) { /* no-op */ }
+      const msg = (err && err.message ? err.message : String(err))
+      notify.error(msg)
     } finally {
       r.setBrowsingImage(false)
     }
@@ -97,8 +94,8 @@ export default function makeImageActions(r, { showStatus, t }) {
     if (!ListVolumeDirectory || !r.selectedSnapshot || !r.imageDisk) return
     try {
       const rows = await ListVolumeDirectory(
-        r.restorePBSID || '',
-        r.selectedSnapshot.backup_id || r.restoreBackupId,
+        '',
+        r.selectedSnapshot.backup_id,
         r.selectedSnapshot.id,
         r.selectedSnapshot.backup_type || 'vm',
         r.imageDisk,
@@ -108,7 +105,7 @@ export default function makeImageActions(r, { showStatus, t }) {
       r.setSnapshotEntries(rows || [])
       r.setImageCwd(dir)
     } catch (err) {
-      showStatus('❌ ' + (err && err.message ? err.message : String(err)), 'error')
+      notify.error((err && err.message ? err.message : String(err)))
     }
   }
 

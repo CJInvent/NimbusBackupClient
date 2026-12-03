@@ -34,6 +34,10 @@ type SnapshotInfo struct {
 	BackupTime time.Time
 	Size       int64
 	Files      []string
+	// Source is what the backup is of, when the service knows: a directory
+	// as its job named it, or "machine" for a whole-disk image (from the
+	// browse grant in data path mode; GUI audit S10). Empty otherwise.
+	Source string
 }
 
 // SnapshotEntry is a single file or directory inside a snapshot, suitable for

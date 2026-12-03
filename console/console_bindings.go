@@ -10,13 +10,21 @@ import (
 	stdruntime "runtime"
 	"time"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // ---- this console and this machine -----------------------------------------
 
 // GetVersion is the console's own build stamp.
 func (c *Console) GetVersion() string { return appVersion }
+
+// GetBuild is the commit the console was built from, or "" for a local build.
+func (c *Console) GetBuild() string {
+	if len(appBuild) > 7 {
+		return appBuild[:7]
+	}
+	return appBuild
+}
 
 // GetSystemInfo is what the screens know about the machine before anything
 // else loads: the hostname (GET /status), whether the service answered, and
@@ -278,6 +286,32 @@ func (c *Console) UpdateScheduledJob(job api.ScheduledJob) error {
 		return err
 	}
 	return svc.UpdateJob(job)
+}
+
+// SaveBackupSettings saves this computer's own backup settings (standalone
+// only; the service refuses on an enrolled machine with NB-1018).
+func (c *Console) SaveBackupSettings(settings map[string]any) error {
+	svc, err := c.service()
+	if err != nil {
+		return err
+	}
+	return svc.SaveBackupSettings(settings)
+}
+
+// GetManagedJobs is the organization's jobs on this machine, read-only
+// (GET /jobs/managed).
+func (c *Console) GetManagedJobs() ([]api.ManagedJobView, error) {
+	return c.api.GetManagedJobs()
+}
+
+// RunJobNow backs a job up now, the organization's or a local one. The error
+// is why it may not start: the service's handshake answer, coded.
+func (c *Console) RunJobNow(jobID string) error {
+	svc, err := c.service()
+	if err != nil {
+		return err
+	}
+	return svc.RunJob(jobID)
 }
 
 // DeleteScheduledJob deletes a local job.

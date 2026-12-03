@@ -34,7 +34,7 @@ const idleStats = () => ({
 // Three seconds: fast enough that the Start button still feels immediate
 // once events are gone, slow enough to be nothing on a machine that is busy
 // reading a disk.
-export default function useBackupRun(showStatus, setJobHistory) {
+export default function useBackupRun(notify, setJobHistory, t) {
   const [progress, setProgress] = useState(0)
   const [backupPhase, setBackupPhase] = useState('')   // current engine phase, shown once in the card
   const [backupStats, setBackupStats] = useState(idleStats())
@@ -63,7 +63,8 @@ export default function useBackupRun(showStatus, setJobHistory) {
               setBackupPhase('')
               setProgress(done.success ? 100 : 0)
               setBackupStats({ startTime: null, lastUpdate: null, lastPercent: 0, speed: 0, eta: null, bytesDone: 0, bytesTotal: 0, newChunks: 0, reusedChunks: 0, failedChunks: 0, currentDir: '' })
-              showStatus(done.success ? '✅ ' + (done.message || 'Backup complete') : '❌ ' + (done.error || done.message || 'Backup failed'), done.success ? 'success' : 'error')
+              if (done.success) notify.ok(done.message || t('runSucceeded'))
+              else notify.error(done.error || done.message || t('runFailed'))
               // Job history is NOT appended here. The service's run
               // registry is the history (lib/history.js), and the history
               // poll reads it -- appending locally as well double-counted
@@ -102,13 +103,17 @@ export default function useBackupRun(showStatus, setJobHistory) {
       const elapsed = Math.max(0, (serverNow - startTime) / 1000)
       const done = run.bytes_done || 0
       const total = run.bytes_total || 0
-      const byteRate = elapsed > 3 && done > 0 ? done / elapsed : 0
-      // Padded x1.15 and rendered as ">=", same as the event path: the whole
-      // disk must be READ however much of it is reused, so an estimate that
-      // errs should err high.
-      const eta = byteRate > 0 && total > done
-        ? Math.round(((total - done) / byteRate) * 1.15)
-        : null
+      // The service's sampler measures the read rate and the ETA (the same
+      // numbers the portal shows: docs/V4-RUN-TELEMETRY.md §6.1 item 8).
+      // The average below is only a fallback for a service too old to send
+      // them; a missing ETA stays missing rather than becoming a guess.
+      const measured = typeof run.read_bps === 'number'
+      const byteRate = measured
+        ? run.read_bps
+        : (elapsed > 3 && done > 0 ? done / elapsed : 0)
+      const eta = measured
+        ? (typeof run.eta_seconds === 'number' ? run.eta_seconds : null)
+        : (byteRate > 0 && total > done ? Math.round(((total - done) / byteRate) * 1.15) : null)
 
       setBackupStats(prev => ({
         ...prev,

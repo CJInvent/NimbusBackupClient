@@ -21,12 +21,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"controlplane"
 	"security"
 
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
+	"nimbusbackup/gui/api"
 )
 
 // snapshotLabel renders a snapshot for the audit trail in the shape PBS names
@@ -138,8 +140,12 @@ func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return ListSnapshotsInline(cfg.BaseURL, cfg.AuthID, cfg.Secret,
+		snaps, err := ListSnapshotsInline(cfg.BaseURL, cfg.AuthID, cfg.Secret,
 			cfg.Datastore, cfg.Namespace, cfg.CertFingerprint, p.BackupID, cfg.DataPath)
+		if err != nil || p.BackupID != "" {
+			return snaps, err
+		}
+		return a.thisComputersSnapshots(snaps, cfg.DataPath != nil), nil
 
 	case api.RestoreOpContents:
 		p, err := decodeParams[api.ListContentsParams](op, raw)
@@ -300,6 +306,7 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 			CertFingerprint: cfg.CertFingerprint,
 			DataPath:        cfg.DataPath,
 			HostPrefix:      p.HostPrefix,
+			Only:            a.thisComputersFilter(p.HostPrefix, cfg.DataPath != nil),
 			Query:           p.Query,
 			Mode:            api.SearchMatchMode(p.Mode),
 			From:            from,
@@ -362,4 +369,73 @@ func (a *App) RestoreControl(op string, _ json.RawMessage) error {
 		return nil
 	}
 	return fmt.Errorf("restore control %q is declared but not implemented", op)
+}
+
+// thisComputersSnapshots is "Backups of this computer" (GUI audit 3.9, S10),
+// the answer to a snapshots query that names no backup-id.
+//
+// Through the data path the listing is already this machine's alone (the
+// browse grant's namespace), and the grant said what each group is, so each
+// snapshot carries its source. Direct to PBS a datastore may hold other
+// computers: only this computer's groups are kept, the ids it backs up
+// under (its name, a configured id, its local jobs' ids), each whole or as
+// the first part of a split group (ID_...).
+func (a *App) thisComputersSnapshots(snaps []api.SnapshotInfo, viaDatapath bool) []api.SnapshotInfo {
+	if viaDatapath {
+		for i := range snaps {
+			snaps[i].Source = browseSourceOf(snaps[i].BackupID)
+		}
+		return snaps
+	}
+	mine := a.thisComputersFilter("", false)
+	out := snaps[:0]
+	for _, sn := range snaps {
+		if mine(sn.BackupID) {
+			out = append(out, sn)
+		}
+	}
+	return out
+}
+
+// thisComputersFilter accepts this computer's backup-ids in direct mode when
+// a search names no prefix; nil (everything) through the data path, whose
+// listing is this machine's alone, or when a prefix was named.
+func (a *App) thisComputersFilter(prefix string, viaDatapath bool) func(string) bool {
+	if prefix != "" || viaDatapath {
+		return nil
+	}
+	ids := a.thisComputersBackupIDs()
+	return func(backupID string) bool {
+		for _, id := range ids {
+			if backupID == id || strings.HasPrefix(backupID, id+"_") {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// thisComputersBackupIDs is every backup-id this computer writes under in
+// direct mode, de-duplicated.
+func (a *App) thisComputersBackupIDs() []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if id = strings.TrimSpace(id); id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if h, err := os.Hostname(); err == nil {
+		add(h)
+	}
+	if a.config != nil {
+		add(a.config.BackupID)
+	}
+	if jobs, err := a.GetScheduledJobs(); err == nil {
+		for _, j := range jobs {
+			add(j.BackupID)
+		}
+	}
+	return ids
 }

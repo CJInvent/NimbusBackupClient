@@ -16,7 +16,7 @@ export default function RestoreDestination({ r }) {
             style={{flex: 1}}
           />
           <button className="btn" onClick={r.handleBrowseRestoreDest} type="button">
-            📁 {t('browse')}
+             {t('browse')}
           </button>
         </div>
       </div>
@@ -26,11 +26,11 @@ export default function RestoreDestination({ r }) {
           checked={r.restoreKeepTree}
           onChange={(e) => r.setRestoreKeepTree(e.target.checked)}
         />
-        {t('keepTreeLabel') || 'Conserver l\'arborescence d\'origine'}
+        {t('keepTreeLabel')}
         <span style={{fontSize: '12px', color: 'var(--nc-text-dim)'}}>
           {r.restoreKeepTree
-            ? (t('keepTreeOnHint') || '(dest/Users/alice/doc.txt)')
-            : (t('keepTreeOffHint') || '(dest/doc.txt — recommandé pour un fichier seul)')}
+            ? t('keepTreeOnHint')
+            : t('keepTreeOffHint')}
         </span>
       </label>
     </>

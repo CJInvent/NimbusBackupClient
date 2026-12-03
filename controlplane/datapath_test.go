@@ -124,6 +124,20 @@ func TestBrowseRequestSendsNoSnapshot(t *testing.T) {
 	}
 }
 
+// A browse grant arrives with what each group is, beside it (GUI audit S10).
+func TestBrowseGrantCarriesItsSources(t *testing.T) {
+	d := newDPServer(t, map[string]func(http.ResponseWriter){
+		"/api/agent/v1/restore-request": func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"grant":` + strings.Replace(testGrant, `"backup"`, `"restore"`, 1) +
+				`,"sources":[{"source":"machine","id":"gabcdefghijklmnop"},{"source":"C:\\Data","id":"gabcdefghijklmnop-1"}]}`))
+		},
+	})
+	g, err := d.client().RequestRestore(RestoreRequest{RestoreUUID: "7f0c6f9e-1111-4222-8333-444455556666"})
+	if err != nil || len(g.Sources) != 2 || g.Sources[1].Source != `C:\Data` || g.Sources[0].ID != "gabcdefghijklmnop" {
+		t.Fatalf("%v %+v", err, g)
+	}
+}
+
 func TestDatapathCertSendsTheCSR(t *testing.T) {
 	d := newDPServer(t, map[string]func(http.ResponseWriter){
 		"/api/agent/v1/datapath-cert": func(w http.ResponseWriter) {

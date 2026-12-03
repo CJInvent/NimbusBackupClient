@@ -9,8 +9,6 @@ import (
 
 	"pbscommon"
 	"security"
-
-	"github.com/tizbac/proxmoxbackupclient_go/gui/api"
 )
 
 type Config struct {
@@ -116,21 +114,16 @@ func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
 	return os.Rename(tmpName, path)
 }
 
-// getAPITokenPath is the shared local-API auth token file (H-01). The path is
-// api.TokenPath, the one definition the console resolves too; the directory is
-// created here, by the service, before anything writes into it.
-func getAPITokenPath() string {
-	// The error is not lost: writing the token into a directory that could
-	// not be created fails, and that failure is api.EnsureToken's to report.
-	_, _ = getConfigDir()
-	return api.TokenPath()
-}
-
-// getConfigDir returns the application's data directory, creating it if needed.
-// Where it is, is api.DataDir. Used as the parent for config.json, the restore
-// cache, and any other persistent state.
+// getConfigDir returns the application's data directory, creating it if needed:
+// C:\ProgramData\NimbusBackup on Windows, ~/.proxmox-backup-guardian
+// elsewhere. Used as the parent for config.json, the restore cache, and any
+// other persistent state.
+//
+// (It was api.DataDir while the console read the API token from this
+// directory. The token went with V4-LOCAL-API P1, and the service is the only
+// program that looks here again.)
 func getConfigDir() (string, error) {
-	configDir, err := api.DataDir()
+	configDir, err := dataDir()
 	if err != nil {
 		return "", err
 	}
@@ -139,6 +132,22 @@ func getConfigDir() (string, error) {
 		return "", err
 	}
 	return configDir, nil
+}
+
+// dataDir names the data directory without creating it.
+func dataDir() (string, error) {
+	if programData := os.Getenv("ProgramData"); programData != "" {
+		return filepath.Join(programData, "NimbusBackup"), nil
+	}
+	if systemDrive := os.Getenv("SystemDrive"); systemDrive != "" {
+		// ProgramData unset (it has been seen in service contexts).
+		return filepath.Join(systemDrive, "ProgramData", "NimbusBackup"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".proxmox-backup-guardian"), nil
 }
 
 func getConfigPath() (string, error) {
@@ -281,7 +290,7 @@ func (c *Config) Validate() error {
 		return errors.New(errAuthIDRequired)
 	}
 	if err := security.ValidateAuthID(c.AuthID); err != nil {
-		return fmt.Errorf("authentication ID invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidAuthID, err)
 	}
 
 	// Validate Secret (non-empty check)
@@ -294,27 +303,27 @@ func (c *Config) Validate() error {
 		return errors.New(errDatastoreRequired)
 	}
 	if err := security.ValidateDatastore(c.Datastore); err != nil {
-		return fmt.Errorf("datastore invalide: %w", err)
+		return fmt.Errorf("%s :: %w", errInvalidDatastore, err)
 	}
 
 	// Validate BackupID if present
 	if c.BackupID != "" {
 		if err := security.ValidateBackupID(c.BackupID); err != nil {
-			return fmt.Errorf("backup ID invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidBackupID, err)
 		}
 	}
 
 	// Validate Certificate Fingerprint if present
 	if c.CertFingerprint != "" {
 		if err := security.ValidateFingerprint(c.CertFingerprint); err != nil {
-			return fmt.Errorf("empreinte certificat invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidFingerprint, err)
 		}
 	}
 
 	// Validate BackupDir if present
 	if c.BackupDir != "" {
 		if err := security.ValidatePath(c.BackupDir); err != nil {
-			return fmt.Errorf("chemin de backup invalide: %w", err)
+			return fmt.Errorf("%s :: %w", errInvalidBackupDir, err)
 		}
 	}
 
@@ -368,7 +377,7 @@ func (c *Config) GetPBSServer(id string) (*PBSServer, error) {
 	// Get server by ID
 	pbs, exists := c.PBSServers[id]
 	if !exists {
-		return nil, fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return nil, fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	return pbs, nil
@@ -406,7 +415,7 @@ func (c *Config) UpdatePBSServer(pbs *PBSServer) error {
 	}
 
 	if _, exists := c.PBSServers[pbs.ID]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", pbs.ID)
+		return fmt.Errorf("%s :: %s", errServerNotFound, pbs.ID)
 	}
 
 	c.PBSServers[pbs.ID] = pbs
@@ -416,7 +425,7 @@ func (c *Config) UpdatePBSServer(pbs *PBSServer) error {
 // DeletePBSServer removes a PBS server from the configuration
 func (c *Config) DeletePBSServer(id string) error {
 	if _, exists := c.PBSServers[id]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	delete(c.PBSServers, id)
@@ -449,7 +458,7 @@ func (c *Config) ListPBSServers() []*PBSServer {
 // SetDefaultPBS sets the default PBS server ID
 func (c *Config) SetDefaultPBS(id string) error {
 	if _, exists := c.PBSServers[id]; !exists {
-		return fmt.Errorf("serveur PBS '%s' introuvable", id)
+		return fmt.Errorf("%s :: %s", errServerNotFound, id)
 	}
 
 	c.DefaultPBSID = id
