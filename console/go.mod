@@ -4,9 +4,9 @@ go 1.27.0
 
 require (
 	github.com/getlantern/systray v1.2.2
-	nimbusbackup/gui/api v0.0.0
 	github.com/wailsapp/wails/v2 v2.17.1
 	golang.org/x/sys v0.50.0
+	nimbusbackup/gui/api v0.0.0
 )
 
 require (
