@@ -19,6 +19,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -203,4 +204,43 @@ func flipLastByte(sealed string) string {
 	}
 	raw[len(raw)-1] ^= 0xFF
 	return secretPrefixV1 + base64.StdEncoding.EncodeToString(raw)
+}
+
+// P5: master.key is readable by SYSTEM and Administrators and nobody else
+// (a standard user's group, Users and INTERACTIVE, gets no entry), both when
+// the key is created and when an older install's key is loaded again.
+func TestMasterKeyFileHasTheNarrowACL(t *testing.T) {
+	isolateConfigDir(t)
+	if _, _, err := getDEK(); err != nil {
+		t.Fatalf("getDEK: %v", err)
+	}
+	path, _ := masterKeyPath()
+	assertNarrowACL(t, path)
+
+	// An older install: widen it, drop the cache, load again.
+	if out, err := exec.Command("icacls", path, "/grant", "*S-1-5-4:R", "/grant", "*S-1-5-32-545:R").CombinedOutput(); err != nil {
+		t.Fatalf("icacls grant: %v %s", err, out)
+	}
+	resetDEKCache()
+	if _, _, err := getDEK(); err != nil {
+		t.Fatalf("getDEK after widening: %v", err)
+	}
+	assertNarrowACL(t, path)
+}
+
+func assertNarrowACL(t *testing.T, path string) {
+	t.Helper()
+	out, err := exec.Command("icacls", path).CombinedOutput()
+	if err != nil {
+		t.Fatalf("icacls %s: %v %s", path, err, out)
+	}
+	text := string(out)
+	for _, bad := range []string{"INTERACTIVE", "BUILTIN\\Users", "Everyone", "Authenticated Users"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("%s still grants %s:\n%s", path, bad, text)
+		}
+	}
+	if !strings.Contains(text, "NT AUTHORITY\\SYSTEM") || !strings.Contains(text, "BUILTIN\\Administrators") {
+		t.Errorf("%s lost SYSTEM or Administrators:\n%s", path, text)
+	}
 }
