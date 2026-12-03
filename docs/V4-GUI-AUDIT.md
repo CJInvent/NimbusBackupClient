@@ -1,9 +1,9 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-03).** S1 and S2 are built and merged; S3 to S12 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S12 as built").
-S12's Windows tray check (W1) is still to run on the bed (ledger rows T-*).
-S13 is specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-03).** S1 and S2 are built and merged; S3 to S13 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S13 as built").
+S13 is built ("S13 as built"). The Windows tray check and Appendix D's five
+facts need the bed (ledger). Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -1132,6 +1132,25 @@ security warnings.
 * **Not proven yet (needs Windows).** The tray's status line in flight, at
   idle, with a storage fault and with the service stopped; the brand's name
   on a managed machine; the language switch. These are ledger rows on W1.
+
+**S13 as built (2026-12-03).** Appendix C, read and settled.
+
+| File | Done |
+|---|---|
+| `MULTI_PBS_GUIDE.md`, `MULTI_PBS_USER_GUIDE.md` | Removed. French guides to a feature the console no longer exposes; vendor links; nothing in them that `ARCHITECTURE.md` or the server docs lack. |
+| `README.fr.md` | Removed. It described multi-server selection and disabled options that no longer exist and was not maintained in parity; `README.md` is the reference. |
+| `RELEASE_NOTES.md` | Removed. A fork status page (standalone `.exe`, multi-PBS); `CHANGELOG.md` and the release's "Changes since" carry history. |
+| `MSI_BUILD_GUIDE.md` | Refreshed: current paths, the machine-backup section replaced by what the MSI contains, an example version. |
+| `MSI_UNINSTALL_TEST.md` | Rewritten in English against `Product.wxs` (the `KEEP_CONFIG` dialog, the real data files, the silent switch). |
+| `ARCHITECTURE.md` | Added "The console's machine context and its six states"; the docs-freeze line no longer names removed guides. |
+| `CHANGELOG.md` line 104 | The stale "image backups don't yet report the real backup-time" statement is no longer in the file; nothing to edit. |
+| Link check | `scripts/check-doc-links.sh` (every relative Markdown link must resolve; run in CI with the docs). |
+
+Appendix D's five facts need the bed (W1 and W2); they are ledger rows
+`D-1` to `D-5` and are not answered here. Facts 1 and 3 are covered by
+the state tests in code (an enrolled machine renders no welcome box;
+`ListSnapshots` resolves through the machine's storage), but "proven by
+reading code" is what the appendix says is not enough.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its
