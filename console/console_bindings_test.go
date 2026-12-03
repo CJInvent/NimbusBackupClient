@@ -502,8 +502,9 @@ func TestJobWritesAreRefusedWhileLocked(t *testing.T) {
 	srv := api.NewServer(h)
 	srv.SetLockedFunc(func() bool { return true })
 	// The pipe gives the service its caller; a test server is given one.
-	ts := httptest.NewUnstartedServer(srv.Handler())
-	ts.Config.ConnContext = api.FixedCallerContext(api.Caller{UserSID: "S-1-5-21-1-2-3-1001", SessionID: 1})
+	// The pipe gives the service its caller; a test server is given one, an
+	// elevated administrator, so the lock is the only thing that refuses.
+	ts.Config.ConnContext = api.FixedCallerContext(api.Caller{UserSID: "S-1-5-21-1-2-3-500", SessionID: 1, Elevated: true, Admin: true})
 	ts.Start()
 	t.Cleanup(ts.Close)
 	c := &Console{api: api.NewClientAt(ts.URL)}
