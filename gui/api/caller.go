@@ -41,6 +41,10 @@ type Caller struct {
 	// button depends on.
 	Admin bool `json:"admin"`
 
+	// Profile is the caller's own profile folder, from the token (never the
+	// request). Scoped restore destinations are judged against it (P3).
+	Profile string `json:"-"`
+
 	// PID and Image are the client process, for the log only. Never a
 	// decision: a process can be named anything, and Windows identity is the
 	// token, not the executable.
