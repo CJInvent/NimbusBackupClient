@@ -1144,7 +1144,7 @@ security warnings.
 | `MSI_UNINSTALL_TEST.md` | Rewritten in English against `Product.wxs` (the `KEEP_CONFIG` dialog, the real data files, the silent switch). |
 | `ARCHITECTURE.md` | Added "The console's machine context and its six states"; the docs-freeze line no longer names removed guides. |
 | `CHANGELOG.md` line 104 | The stale "image backups don't yet report the real backup-time" statement is no longer in the file; nothing to edit. |
-| Link check | `scripts/check-doc-links.sh` (every relative Markdown link must resolve; run in CI with the docs). |
+| Link check | `scripts/check-doc-links.sh` (every relative Markdown link must resolve; run by hand and by the rule sweep, not yet a CI job). |
 
 Appendix D's five facts need the bed (W1 and W2); they are ledger rows
 `D-1` to `D-5` and are not answered here. Facts 1 and 3 are covered by
