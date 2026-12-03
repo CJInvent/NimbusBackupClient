@@ -99,4 +99,11 @@ const (
 	errImgCancelled    = "[NB-3429] restore cancelled"
 	errZipWrite        = "[NB-3430] the zip file could not be written"
 	errImgBusy         = "[NB-3431] another disk-image operation is already running on this computer"
+
+	// Security posture (secposture_windows.go): what the machine found about
+	// itself, shown in the console and reported with the inventory
+	// (GUI audit 3.10). The what-to-do is in each translation.
+	errPostureOldWindows = "[NB-4001] this Windows build predates the speculative-execution mitigations"
+	errPostureNoBTI      = "[NB-4002] this processor cannot mitigate branch-target speculation"
+	errPostureUpdates    = "[NB-4003] Windows Update has not succeeded recently"
 )

@@ -47,6 +47,16 @@ func jobCalendar(job ScheduledJob) (*controlplane.CalendarSchedule, error) {
 	return cal, nil
 }
 
+// jobScheduleExpr is the job's calendar event as the inventory sends it:
+// Schedule, an older job's daily time as one, or "" for a startup-only job.
+func jobScheduleExpr(job ScheduledJob) string {
+	cal, err := jobCalendar(job)
+	if err != nil || cal == nil {
+		return ""
+	}
+	return cal.Expression()
+}
+
 // nextRunFor is the job's next occurrence after now in this machine's zone
 // (RFC 3339), or "" when it has none.
 func nextRunFor(job ScheduledJob, now time.Time) string {

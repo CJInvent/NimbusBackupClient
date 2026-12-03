@@ -95,7 +95,7 @@ func (s *StorageState) Observe(devices []StorageDevice, discoveryErr error) erro
 	next.Devices = devices
 	next.Observation = StorageObservation(devices)
 	if discoveryErr != nil {
-		next.Error = "storage identity discovery failed: " + discoveryErr.Error()
+		next.Error = ErrStorageDiscovery + " :: " + discoveryErr.Error()
 	} else if next.Error == "" {
 		for _, binding := range next.Bindings {
 			if _, err := ResolveStorageBinding(binding, devices); err != nil {
@@ -120,12 +120,12 @@ func (s *StorageState) Resolve(targets []string) ([]StorageDevice, error) {
 	seen := map[string]bool{}
 	var failure error
 	if len(targets) == 0 {
-		failure = errors.New("storage targets require explicit selection")
+		failure = fmt.Errorf("%s :: storage targets require explicit selection", ErrStorageNeedsApproval)
 	}
 	for _, target := range targets {
 		b, ok := byTarget[target]
 		if !ok {
-			failure = fmt.Errorf("storage target %q requires manual binding approval", target)
+			failure = fmt.Errorf("%s :: storage target %q requires manual binding approval", ErrStorageNeedsApproval, target)
 			break
 		}
 		d, err := ResolveStorageBinding(b, s.status.Devices)
@@ -174,8 +174,8 @@ func (s *StorageState) Refuse(reason string) error {
 // ErrStorageAuthorityMoved is the error a REAL invalidation records
 // (NimbusControl docs/V4-FIRST-ENROLLMENT.md R2): approvals existed, and the
 // machine now answers to a different authority.
-const ErrStorageAuthorityMoved = "This machine was moved to a different management server; " +
-	"the approved devices from before no longer apply. Approve the devices again."
+const ErrStorageAuthorityMoved = "[NB-2033] this computer was moved to a different management server; " +
+	"the devices approved before no longer apply"
 
 // SetAuthority prevents a standalone or differently enrolled baseline from
 // becoming dashboard-authorized merely because its local revision is higher.

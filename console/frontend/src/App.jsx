@@ -149,7 +149,7 @@ function App() {
           systemInfo={app.systemInfo}
         />}
 
-        <AboutScreen active={tab === 'about'} appVersion={app.appVersion} brand={brand} />
+        <AboutScreen active={tab === 'about'} appVersion={app.appVersion} hostname={app.hostname} brand={brand} />
       </div>
     </>
   )

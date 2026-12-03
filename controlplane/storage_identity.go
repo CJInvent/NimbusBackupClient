@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -128,14 +127,14 @@ func ResolveStorageBinding(binding StorageBinding, devices []StorageDevice) (Sto
 				return zero, serialChangedError(binding.Target, approved, same[0].IdentityStrength)
 			}
 		}
-		return zero, fmt.Errorf("storage identity missing or ambiguous for target %s", binding.Target)
+		return zero, fmt.Errorf("%s :: storage identity missing or ambiguous for target %s", ErrStorageMissing, binding.Target)
 	}
 	current := matches[0]
 	if current.IdentityStrength != approved {
 		return zero, serialChangedError(binding.Target, approved, current.IdentityStrength)
 	}
 	if current.Path == "" || current.DiskID != binding.Device.DiskID || current.SizeBytes != binding.Device.SizeBytes {
-		return zero, fmt.Errorf("storage disk identity changed for target %s", binding.Target)
+		return zero, fmt.Errorf("%s :: storage disk identity changed for target %s", ErrStorageChanged, binding.Target)
 	}
 	if binding.Target == "boot" {
 		bootCount := 0
@@ -145,15 +144,15 @@ func ResolveStorageBinding(binding StorageBinding, devices []StorageDevice) (Sto
 			}
 		}
 		if bootCount != 1 || !current.Boot || !current.BootVerified {
-			return zero, errors.New("Boot Drive does not match verified Windows partition evidence")
+			return zero, fmt.Errorf("%s :: Boot Drive does not match verified Windows partition evidence", ErrStorageChanged)
 		}
 	} else if binding.Target != "device:"+binding.Device.ID {
 		// The target names the APPROVED id: a weak device found in another
 		// slot has a different current ID and is still that target.
-		return zero, errors.New("invalid storage target")
+		return zero, fmt.Errorf("%s :: invalid storage target", ErrStorageApproval)
 	}
 	if partitionEvidence(binding.Device.Partitions) != partitionEvidence(current.Partitions) {
-		return zero, fmt.Errorf("storage partition identity changed for target %s", binding.Target)
+		return zero, fmt.Errorf("%s :: storage partition identity changed for target %s", ErrStorageChanged, binding.Target)
 	}
 	return current, nil
 }
@@ -167,7 +166,7 @@ func serialChangedError(target, approved, now string) error {
 		}
 		return "reported no hardware serial"
 	}
-	return fmt.Errorf("storage identity changed for target %s (it %s when approved, now %s); approve the storage again", target, word(approved), word(now))
+	return fmt.Errorf("%s :: storage identity changed for target %s (it %s when approved, now %s); approve the storage again", ErrStorageChanged, target, word(approved), word(now))
 }
 func partitionEvidence(parts []StoragePartition) string {
 	cp := append([]StoragePartition(nil), parts...)
@@ -176,26 +175,38 @@ func partitionEvidence(parts []StoragePartition) string {
 	return string(b)
 }
 
+// The storage identity's errors, coded for the console (NimbusControl
+// docs/V4-FIRST-ENROLLMENT.md R2: the text says what happened, in the
+// window's language). The detail after " :: " stays English: it names the
+// target and the evidence, for support.
+const (
+	ErrStorageDiscovery     = "[NB-2030] this computer's disks could not be read"
+	ErrStorageNeedsApproval = "[NB-2031] a backup target has not been approved yet"
+	ErrStorageChanged       = "[NB-2032] an approved disk changed"
+	ErrStorageMissing       = "[NB-2035] an approved disk was not found"
+	ErrStorageApproval      = "[NB-2034] this approval cannot be applied"
+)
+
 // ValidateStorageApproval is shared by local and joined resolution paths.
 // Authority is checked by the caller before this data-level validation.
 func ValidateStorageApproval(approval StorageApproval, status StorageStatus) error {
 	if approval.Revision <= status.Revision {
-		return errors.New("storage approval is stale")
+		return fmt.Errorf("%s :: storage approval is stale", ErrStorageApproval)
 	}
 	if approval.Observation == "" || approval.Observation != StorageObservation(status.Devices) {
-		return errors.New("storage observation changed; review current devices")
+		return fmt.Errorf("%s :: storage observation changed; review current devices", ErrStorageApproval)
 	}
 	if len(approval.Bindings) == 0 {
-		return errors.New("select at least one storage target")
+		return fmt.Errorf("%s :: select at least one storage target", ErrStorageApproval)
 	}
 	seen := map[string]bool{}
 	for _, b := range approval.Bindings {
 		if seen[b.Target] {
-			return errors.New("duplicate storage target")
+			return fmt.Errorf("%s :: duplicate storage target", ErrStorageApproval)
 		}
 		seen[b.Target] = true
 		if strings.TrimSpace(b.Target) != b.Target {
-			return errors.New("invalid storage target")
+			return fmt.Errorf("%s :: invalid storage target", ErrStorageApproval)
 		}
 		if _, err := ResolveStorageBinding(b, status.Devices); err != nil {
 			return err
@@ -207,13 +218,13 @@ func ValidateStorageApproval(approval StorageApproval, status StorageStatus) err
 // Missing, overlapping or repeated partition evidence is not approvable.
 func validateStorageDevice(d StorageDevice) error {
 	if !strings.HasPrefix(d.ID, "v1:") || len(d.ID) != 67 || d.DiskID == "" || d.SizeBytes <= 0 || len(d.Partitions) == 0 || len(d.Partitions) > 128 {
-		return errors.New("storage target requires complete device and partition evidence")
+		return fmt.Errorf("%s :: storage target requires complete device and partition evidence", ErrStorageApproval)
 	}
 	if _, err := hex.DecodeString(d.ID[3:]); err != nil {
-		return errors.New("invalid storage device identity")
+		return fmt.Errorf("%s :: invalid storage device identity", ErrStorageApproval)
 	}
 	if d.IdentityStrength != IdentityStrong && d.IdentityStrength != IdentityWeak {
-		return errors.New("storage target requires complete device and partition evidence")
+		return fmt.Errorf("%s :: storage target requires complete device and partition evidence", ErrStorageApproval)
 	}
 	parts := append([]StoragePartition(nil), d.Partitions...)
 	sort.Slice(parts, func(i, j int) bool { return parts[i].Offset < parts[j].Offset })
@@ -221,7 +232,7 @@ func validateStorageDevice(d StorageDevice) error {
 	var end uint64
 	for _, p := range parts {
 		if p.ID == "" || seen[p.ID] || p.Size == 0 || p.Offset < end || p.Offset > uint64(d.SizeBytes) || p.Size > uint64(d.SizeBytes)-p.Offset {
-			return errors.New("storage partition evidence is missing, duplicated or outside the disk")
+			return fmt.Errorf("%s :: storage partition evidence is missing, duplicated or outside the disk", ErrStorageApproval)
 		}
 		seen[p.ID] = true
 		end = p.Offset + p.Size
