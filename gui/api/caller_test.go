@@ -20,8 +20,8 @@ import (
 // The pipe that supplies a real identity is pipe_windows_test.go's.
 
 func TestCallerIsTheConnectionsNotTheRequests(t *testing.T) {
-	ts := serveTest(NewServer(newStub()))
-	t.Cleanup(ts.Close)
+	// A standard user, who the request below claims is SYSTEM.
+	ts := serveAs(t, NewServer(newStub()), standardUser)
 
 	// A request that says it is SYSTEM, elevated, in session 0: in its body,
 	// its query and its headers.
@@ -46,7 +46,7 @@ func TestCallerIsTheConnectionsNotTheRequests(t *testing.T) {
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	want := testCaller
+	want := standardUser
 	if got.UserSID != want.UserSID || got.Account != want.Account || got.SessionID != want.SessionID || got.Elevated || got.Admin {
 		t.Errorf("GET /caller with a claim = %+v, want the connection's %+v", got, want)
 	}

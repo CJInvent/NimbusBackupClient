@@ -333,6 +333,7 @@ const translations = {
     err_NB3011: "impossible de lire le nom d'hôte local",
     err_NB3012: "terme de recherche requis",
     err_NB3013: "chemin de destination refusé",
+    err_NB3020: "cette action demande les droits d'administrateur : utilisez « Élever les permissions »",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -913,6 +914,7 @@ const translations = {
     err_NB3011: "cannot read local hostname",
     err_NB3012: "search term required",
     err_NB3013: "destination path refused",
+    err_NB3020: "this needs administrator permission: use Elevate permissions",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -1494,6 +1496,7 @@ const translations = {
     err_NB3011: "no se puede leer el nombre de host local",
     err_NB3012: "se requiere un término de búsqueda",
     err_NB3013: "ruta de destino rechazada",
+    err_NB3020: "esta acción requiere permisos de administrador: use «Elevar permisos»",
 
     // --- read-only status panel (StatusPanel.jsx) ---
     tabStatus: "Estado",
