@@ -103,7 +103,7 @@ const (
 	// Security posture (secposture_windows.go): what the machine found about
 	// itself, shown in the console and reported with the inventory
 	// (GUI audit 3.10). The what-to-do is in each translation.
-	errPostureOldWindows = "[NB-4001] this Windows build predates the speculative-execution mitigations"
-	errPostureNoBTI      = "[NB-4002] this processor cannot mitigate branch-target speculation"
-	errPostureUpdates    = "[NB-4003] Windows Update has not succeeded recently"
+	errPostureOldWindows = "[NB-4001] this Windows build predates the speculative-execution mitigations" //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
+	errPostureNoBTI      = "[NB-4002] this processor cannot mitigate branch-target speculation"          //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
+	errPostureUpdates    = "[NB-4003] Windows Update has not succeeded recently"                         //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
 )

@@ -5,10 +5,10 @@ go 1.27.0
 require (
 	controlplane v0.0.0
 	github.com/kardianos/service v1.3.0
-	nimbusbackup/gui/api v0.0.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sys v0.50.0
 	imagebrowse v0.0.0
+	nimbusbackup/gui/api v0.0.0
 	pbscommon v0.0.0
 	retry v0.0.0
 	security v0.0.0
@@ -36,8 +36,8 @@ require (
 replace (
 	clientcommon => ../clientcommon
 	controlplane => ../controlplane
-	nimbusbackup/gui/api => ./api
 	imagebrowse => ../imagebrowse
+	nimbusbackup/gui/api => ./api
 	pbscommon => ../pbscommon
 	retry => ../pkg/retry
 	security => ../pkg/security
