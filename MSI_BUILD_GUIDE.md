@@ -154,7 +154,7 @@ CI passes the version to WiX (`-dProductVersion`). A local build falls back to
 **For CI/Release builds**, override via candle preprocessor:
 
 ```powershell
-candle.exe "-dProductVersion=0.2.112" Product.wxs -ext WixUIExtension -ext WixUtilExtension
+candle.exe "-dProductVersion=1.1.3" Product.wxs -ext WixUIExtension -ext WixUtilExtension
 ```
 
 ---
@@ -222,14 +222,11 @@ Once tested, the MSI can be distributed via:
 
 ---
 
-## What's Included in Machine Backup (0.2.112+)
+## What the MSI contains
 
-If you've enabled the full-volume backup feature (as of this build), the MSI includes:
-- **NimbusBackup.exe** — GUI now has "Machine (full disk)" option
-- **ListPhysicalDisks()** binding — detects disks for the UI
-- **RunMachineBackup()** — full-disk FIDX imaging backend
-
-No additional files are needed; it's all compiled into the service binary.
+`NimbusBackup.exe` (the console: window and tray), `NimbusBackupSVC.exe` (the
+service, LocalSystem) and the installer's own files. Whole-disk backup,
+browsing and restore are compiled into the service; no extra files are needed.
 
 ---
 

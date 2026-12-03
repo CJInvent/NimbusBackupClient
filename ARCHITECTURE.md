@@ -122,6 +122,31 @@ callbacks, which fill the run registry (`gui/api/runs.go`); the console polls
 registry keeps 30 days of finished runs in `run_history.json`. Percent is 0..1
 internally, 0–100 at the API boundary.
 
+## The console's machine context and its six states
+
+Every screen is drawn from one value, `machineContext`
+(`console/frontend/src/lib/context.js`), computed from three facts the console
+already has: the control server's status (`GET /control-plane/status`), the
+read-only lock, and whether the service answers. No screen asks the question
+again. `useMachineContext` refreshes it every 10 s.
+
+| State | When | What the window shows |
+|---|---|---|
+| `service-down` | the service does not answer | one sentence and what to do, under the neutral name and mark; nothing else |
+| `standalone` | no control server is set | the full product: Status, Back up, Restore, Setup, About |
+| `enrolling` | a control server is set, the machine has no identity yet | "This computer is connecting to your management server", the last failure and when it retries; no fields |
+| `managed` | a control server owns this machine | Status, Back up, Restore only when the organization's policy is known and permits it, About; no Setup |
+| `managed` + `restrictUnmanaged` | the organization allows only its own managed jobs | as managed; an unmanaged backup is refused with a coded notice and the window offers the organization's jobs |
+| `locked` | managed and `gui_read_only` | the header and the status page only |
+
+`org_suspended` is a flag on managed and locked, drawn as a banner, not a
+state. A standalone machine is never locked. Controls a person may not use are
+not drawn, and the service refuses them too (docs/V4-LOCAL-API.md).
+Opacity (R1): in every managed state the window shows "Storage", "Disk 1" and
+the folder name, never a PBS host, datastore, namespace or backup id; the
+render tests carry sentinel values and assert none appears
+(`console/frontend/test/render.test.mjs`).
+
 ## Local API — the only cross-process boundary
 
 Authenticated loopback server `127.0.0.1:18765`, package `gui/api/`. Auth is
@@ -921,8 +946,10 @@ and booted, with the runbook committed.
    "an agent too old to report one"), and `docs/AGENT-API.md` documents it as
    a reserved audit signal to surface, never a policy value to trust. It
    landed with the Phase 2 contract work, as planned.
-6. **Docs freeze** — README (both languages), ARCHITECTURE, CONTROL-PLANE,
-   MULTI_PBS guides current; upgrade notes since 0.2.x.
+6. **Docs freeze** — README, ARCHITECTURE, CONTROL-PLANE current; upgrade
+   notes since 0.2.x. (The fork's French README and the Multi-PBS guides were
+   removed in S13, 2026-12-03; `scripts/check-doc-links.sh` keeps the links
+   honest.)
 
 Exit = **beta**, aligned with NimbusControl v0.9.0: smoke ledger fully green,
 no known data-safety or security debt, signed artifacts, provisioning

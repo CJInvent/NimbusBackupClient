@@ -1,175 +1,61 @@
-# MSI Uninstall - Test de la dialog de configuration
+# MSI uninstall: test of the "keep the configuration?" dialog
 
-## 🎯 Fonctionnalité
+**Status (2026-12-03):** built in `installer/wix/Product.wxs`; the four tests
+below run on the bed (ledger rows `MSI-U1` to `MSI-U4`).
 
-Lors de la désinstallation de Nimbus Backup, l'utilisateur peut choisir :
-- ✅ **Conserver la configuration** (par défaut) - garde `C:\ProgramData\NimbusBackup`
-- ❌ **Supprimer la configuration** - efface complètement le dossier
+## What it does
 
-## 📁 Fichiers concernés
+Removing the product shows one extra dialog (`NimbusUninstallDlg`, only when
+`REMOVE="ALL"` and the removal is not an upgrade) with two choices, stored in
+the `KEEP_CONFIG` property:
 
-```
-C:\ProgramData\NimbusBackup\
-├── config.json              # Configuration PBS, identifiants
-├── jobs.json                # Tâches planifiées
-├── debug-gui.log            # Logs interface
-├── debug-service.log        # Logs service Windows
-└── (autres fichiers)
-```
+* **Keep the configuration** (`KEEP_CONFIG=1`, the default): `C:\ProgramData\NimbusBackup`
+  stays, so a reinstall picks up where it left off.
+* **Delete the configuration** (`KEEP_CONFIG=0`): the `DeleteConfigFolder`
+  custom action removes the folder (it runs as the system account, before
+  `RemoveFiles`, and only when `REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND
+  KEEP_CONFIG="0"`).
 
-## 🔧 Modifications apportées
+Silent removal: `msiexec /x NimbusBackup.msi /qn KEEP_CONFIG=0 /L*V uninstall.log`
+(default keeps the folder).
 
-### Product.wxs
+What lives in `C:\ProgramData\NimbusBackup\` (the files are named in `gui/` and
+`controlplane/`): `config.json`, `storage.json`, `storage-identity.json`,
+`scheduled_jobs.json`, `managed_jobs.json`, `managed_job_state.json`,
+`run_history.json`, `runs-inflight.json`, `pending.json`, `logqueue.json`,
+`provisioning.json`, `branding.json`, `backup-key.json`, `agent-key.json`,
+`datapath-identity.json`, `master.key`, and the logs.
 
-1. **Propriété KEEP_CONFIG**
-   ```xml
-   <Property Id="KEEP_CONFIG" Value="1" />  <!-- 1 = garder (défaut) -->
-   ```
+## Tests
 
-2. **Custom Action de suppression**
-   ```xml
-   <CustomAction Id="DeleteConfigFolder"
-                 ExeCommand='cmd.exe /c "if exist ... rmdir /s /q ..."'
-                 Execute="deferred" />
-   ```
+Use a machine with an installed MSI, one PBS server (standalone) or an
+enrollment (managed), and at least one scheduled job.
 
-3. **Dialog personnalisé**
-   - Titre : "Désinstallation de [ProductName]"
-   - Question : "Souhaitez-vous conserver votre configuration ?"
-   - 2 options radio :
-     - ⭕ Conserver la configuration (KEEP_CONFIG=1)
-     - ⭕ Supprimer la configuration (KEEP_CONFIG=0)
+1. **Uninstall, keep.** Remove from Apps and features; leave "Keep the
+   configuration" selected. Expect: the install folder and the service are
+   gone, the Start menu entry is gone, and `C:\ProgramData\NimbusBackup`
+   still holds `config.json` and `scheduled_jobs.json`.
+2. **Uninstall, delete.** Same, choose "Delete the configuration". Expect:
+   `C:\ProgramData\NimbusBackup` does not exist.
+3. **Upgrade.** Install the next version over the current one. Expect: no
+   uninstall dialog, the data folder and every file in it unchanged, the
+   service running the new version.
+4. **Cancel.** Start the removal and cancel at the dialog. Expect: still
+   installed, service running, data intact.
 
-4. **Condition d'exécution**
-   ```xml
-   (REMOVE="ALL") AND NOT UPGRADINGPRODUCTCODE AND (KEEP_CONFIG="0")
-   ```
-   - `REMOVE="ALL"` : Vraie désinstallation (pas une mise à jour)
-   - `NOT UPGRADINGPRODUCTCODE` : Pas un upgrade MSI
-   - `KEEP_CONFIG="0"` : Utilisateur a choisi "Supprimer"
+Also check the Windows Event Viewer for installer errors and that the
+registry keys under the product's `HKLM\SOFTWARE` path are removed after test 2.
 
-## 🧪 Plan de test
+## Troubleshooting
 
-### Test 1 : Désinstallation avec conservation (défaut)
+* **The dialog does not appear.** `REMOVE="ALL"` was not true (an upgrade or a
+  repair). Log with `msiexec /x NimbusBackup.msi /L*V uninstall.log`.
+* **The folder survives `KEEP_CONFIG=0`.** Search `uninstall.log` for
+  `DeleteConfigFolder`; check the `InstallExecuteSequence` entry.
+* **Access denied on `C:\ProgramData`.** The action must run with
+  `Impersonate="no"` (the system account); it does.
 
-1. Installer Nimbus Backup v0.1.92
-2. Configurer un serveur PBS
-3. Créer 1-2 jobs planifiés
-4. Lancer une désinstallation depuis "Programmes et fonctionnalités"
-5. **Vérifier** : Dialog s'affiche avec 2 options
-6. **Sélectionner** : ⭕ Conserver la configuration (par défaut)
-7. Cliquer "Désinstaller"
-8. **Vérifier après désinstallation** :
-   - ✅ `C:\Program Files\NimbusBackup` supprimé
-   - ✅ `C:\ProgramData\NimbusBackup` **EXISTE ENCORE**
-   - ✅ `config.json` et `jobs.json` présents
-   - ✅ Service Windows désinstallé
-   - ✅ Menu démarrer supprimé
+## Build
 
-### Test 2 : Désinstallation avec suppression
-
-1. Installer Nimbus Backup v0.1.92
-2. Configurer un serveur PBS
-3. Créer 1-2 jobs planifiés
-4. Lancer une désinstallation depuis "Programmes et fonctionnalités"
-5. **Vérifier** : Dialog s'affiche avec 2 options
-6. **Sélectionner** : ⭕ Supprimer la configuration
-7. Cliquer "Désinstaller"
-8. **Vérifier après désinstallation** :
-   - ✅ `C:\Program Files\NimbusBackup` supprimé
-   - ✅ `C:\ProgramData\NimbusBackup` **SUPPRIMÉ COMPLÈTEMENT**
-   - ✅ Aucun fichier config.json ou jobs.json
-   - ✅ Service Windows désinstallé
-   - ✅ Menu démarrer supprimé
-
-### Test 3 : Upgrade (pas de dialog)
-
-1. Installer Nimbus Backup v0.1.92
-2. Configurer un serveur PBS
-3. Installer Nimbus Backup v0.1.93 (upgrade)
-4. **Vérifier** : Pas de dialog de désinstallation
-5. **Vérifier après upgrade** :
-   - ✅ `C:\ProgramData\NimbusBackup` **PRÉSERVÉ**
-   - ✅ config.json et jobs.json **INTACTS**
-   - ✅ Application mise à jour
-
-### Test 4 : Annulation
-
-1. Installer Nimbus Backup v0.1.92
-2. Lancer une désinstallation
-3. Dialog s'affiche
-4. Cliquer "Annuler"
-5. **Vérifier** :
-   - ✅ Application toujours installée
-   - ✅ Service toujours actif
-   - ✅ Config intacte
-
-## 📝 Checklist de validation
-
-Avant release :
-- [ ] Build MSI avec modifications WiX
-- [ ] Test 1 : Désinstall + Conserver config ✅
-- [ ] Test 2 : Désinstall + Supprimer config ✅
-- [ ] Test 3 : Upgrade sans prompt ✅
-- [ ] Test 4 : Annulation ✅
-- [ ] Vérifier logs Windows Event Viewer (pas d'erreurs)
-- [ ] Vérifier registre Windows (clés supprimées proprement)
-
-## 🔨 Build du MSI
-
-```bash
-cd installer/wix
-
-# Build avec WiX Toolset
-candle.exe Product.wxs
-light.exe -ext WixUIExtension Product.wixobj -out NimbusBackup.msi
-
-# Ou via script automatisé (si existant)
-./build-msi.bat
-```
-
-## 🐛 Troubleshooting
-
-### Dialog ne s'affiche pas
-- **Cause** : Condition `REMOVE="ALL"` pas satisfaite
-- **Solution** : Vérifier qu'on désinstalle (pas un upgrade)
-- **Log** : Activer logging MSI :
-  ```cmd
-  msiexec /x NimbusBackup.msi /L*V uninstall.log
-  ```
-
-### Config pas supprimée malgré KEEP_CONFIG=0
-- **Cause** : CustomAction pas exécutée
-- **Solution** : Vérifier séquence `InstallExecuteSequence`
-- **Debug** : Chercher "DeleteConfigFolder" dans uninstall.log
-
-### Erreur "Access Denied" sur C:\ProgramData
-- **Cause** : CustomAction `Impersonate="yes"` (droits utilisateur)
-- **Solution** : Déjà fixé avec `Impersonate="no"` (droits system)
-
-## 📊 Statistiques attendues
-
-Après déploiement :
-- **80% utilisateurs** : Gardent config (réinstallation, tests, upgrades)
-- **20% utilisateurs** : Supprimeraient tout (désinstallation définitive)
-
-## 🎨 Améliorations futures
-
-1. **Warning visuel** si "Supprimer" sélectionné
-   - Texte rouge : "⚠️ Cette action est irréversible"
-   - Checkbox confirmation : "Je confirme vouloir supprimer mes données"
-
-2. **Export config avant suppression**
-   - Bouton "Exporter config.json avant suppression"
-   - Sauvegarde dans `C:\Users\%USERNAME%\Downloads\nimbus-backup-config.json`
-
-3. **Statistiques télémétrie** (opt-in)
-   - Tracker % utilisateurs qui gardent vs suppriment
-   - Améliorer UX selon données
-
----
-
-**Status:** ✅ Implémenté | ⏳ Tests à faire
-**Version:** 0.2.0+
-**Mainteneur:** RDEM Systems
-**Date:** 2026-03-23
+The workflow `.github/workflows/build-and-release.yml` builds the MSI (see
+`MSI_BUILD_GUIDE.md`); locally, `candle.exe` then `light.exe` in `installer/wix`.
