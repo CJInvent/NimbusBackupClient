@@ -16,6 +16,16 @@ import (
 // Global\ mutex it replaces would have stopped a second user's tray).
 const guiSingleInstanceID = "nimbus-backup-gui-5d9f3c2e-7b1a-4e8f-a6c4-2f0b9d1e3a57"
 
+// singleInstanceID is the lock's name: the elevated window has its own, so
+// it can run beside the first window it was started from (and that one is
+// not mistaken for a second launch of it).
+func singleInstanceID() string {
+	if validElevatedTab(*elevatedTab) {
+		return guiSingleInstanceID + "-elevated"
+	}
+	return guiSingleInstanceID
+}
+
 // webView2Missing is what the console says when the WebView2 runtime is
 // missing or too old. It is built with Wails' `wv2runtime.error` and installs
 // nothing itself: the service installs the runtime machine-wide when it
@@ -59,7 +69,7 @@ func guiOptions(console *Console, minimized bool, webviewDataDir string) *option
 		},
 		// F-44: a second launch activates this window and exits.
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               guiSingleInstanceID,
+			UniqueId:               singleInstanceID(),
 			OnSecondInstanceLaunch: console.onSecondInstanceLaunch,
 		},
 		Windows: &wailswin.Options{

@@ -1305,3 +1305,8 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 .run-detail dd { margin: 0; overflow-wrap: anywhere; }
 .run-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .run-copy { font-size: 12px; padding: 1px 10px; }
+
+/* Elevate permissions (V4-LOCAL-API 6): the button with its line, and the
+   elevated window's badge in the header. */
+.elevate { margin: 0 0 14px; }
+.badge-admin { align-self: center; padding: 3px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 600; background: var(--nc-accent, #336699); color: #fff; }

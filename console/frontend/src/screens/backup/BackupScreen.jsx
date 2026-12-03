@@ -10,7 +10,7 @@ import JobHistory from '../history/JobHistory'
 // made here nor this computer's own jobs are drawn: only the organization's
 // jobs can be run (UX 8.1 rule 4). ctx is lib/context.js; now is useTargets
 // for Back up now; editor is useJobEditor; jobs is useScheduler.
-export default function BackupScreen({ active, ctx, now, editor, run, jobs, app, act }) {
+export default function BackupScreen({ active, ctx, now, editor, run, jobs, app, act, elevation, onElevate }) {
   const { t } = useTranslation()
   const busy = run.progress > 0 && run.progress < 100
   const allowLocal = !(ctx.managed && ctx.restrictUnmanaged)
@@ -45,6 +45,8 @@ export default function BackupScreen({ active, ctx, now, editor, run, jobs, app,
         busy={busy}
         lastRunOf={lastRunOf}
         act={act}
+        elevation={elevation}
+        onElevate={onElevate}
       />
 
       {jobs.jobHistory.length > 0 && <JobHistory jobHistory={jobs.jobHistory} onRunAgain={act.runAgain} onCopy={act.copyRunId} busy={busy} />}

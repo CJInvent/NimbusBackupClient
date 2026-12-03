@@ -48,11 +48,16 @@ func main() {
 	// "couldn't create the data directory" error when elevating as another
 	// user). Pre-created so WebView2 does not fail to initialize and leave the
 	// window invisible.
-	webviewDataDir := filepath.Join(userDataDir(), "WebView2")
+	// The elevated window has its own web profile (V4-LOCAL-API 6.3).
+	dataFolder := "WebView2"
+	if validElevatedTab(*elevatedTab) {
+		dataFolder = "WebView2-admin"
+	}
+	webviewDataDir := filepath.Join(userDataDir(), dataFolder)
 	// #nosec G301 G703 -- the user's own LOCALAPPDATA; the suffix is constant
 	if err := os.MkdirAll(webviewDataDir, 0o755); err != nil {
 		writeWarnLog(fmt.Sprintf("WebView2 data dir %s not creatable: %v; falling back to temp", webviewDataDir, err))
-		webviewDataDir = filepath.Join(os.TempDir(), "NimbusBackup", "WebView2")
+		webviewDataDir = filepath.Join(os.TempDir(), "NimbusBackup", dataFolder)
 		_ = os.MkdirAll(webviewDataDir, 0o755)
 	}
 

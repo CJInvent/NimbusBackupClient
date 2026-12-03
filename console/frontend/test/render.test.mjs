@@ -251,3 +251,30 @@ test('S12: the About tab shows the build beside the version, and only when it ha
   const without = await render(cases.find(x => x[0] === 'AboutScreen'))
   assert.doesNotMatch(without.text, /Build/)
 })
+
+// P4: Elevate permissions is hidden, not disabled, once the window is elevated
+// or before the service has said who it is (rule 10).
+test('P4: the Elevate button is hidden when elevated or not yet known, and says what changes', async () => {
+  const name = (n) => cases.find(x => x[0] === n)
+  const shown = await render(name('ElevateButton (not elevated)'))
+  assert.match(shown.text, /Elevate permissions/)
+  assert.match(shown.text, /Browsing shows the files your account can read/)
+  assert.doesNotMatch(shown.html, /disabled/)
+  // Hidden cases render nothing, so they are not snapshot cases (those must
+  // render something): drawn here with the same props.
+  for (const [n, elevation] of [['elevated', { known: true, elevated: true }], ['not known yet', { known: false, elevated: false }]]) {
+    const hidden = await render([n, '/src/components/ElevateButton.jsx', { elevation, tab: 'restore', onElevate: () => {} }])
+    assert.equal(hidden.text.trim(), '', n)
+    assert.equal(hidden.html, '', n)
+  }
+  const fr = await render(name('ElevateButton (settings line, fr)'))
+  assert.match(fr.text, /Élever les permissions/)
+})
+
+test('P4: the binding the button calls is only reached from its handler, never on tab entry', async () => {
+  const { readFileSync } = await import('node:fs')
+  const hook = readFileSync(new URL('../src/hooks/useElevation.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(hook.split('useEffect')[1].split('return () =>')[0], /Elevate\(/, 'the mount effect must not elevate')
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  assert.equal((app.match(/elevation\.elevate\(/g) || []).length, 1, 'elevate() is called from onElevate only')
+})

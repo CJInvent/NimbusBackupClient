@@ -336,6 +336,8 @@ const translations = {
     err_NB3020: "cette action demande les droits d'administrateur : utilisez « Élever les permissions »",
     err_NB3021: "vous ne pouvez restaurer que dans votre propre dossier utilisateur ; demandez à un administrateur de restaurer ailleurs",
     err_NB3022: "restaurer vers les emplacements d'origine demande les droits d'administrateur : utilisez « Élever les permissions »",
+    err_NB3023: "les permissions n'ont pas été modifiées",
+    err_NB3024: "la fenêtre avec permissions élevées n'a pas pu démarrer",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -410,6 +412,11 @@ const translations = {
     symRunning: "En cours",
     symFile: "Fichier",
     symDisk: "Disque",
+    symShield: "Bouclier",
+    elevateButton: "Élever les permissions",
+    elevateHint: "La navigation affiche les fichiers que votre compte peut lire, et les restaurations vont dans vos propres dossiers. Élevez les permissions pour voir tous les fichiers et restaurer n’importe où.",
+    elevateHintSettings: "Modifier ces réglages demande les droits d’administrateur. Élevez les permissions pour continuer.",
+    adminBadge: "Administrateur",
     dialogConfirmTitle: "Confirmation",
     dialogConfirm: "Continuer",
     inPlaceTitle: "Restaurer par-dessus les fichiers d'origine ?",
@@ -919,6 +926,8 @@ const translations = {
     err_NB3020: "this needs administrator permission: use Elevate permissions",
     err_NB3021: "you can restore only into your own user folder; ask an administrator to restore elsewhere",
     err_NB3022: "restoring to the original locations needs administrator permission: use Elevate permissions",
+    err_NB3023: "the permissions were not changed",
+    err_NB3024: "the elevated window could not be started",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -993,6 +1002,11 @@ const translations = {
     symRunning: "Running",
     symFile: "File",
     symDisk: "Disk",
+    symShield: "Shield",
+    elevateButton: "Elevate permissions",
+    elevateHint: "Browsing shows the files your account can read, and restores go to your own folders. Elevate to see every file and restore anywhere.",
+    elevateHintSettings: "Changing these settings needs administrator permission. Elevate to continue.",
+    adminBadge: "Administrator",
     dialogConfirmTitle: "Please confirm",
     dialogConfirm: "Continue",
     inPlaceTitle: "Restore over the original files?",
@@ -1503,6 +1517,8 @@ const translations = {
     err_NB3020: "esta acción requiere permisos de administrador: use «Elevar permisos»",
     err_NB3021: "solo puede restaurar en su propia carpeta de usuario; pida a un administrador que restaure en otro lugar",
     err_NB3022: "restaurar en las ubicaciones originales requiere permisos de administrador: use «Elevar permisos»",
+    err_NB3023: "los permisos no se han modificado",
+    err_NB3024: "no se pudo iniciar la ventana con permisos elevados",
 
     // --- read-only status panel (StatusPanel.jsx) ---
     tabStatus: "Estado",
@@ -1576,6 +1592,11 @@ const translations = {
     symRunning: "En curso",
     symFile: "Archivo",
     symDisk: "Disco",
+    symShield: "Escudo",
+    elevateButton: "Elevar permisos",
+    elevateHint: "La exploración muestra los archivos que su cuenta puede leer, y las restauraciones van a sus propias carpetas. Eleve los permisos para ver todos los archivos y restaurar en cualquier lugar.",
+    elevateHintSettings: "Cambiar estos ajustes requiere permisos de administrador. Eleve los permisos para continuar.",
+    adminBadge: "Administrador",
     dialogConfirmTitle: "Confirmación",
     dialogConfirm: "Continuar",
     inPlaceTitle: "¿Restaurar sobre los archivos originales?",
