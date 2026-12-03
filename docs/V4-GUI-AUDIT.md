@@ -1,8 +1,9 @@
 # v4: audit of the client GUI against the operating model
 
-**Status (2026-12-02).** S1 and S2 are built and merged; S3 to S11 are
-built (`feat/v4-finish-client`; section 5, "S3 as built" to "S11 as built").
-S12 and S13 are specification. Written against `v4_dev` at `226595c`;
+**Status (2026-12-03).** S1 and S2 are built and merged; S3 to S12 are
+built (`feat/v4-finish-client`; section 5, "S3 as built" to "S12 as built").
+S12's Windows tray check (W1) is still to run on the bed (ledger rows T-*).
+S13 is specification. Written against `v4_dev` at `226595c`;
 every line number below is `gui/frontend/src/App.jsx` at that commit unless
 another file is named, so after S1 the App.jsx line numbers past the removed
 blocks are stale by up to a few hundred lines. CJ's answers of 2026-10-09 are
@@ -1097,6 +1098,40 @@ newest ten, as tiles.
   restart. Front end: the row mapping (Run ID from `run_uuid`, no backup id,
   lists always lists), the duration, "Run ID" present and "Backup Job ID"
   absent in en/fr/es, the opened tile.
+
+**S12 as built (2026-12-03).** About, the tray, the storage panel and the
+security warnings.
+
+* **Tray.** Its words are a table in `console/tray_text.go` (en, fr, es;
+  `tray_text_test.go` runs on Linux). `console/tray_poll.go` polls: the
+  active run every 3 s; the last result, next run, product name and storage
+  fault every 60 s. `console/tray.go` draws "Open <product>", a status line
+  ("Backing up: n%" while a run is in flight), and "Close (backups keep
+  running)". The product name is the brand's on a managed machine.
+* **About.** Version and **build**: the commit the binary was built from is
+  stamped with `-X main.appBuild=<sha>` (the release workflow and `make
+  gui`), returned by `GetBuild` (first seven characters, empty for a local
+  build) and drawn beside the version only when there is one ("Version
+  1.01.03 · Build a1b2c3d"; "Build" / "Build" / "Compilación"). Marketing
+  lists are gone; the computer's name, support contact and credits stay.
+* **Storage panel** (`components/StorageIdentityPanel.jsx`): awaiting,
+  approved and error states, errors localized by code, no link to the
+  server, and a sentence saying who approves (this window on a standalone
+  computer, the administrator on a managed one). Storage errors are coded
+  NB-2030 to NB-2035.
+* **Security warnings** are coded (NB-4001 to NB-4003), sent in the
+  inventory as `security_warnings`, and shown by the server on the machine
+  page (NimbusControl `fc6024e`). Local jobs send their calendar `schedule`
+  in the inventory too.
+* **Tests.** `tray_text_test.go` (every string in all three languages, the
+  percentage line); render cases for the storage panel in its four states
+  (awaiting standalone with checkboxes, awaiting managed, approved
+  collapsed, error in French); `S12: the storage panel draws no link and no
+  checkbox on a managed machine`; `S12: the About tab shows the build...`;
+  the `GetBuild` binding in `console_bindings_test.go`.
+* **Not proven yet (needs Windows).** The tray's status line in flight, at
+  idle, with a storage fault and with the service stopped; the brand's name
+  on a managed machine; the language switch. These are ledger rows on W1.
 
 **Found while proving it, not fixed (no behavior change in S2).** Clicking a
 folder's *name* in a file backup's tree toggles it twice (the name and its
