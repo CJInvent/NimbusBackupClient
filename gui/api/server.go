@@ -17,6 +17,8 @@ import (
 type Server struct {
 	app BackupHandler
 	mux *http.ServeMux
+	// routes is the declared route table (routes.go).
+	routes []route
 
 	// runs is the SINGLE store of backup runs — see runs.go. It replaced a
 	// map whose only writer was handleBackup, which is why a scheduled
@@ -105,45 +107,45 @@ func (s *Server) ActiveRestoreCount() int { return s.restoreJobs.running() }
 func (s *Server) SetVersion(v string) { s.version = v }
 
 func (s *Server) setupRoutes() {
-	s.mux.HandleFunc("/status", s.handleStatus)
+	s.handle("/status", s.handleStatus, NeedUser, NeedNone)
 	// Who the service thinks is calling (caller.go).
-	s.mux.HandleFunc("/caller", s.handleCaller)
-	s.mux.HandleFunc("/storage/identity", s.handleStorageIdentity)
-	s.mux.HandleFunc("/backup", s.handleBackup)
-	s.mux.HandleFunc("/connections", s.handleConnections)
-	s.mux.HandleFunc("/runs/active", s.handleRunsActive)
-	s.mux.HandleFunc("/runs/recent", s.handleRunsRecent)
-	s.mux.HandleFunc("/runs/", s.handleRunByID)
-	s.mux.HandleFunc("/backup/cancel", s.handleBackupCancel)
-	s.mux.HandleFunc("/jobs", s.handleJobs)
-	s.mux.HandleFunc("/jobs/create", s.handleJobCreate)
-	s.mux.HandleFunc("/jobs/update", s.handleJobUpdate)
-	s.mux.HandleFunc("/jobs/delete/", s.handleJobDelete)
-	s.mux.HandleFunc("/jobs/managed", s.handleManagedJobs)
-	s.mux.HandleFunc("/jobs/run/", s.handleJobRun)
-	s.mux.HandleFunc("/pbs/fingerprint", s.handlePinFingerprint)
-	s.mux.HandleFunc("/pbs/save", s.handleSavePBSServer)
-	s.mux.HandleFunc("/pbs/delete/", s.handleDeletePBSServer)
-	s.mux.HandleFunc("/pbs/default", s.handleSetDefaultPBS)
+	s.handle("/caller", s.handleCaller, NeedUser, NeedNone)
+	s.handle("/storage/identity", s.handleStorageIdentity, NeedUser, NeedAdmin)
+	s.handle("/backup", s.handleBackup, NeedNone, NeedUser)
+	s.handle("/connections", s.handleConnections, NeedUser, NeedNone)
+	s.handle("/runs/active", s.handleRunsActive, NeedUser, NeedNone)
+	s.handle("/runs/recent", s.handleRunsRecent, NeedUser, NeedNone)
+	s.handle("/runs/", s.handleRunByID, NeedUser, NeedNone)
+	s.handle("/backup/cancel", s.handleBackupCancel, NeedNone, NeedUser)
+	s.handle("/jobs", s.handleJobs, NeedUser, NeedNone)
+	s.handle("/jobs/create", s.handleJobCreate, NeedNone, NeedAdmin)
+	s.handle("/jobs/update", s.handleJobUpdate, NeedNone, NeedAdmin)
+	s.handle("/jobs/delete/", s.handleJobDelete, NeedNone, NeedAdmin)
+	s.handle("/jobs/managed", s.handleManagedJobs, NeedUser, NeedNone)
+	s.handle("/jobs/run/", s.handleJobRun, NeedNone, NeedUser)
+	s.handle("/pbs/fingerprint", s.handlePinFingerprint, NeedNone, NeedAdmin)
+	s.handle("/pbs/save", s.handleSavePBSServer, NeedNone, NeedAdmin)
+	s.handle("/pbs/delete/", s.handleDeletePBSServer, NeedNone, NeedAdmin)
+	s.handle("/pbs/default", s.handleSetDefaultPBS, NeedNone, NeedAdmin)
 	// Read and probe PBS through the service (pbs.go), so the console needs
 	// neither config.json nor the token (docs/V4-CONSOLE.md §4.1).
-	s.mux.HandleFunc("/pbs/servers", s.handleListPBSServers)
-	s.mux.HandleFunc("/pbs/test", s.handleTestPBS)
-	s.mux.HandleFunc("/pbs/discover", s.handleDiscoverPBS)
+	s.handle("/pbs/servers", s.handleListPBSServers, NeedUser, NeedNone)
+	s.handle("/pbs/test", s.handleTestPBS, NeedNone, NeedAdmin)
+	s.handle("/pbs/discover", s.handleDiscoverPBS, NeedNone, NeedAdmin)
 	// Facts about this machine the console used to establish itself
 	// (machine.go).
-	s.mux.HandleFunc("/disks", s.handleDisks)
-	s.mux.HandleFunc("/exchange", s.handleExchange)
-	s.mux.HandleFunc("/config/save", s.handleSaveConfig)
-	s.mux.HandleFunc("/controlplane/status", s.handleControlPlaneStatus)
-	s.mux.HandleFunc("/controlplane/save", s.handleControlPlaneSave)
+	s.handle("/disks", s.handleDisks, NeedUser, NeedNone)
+	s.handle("/exchange", s.handleExchange, NeedUser, NeedNone)
+	s.handle("/config/save", s.handleSaveConfig, NeedNone, NeedAdmin)
+	s.handle("/controlplane/status", s.handleControlPlaneStatus, NeedUser, NeedNone)
+	s.handle("/controlplane/save", s.handleControlPlaneSave, NeedNone, NeedAdmin)
 
 	// Restore lives behind the service, like backup. Three routes and one
 	// declared op table — see restore.go for why it is shaped that way.
-	s.mux.HandleFunc("/restore/query", s.handleRestoreQuery)
-	s.mux.HandleFunc("/restore/job", s.handleRestoreJobStart)
-	s.mux.HandleFunc("/restore/job/", s.handleRestoreJobState)
-	s.mux.HandleFunc("/restore/control", s.handleRestoreControl)
+	s.handle("/restore/query", s.handleRestoreQuery, NeedNone, NeedUser)
+	s.handle("/restore/job", s.handleRestoreJobStart, NeedNone, NeedUser)
+	s.handle("/restore/job/", s.handleRestoreJobState, NeedUser, NeedNone)
+	s.handle("/restore/control", s.handleRestoreControl, NeedNone, NeedUser)
 }
 
 // Handler is the whole server as served: the routes behind the read-only
@@ -153,9 +155,10 @@ func (s *Server) setupRoutes() {
 //
 // readOnlyMiddleware sits INSIDE auth: an unauthenticated caller gets 401 and
 // learns nothing, rather than 403 and learns this machine is managed and
-// locked.
+// locked. The route table (routes.go) is innermost: what the lockdown lets
+// through is still checked against the caller's rights.
 func (s *Server) Handler() http.Handler {
-	return s.authMiddleware(s.readOnlyMiddleware(s.mux))
+	return s.authMiddleware(s.readOnlyMiddleware(s.routeMiddleware(s.mux)))
 }
 
 // Serve answers the local API on ln, the named pipe ListenPipe opened, until

@@ -11,6 +11,10 @@ var testCaller = Caller{
 	UserSID:   "S-1-5-21-1000000001-1000000002-1000000003-1001",
 	Account:   `TESTHOST\console-user`,
 	SessionID: 1,
+	// An elevated administrator: the handler tests exercise handlers, not the
+	// route table (routes_test.go does that with a standard user).
+	Elevated: true,
+	Admin:    true,
 }
 
 // serveTest serves s.Handler() on loopback with testCaller on every
