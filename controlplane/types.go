@@ -25,7 +25,11 @@ type EnrollResponse struct {
 // a standing expectation per (agent, job) from IntervalSeconds. REQUIRED for
 // every enabled job or dead machines go unnoticed.
 type InventoryJob struct {
-	Name            string `json:"name"`
+	Name string `json:"name"`
+	// Schedule is the job's calendar event (preferred: the server derives
+	// the expected interval from it). IntervalSeconds is the fallback for a
+	// server that cannot parse it.
+	Schedule        string `json:"schedule,omitempty"`
 	IntervalSeconds int    `json:"interval_seconds"`
 	// Sources are a DIRECTORY job's directories, exactly as the job names
 	// them. In data path mode this is how the portal's Back up now on a
@@ -39,6 +43,10 @@ type InventoryJob struct {
 type Inventory struct {
 	Jobs            []InventoryJob `json:"jobs"`
 	StorageIdentity *StorageStatus `json:"storage_identity,omitempty"`
+	// SecurityWarnings are this machine's security posture findings, coded
+	// ("[NB-4001] ..."), so the portal's machine page shows them (they were
+	// only in the agent log; GUI audit 3.10).
+	SecurityWarnings []string `json:"security_warnings,omitempty"`
 
 	// BreakGlassFileRestore reports that this agent is honouring its LOCAL
 	// emergency override (see breakglass.go) because the control plane has

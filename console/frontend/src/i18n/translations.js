@@ -12,20 +12,16 @@ const translations = {
     updatePendingBanner: "Mise à jour de l'agent vers {version} en cours : le service redémarre pendant l'installation.",
     agentLineOlderBanner: "Cet agent doit être mis à jour vers {version} pour son serveur de contrôle : les sauvegardes planifiées ne s'exécutent pas d'ici là.",
     agentLineNewerBanner: "Cet agent est plus récent que son serveur de contrôle, qui doit être mis à jour vers {version} : les sauvegardes planifiées ne s'exécutent pas d'ici là.",
-    storageTitle: "Identité du stockage",
-    storageError: "Identité du stockage : intervention requise",
-    storageReview: "Vérifiez les identités des disques et partitions avant de valider les périphériques sélectionnés.",
-    storagePrevious: "Périphériques approuvés",
+    storageError: "Les disques de cet ordinateur demandent votre attention",
+    storageReview: "Choisissez les disques que cet ordinateur peut sauvegarder en images complètes, puis approuvez-les.",
     storageBoot: "Disque de démarrage",
-    storageDevice: "Périphérique",
+    storageDevice: "Disque",
     storageEvidence: "Identités du disque et des partitions",
-    storageDashboard: "Résolvez cette erreur dans le tableau de bord du serveur. La validation locale est désactivée pour les agents inscrits.",
-    storageJoinedHelp: "Le stockage est approuvé dans le tableau de bord du serveur.",
-    storageApprovedRevision: "Stockage approuvé (révision {n})",
+    storageApprovedRevision: "approuvés (révision {n})",
     storageIdentityStrong: "Identifié par un numéro de série matériel",
     storageIdentityWeak: "Aucun numéro de série matériel : identifié par la disposition du disque et de ses partitions",
     storageIdentityNone: "Aucun identifiant de disque : ne peut pas être approuvé",
-    storageApprove: "Valider les périphériques",
+    storageApprove: "Approuver les disques sélectionnés",
     errNoRuntime: "Runtime Wails non disponible",
     errPrefix: "Erreur",
     errNeedDirectory: "Au moins un répertoire requis",
@@ -187,7 +183,7 @@ const translations = {
     filesToExclude: "Fichiers à exclure (un par ligne, optionnel)",
     uploadLimitLabel: "Limite d'envoi (Mbps, 0 = illimité)",
     uploadLimitHint: "Plafonne la bande passante montante des sauvegardes. 0 = pas de limite.",
-    securityWarningTitle: "Avertissements de sécurité",
+    securityWarningTitle: "Avertissements de sécurité pour cet ordinateur",
 
 
 
@@ -281,25 +277,7 @@ const translations = {
     // About
     aboutTitle: "À propos",
     version: "Version",
-    features: "Fonctionnalités",
-    featuresList: {
-      directories: "Sauvegarde répertoires & disques",
-      machine: "Machine complète (C:\\, D:\\, etc.)",
-      restore: "Restauration snapshots",
-      vss: "Support VSS (Shadow Copy)",
-      dedup: "Déduplication & compression",
-      modern: "Interface Wails moderne"
-    },
-    technology: "Technologie",
-    techList: {
-      wails: "Wails v2 (Go + React)",
-      performance: "Performance native",
-      interface: "Interface moderne",
-      logs: "Logs de debug intégrés",
-      nogpu: "Pas de dépendance GPU"
-    },
     basedOn: "Basé sur proxmoxbackupclient_go de Tiziano Bacocco et sur NimbusBackupClient de RDEM Systems, dont le code reste sous leur copyright.",
-    techStack: "Interface Wails + React + Vite",
 
     // Status Messages
     statusServerLoadError: "Erreur chargement serveurs:",
@@ -582,6 +560,23 @@ const translations = {
     runIdCopyFailed: "Copie impossible. L'ID d'exécution est {id}",
     runAgainJobGone: "La tâche « {name} » n'existe plus sur cet ordinateur.",
     runAgainNothing: "Cette exécution n'a rien enregistré à reprendre. Lancez plutôt une nouvelle sauvegarde.",
+    // Disks, security posture (docs/V4-GUI-AUDIT.md S12)
+    storageAwaitingTitle: "Disques de cet ordinateur : en attente d'approbation",
+    storageApprovedTitle: "Disques de cet ordinateur",
+    storageWhoApprovesManaged: "Votre administrateur approuve les disques de cet ordinateur.",
+    storageWhoApprovesHere: "Les disques sont approuvés sur cet ordinateur par un administrateur.",
+    err_NB2030: "Les disques de cet ordinateur n'ont pas pu être lus",
+    err_NB2031: "Une cible de sauvegarde n'a pas encore été approuvée",
+    err_NB2032: "Un disque approuvé a changé. Approuvez à nouveau les disques.",
+    err_NB2033: "Cet ordinateur a été déplacé vers un autre serveur de gestion ; les disques approuvés auparavant ne s'appliquent plus. Approuvez-les à nouveau.",
+    err_NB2034: "Cette approbation ne peut pas être appliquée. Vérifiez les disques et réessayez.",
+    err_NB2035: "Un disque approuvé est introuvable sur cet ordinateur",
+    err_NB4001: "Cette version de Windows précède les protections contre l'exécution spéculative (Spectre, Meltdown). Mettez à jour Windows et le micrologiciel du système.",
+    err_NB4002: "Ce processeur ou son microcode ne peut pas atténuer la spéculation sur les cibles de branchement (Spectre v2). Appliquez le dernier BIOS ou UEFI du fabricant.",
+    err_NB4003: "Windows Update n'a pas réussi récemment : les mises à jour de sécurité et de microcode n'arrivent peut-être pas",
+    // About (S12)
+    thisComputer: "Cet ordinateur : {name}",
+    creditsTitle: "Crédits et licences",
   },
   en: {
     apiTokenId: "API token ID",
@@ -596,20 +591,16 @@ const translations = {
     updatePendingBanner: "Updating the agent to {version}: the service restarts during the install.",
     agentLineOlderBanner: "This agent must be updated to {version} for its control server: scheduled backups do not run until then.",
     agentLineNewerBanner: "This agent is newer than its control server, which must be updated to {version}: scheduled backups do not run until then.",
-    storageTitle: "Storage identity",
-    storageError: "Storage identity requires intervention",
-    storageReview: "Review the device and partition identities before approving selected devices.",
-    storagePrevious: "Previously approved devices",
-    storageBoot: "Boot Drive",
-    storageDevice: "Device",
+    storageError: "This computer's disks need attention",
+    storageReview: "Choose the disks this computer may back up as whole-disk images, then approve them.",
+    storageBoot: "Boot drive",
+    storageDevice: "Disk",
     storageEvidence: "Disk and partition evidence",
-    storageDashboard: "Resolve this error through the control server dashboard. Local approval is disabled for joined agents.",
-    storageJoinedHelp: "Storage is approved on the control server dashboard.",
-    storageApprovedRevision: "Storage approved (revision {n})",
+    storageApprovedRevision: "approved (revision {n})",
     storageIdentityStrong: "Identified by a hardware serial",
     storageIdentityWeak: "No hardware serial: identified by its disk and partition layout",
     storageIdentityNone: "No disk identifier: cannot be approved",
-    storageApprove: "Approve selected devices",
+    storageApprove: "Approve selected disks",
     errNoRuntime: "Wails runtime unavailable",
     errPrefix: "Error",
     errNeedDirectory: "At least one directory is required",
@@ -771,7 +762,7 @@ const translations = {
     filesToExclude: "Files to exclude (one per line, optional)",
     uploadLimitLabel: "Upload limit (Mbps, 0 = unlimited)",
     uploadLimitHint: "Caps backup upload bandwidth. 0 = no limit.",
-    securityWarningTitle: "Security warnings",
+    securityWarningTitle: "Security warnings for this computer",
 
 
 
@@ -865,25 +856,7 @@ const translations = {
     // About
     aboutTitle: "About",
     version: "Version",
-    features: "Features",
-    featuresList: {
-      directories: "Directory & disk backup",
-      machine: "Full machine (C:\\, D:\\, etc.)",
-      restore: "Snapshot restoration",
-      vss: "VSS support (Shadow Copy)",
-      dedup: "Deduplication & compression",
-      modern: "Modern Wails interface"
-    },
-    technology: "Technology",
-    techList: {
-      wails: "Wails v2 (Go + React)",
-      performance: "Native performance",
-      interface: "Modern interface",
-      logs: "Integrated debug logs",
-      nogpu: "No GPU dependency"
-    },
     basedOn: "Based on proxmoxbackupclient_go by Tiziano Bacocco and NimbusBackupClient by RDEM Systems, whose code remains under their copyright.",
-    techStack: "Wails + React + Vite interface",
 
     // Status Messages
     statusServerLoadError: "Error loading servers:",
@@ -1166,6 +1139,23 @@ const translations = {
     runIdCopyFailed: "Could not copy. The Run ID is {id}",
     runAgainJobGone: "The job “{name}” no longer exists on this computer.",
     runAgainNothing: "This run recorded nothing to take again. Start a new backup instead.",
+    // Disks, security posture (docs/V4-GUI-AUDIT.md S12)
+    storageAwaitingTitle: "This computer's disks: awaiting approval",
+    storageApprovedTitle: "This computer's disks",
+    storageWhoApprovesManaged: "Your administrator approves this computer's disks.",
+    storageWhoApprovesHere: "Disks are approved on this computer by an administrator.",
+    err_NB2030: "This computer's disks could not be read",
+    err_NB2031: "A backup target has not been approved yet",
+    err_NB2032: "An approved disk changed. Approve the disks again.",
+    err_NB2033: "This computer was moved to another management server; the disks approved before no longer apply. Approve them again.",
+    err_NB2034: "This approval cannot be applied. Review the disks and try again.",
+    err_NB2035: "An approved disk was not found on this computer",
+    err_NB4001: "This Windows build predates the speculative-execution mitigations (Spectre, Meltdown). Update Windows and the system firmware.",
+    err_NB4002: "This processor or its microcode cannot mitigate branch-target speculation (Spectre v2). Apply the manufacturer's latest BIOS or UEFI firmware.",
+    err_NB4003: "Windows Update has not succeeded recently, so security and microcode updates may not be arriving",
+    // About (S12)
+    thisComputer: "This computer: {name}",
+    creditsTitle: "Credits and licenses",
   },
   es: {
     apiTokenId: "ID del token de API",
@@ -1180,20 +1170,16 @@ const translations = {
     updatePendingBanner: "Actualizando el agente a {version}: el servicio se reinicia durante la instalación.",
     agentLineOlderBanner: "Este agente debe actualizarse a {version} para su servidor de control: las copias programadas no se ejecutan hasta entonces.",
     agentLineNewerBanner: "Este agente es más reciente que su servidor de control, que debe actualizarse a {version}: las copias programadas no se ejecutan hasta entonces.",
-    storageTitle: "Identidad del almacenamiento",
-    storageError: "La identidad del almacenamiento requiere intervención",
-    storageReview: "Revise las identidades de los discos y particiones antes de aprobar los dispositivos seleccionados.",
-    storagePrevious: "Dispositivos aprobados",
+    storageError: "Los discos de este equipo requieren atención",
+    storageReview: "Elija los discos que este equipo puede copiar como imágenes completas y apruébelos.",
     storageBoot: "Disco de arranque",
-    storageDevice: "Dispositivo",
+    storageDevice: "Disco",
     storageEvidence: "Identidad del disco y las particiones",
-    storageDashboard: "Resuelva este error en el panel del servidor. La aprobación local está desactivada para los agentes inscritos.",
-    storageJoinedHelp: "El almacenamiento se aprueba en el panel del servidor.",
-    storageApprovedRevision: "Almacenamiento aprobado (revisión {n})",
+    storageApprovedRevision: "aprobados (revisión {n})",
     storageIdentityStrong: "Identificado por un número de serie de hardware",
     storageIdentityWeak: "Sin número de serie de hardware: identificado por la disposición del disco y sus particiones",
     storageIdentityNone: "Sin identificador de disco: no se puede aprobar",
-    storageApprove: "Aprobar dispositivos",
+    storageApprove: "Aprobar los discos seleccionados",
     errNoRuntime: "Runtime de Wails no disponible",
     errPrefix: "Error",
     errNeedDirectory: "Se requiere al menos un directorio",
@@ -1355,7 +1341,7 @@ const translations = {
     filesToExclude: "Archivos a excluir (uno por línea, opcional)",
     uploadLimitLabel: "Límite de subida (Mbps, 0 = ilimitado)",
     uploadLimitHint: "Limita el ancho de banda de subida de las copias. 0 = sin límite.",
-    securityWarningTitle: "Avisos de seguridad",
+    securityWarningTitle: "Advertencias de seguridad de este equipo",
 
 
 
@@ -1449,25 +1435,7 @@ const translations = {
     // About
     aboutTitle: "Acerca de",
     version: "Versión",
-    features: "Funciones",
-    featuresList: {
-      directories: "Copia de directorios y discos",
-      machine: "Máquina completa (C:\\, D:\\, etc.)",
-      restore: "Restauración de snapshots",
-      vss: "Compatibilidad VSS (Shadow Copy)",
-      dedup: "Deduplicación y compresión",
-      modern: "Interfaz moderna con Wails"
-    },
-    technology: "Tecnología",
-    techList: {
-      wails: "Wails v2 (Go + React)",
-      performance: "Rendimiento nativo",
-      interface: "Interfaz moderna",
-      logs: "Registros de depuración integrados",
-      nogpu: "Sin dependencia de GPU"
-    },
     basedOn: "Basado en proxmoxbackupclient_go de Tiziano Bacocco y en NimbusBackupClient de RDEM Systems, cuyo código sigue bajo su copyright.",
-    techStack: "Interfaz Wails + React + Vite",
 
     // Status Messages
     statusServerLoadError: "Error al cargar los servidores:",
@@ -1750,6 +1718,23 @@ const translations = {
     runIdCopyFailed: "No se pudo copiar. El ID de ejecución es {id}",
     runAgainJobGone: "La tarea «{name}» ya no existe en este equipo.",
     runAgainNothing: "Esta ejecución no registró nada que volver a copiar. Inicie una copia nueva.",
+    // Disks, security posture (docs/V4-GUI-AUDIT.md S12)
+    storageAwaitingTitle: "Discos de este equipo: pendientes de aprobación",
+    storageApprovedTitle: "Discos de este equipo",
+    storageWhoApprovesManaged: "Su administrador aprueba los discos de este equipo.",
+    storageWhoApprovesHere: "Un administrador aprueba los discos en este equipo.",
+    err_NB2030: "No se pudieron leer los discos de este equipo",
+    err_NB2031: "Un destino de copia aún no se ha aprobado",
+    err_NB2032: "Un disco aprobado cambió. Vuelva a aprobar los discos.",
+    err_NB2033: "Este equipo se trasladó a otro servidor de gestión; los discos aprobados antes ya no valen. Vuelva a aprobarlos.",
+    err_NB2034: "Esta aprobación no se puede aplicar. Revise los discos e inténtelo de nuevo.",
+    err_NB2035: "No se encontró en este equipo un disco aprobado",
+    err_NB4001: "Esta versión de Windows es anterior a las protecciones contra la ejecución especulativa (Spectre, Meltdown). Actualice Windows y el firmware del sistema.",
+    err_NB4002: "Este procesador o su microcódigo no puede mitigar la especulación de destinos de salto (Spectre v2). Aplique el BIOS o UEFI más reciente del fabricante.",
+    err_NB4003: "Windows Update no se ha completado recientemente: puede que las actualizaciones de seguridad y microcódigo no lleguen",
+    // About (S12)
+    thisComputer: "Este equipo: {name}",
+    creditsTitle: "Créditos y licencias",
   },
 }
 

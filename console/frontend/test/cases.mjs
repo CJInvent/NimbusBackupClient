@@ -24,7 +24,8 @@ export const cases = [
   ['Header (managed, branded)', `${S}/frame/Header.jsx`, { brand: F.brand }],
   ['Header (managed, fr)', `${S}/frame/Header.jsx`, { brand: F.brand }, 'fr'],
   ['OrgSuspendedBanner', `${S}/frame/OrgSuspendedBanner.jsx`, { cpStatus: { org_suspended: true } }],
-  ['SecurityWarnings', `${S}/frame/SecurityWarnings.jsx`, { warnings: ['Windows Defender real-time protection is off'] }],
+  ['SecurityWarnings', `${S}/frame/SecurityWarnings.jsx`, { warnings: ['[NB-4003] Windows Update has not succeeded recently :: 61 days ago'] }],
+  ['SecurityWarnings (fr)', `${S}/frame/SecurityWarnings.jsx`, { warnings: ['[NB-4001] this Windows build predates the speculative-execution mitigations'] }, 'fr'],
   ['Tabs (managed, restore permitted)', `${S}/frame/Tabs.jsx`, { tabs: ['status', 'backup', 'restore', 'about'], activeTab: 'backup', onSelect: F.noop }],
   ['Tabs (standalone, fr)', `${S}/frame/Tabs.jsx`, { tabs: ['status', 'backup', 'restore', 'setup', 'about'], activeTab: 'setup', onSelect: F.noop }, 'fr'],
   ['ServiceDown', `${S}/status/StateScreens.jsx#ServiceDown`, {}],
@@ -133,8 +134,7 @@ export const cases = [
   ['RestoreScreen (fr)', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ selectedSnapshot: null }), managed: false, hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }, 'fr'],
 
   // about
-  ['AboutLists', `${S}/about/AboutLists.jsx`, {}],
-  ['AboutScreen', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }],
+  ['AboutScreen', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', hostname: 'DESKTOP-01' }],
   ['AboutScreen (es)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }, 'es'],
   ['AboutScreen (managed, branded)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', brand: F.brand }],
   ['AboutSupport (full contact)', `${S}/about/AboutSupport.jsx`, { brand: F.brand }],

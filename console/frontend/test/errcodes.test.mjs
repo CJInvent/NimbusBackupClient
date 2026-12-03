@@ -15,7 +15,7 @@ const goFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 
 test('every coded error has a translation in all three languages', () => {
   const codes = new Set()
-  for (const f of [...goFiles(join(repo, 'gui')), ...goFiles(join(repo, 'console'))]) {
+  for (const f of [...goFiles(join(repo, 'gui')), ...goFiles(join(repo, 'console')), ...goFiles(join(repo, 'controlplane'))]) {
     for (const m of readFileSync(f, 'utf8').matchAll(/"\[NB-(\d{4})\]/g)) codes.add(m[1])
   }
   assert.ok(codes.size > 30, `found only ${codes.size} codes; the scan no longer matches the sources`)
