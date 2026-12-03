@@ -433,6 +433,11 @@ func describeToken(tok windows.Token) (*Caller, error) {
 		return nil, fmt.Errorf("the client's Administrators membership: %w", err)
 	}
 	who := &Caller{UserSID: u.User.Sid.String(), SessionID: session, Elevated: elevated, Admin: admin}
+	// The profile folder is best effort: without it a non-administrator's
+	// restores are refused (restore_scope.go), never allowed by default.
+	if dir, err := tok.GetUserProfileDirectory(); err == nil {
+		who.Profile = dir
+	}
 	if account, domain, _, err := u.User.Sid.LookupAccount(""); err == nil {
 		who.Account = account
 		if domain != "" {

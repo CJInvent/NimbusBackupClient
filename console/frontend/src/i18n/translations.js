@@ -334,6 +334,8 @@ const translations = {
     err_NB3012: "terme de recherche requis",
     err_NB3013: "chemin de destination refusé",
     err_NB3020: "cette action demande les droits d'administrateur : utilisez « Élever les permissions »",
+    err_NB3021: "vous ne pouvez restaurer que dans votre propre dossier utilisateur ; demandez à un administrateur de restaurer ailleurs",
+    err_NB3022: "restaurer vers les emplacements d'origine demande les droits d'administrateur : utilisez « Élever les permissions »",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -915,6 +917,8 @@ const translations = {
     err_NB3012: "search term required",
     err_NB3013: "destination path refused",
     err_NB3020: "this needs administrator permission: use Elevate permissions",
+    err_NB3021: "you can restore only into your own user folder; ask an administrator to restore elsewhere",
+    err_NB3022: "restoring to the original locations needs administrator permission: use Elevate permissions",
 
 
     // --- read-only status panel (StatusPanel.jsx) ---
@@ -1497,6 +1501,8 @@ const translations = {
     err_NB3012: "se requiere un término de búsqueda",
     err_NB3013: "ruta de destino rechazada",
     err_NB3020: "esta acción requiere permisos de administrador: use «Elevar permisos»",
+    err_NB3021: "solo puede restaurar en su propia carpeta de usuario; pida a un administrador que restaure en otro lugar",
+    err_NB3022: "restaurar en las ubicaciones originales requiere permisos de administrador: use «Elevar permisos»",
 
     // --- read-only status panel (StatusPanel.jsx) ---
     tabStatus: "Estado",

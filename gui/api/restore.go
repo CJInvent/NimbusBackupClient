@@ -253,6 +253,9 @@ func (s *Server) handleRestoreQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.restoreScope(w, r, op.Name, call.Params) {
+		return
+	}
 	result, err := h.RestoreQuery(op.Name, call.Params)
 	if err != nil {
 		s.writeError(w, err.Error(), http.StatusBadRequest)
@@ -286,6 +289,9 @@ func (s *Server) handleRestoreJobStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.restoreScope(w, r, op.Name, call.Params) {
+		return
+	}
 	job := s.restoreJobs.begin(op.Name)
 	params := call.Params
 	go func() {
