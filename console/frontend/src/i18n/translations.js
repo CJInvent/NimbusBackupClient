@@ -277,6 +277,7 @@ const translations = {
     // About
     aboutTitle: "À propos",
     version: "Version",
+    build: "Build",
     basedOn: "Basé sur proxmoxbackupclient_go de Tiziano Bacocco et sur NimbusBackupClient de RDEM Systems, dont le code reste sous leur copyright.",
 
     // Status Messages
@@ -856,6 +857,7 @@ const translations = {
     // About
     aboutTitle: "About",
     version: "Version",
+    build: "Build",
     basedOn: "Based on proxmoxbackupclient_go by Tiziano Bacocco and NimbusBackupClient by RDEM Systems, whose code remains under their copyright.",
 
     // Status Messages
@@ -1435,6 +1437,7 @@ const translations = {
     // About
     aboutTitle: "Acerca de",
     version: "Versión",
+    build: "Compilación",
     basedOn: "Basado en proxmoxbackupclient_go de Tiziano Bacocco y en NimbusBackupClient de RDEM Systems, cuyo código sigue bajo su copyright.",
 
     // Status Messages

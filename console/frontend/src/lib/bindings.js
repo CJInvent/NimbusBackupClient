@@ -18,6 +18,7 @@ const app = typeof window !== 'undefined' && window.go && window.go.main ? (wind
 // Configuration, version, machine
 export const GetConfigWithHostname = app.GetConfigWithHostname
 export const GetVersion = app.GetVersion
+export const GetBuild = app.GetBuild
 export const GetSystemInfo = app.GetSystemInfo
 export const GetLastBackupDirs = app.GetLastBackupDirs
 export const GetSecurityWarnings = app.GetSecurityWarnings

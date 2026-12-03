@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { GetVersion, GetSystemInfo, GetLastBackupDirs, GetConfigWithHostname } from '../lib/bindings'
+import { GetVersion, GetBuild, GetSystemInfo, GetLastBackupDirs, GetConfigWithHostname } from '../lib/bindings'
 
 // What the window reads once at mount: the version, the machine (mode, admin
 // status, service availability), the saved configuration with the machine's
@@ -8,6 +8,7 @@ import { GetVersion, GetSystemInfo, GetLastBackupDirs, GetConfigWithHostname } f
 export default function useAppData(setBackupDirs) {
   const [hostname, setHostname] = useState('')
   const [appVersion, setAppVersion] = useState('dev')
+  const [appBuild, setAppBuild] = useState('')
   const [systemInfo, setSystemInfo] = useState({ mode: 'Standalone', is_admin: false, service_available: false, os: '' })
   const [config, setConfig] = useState({
     baseurl: '',
@@ -29,6 +30,7 @@ export default function useAppData(setBackupDirs) {
           const version = await GetVersion()
           setAppVersion(version || 'dev')
         }
+        if (GetBuild) setAppBuild((await GetBuild()) || '')
 
         // Load system info (mode, admin status, service availability)
         if (GetSystemInfo) {
@@ -81,5 +83,5 @@ export default function useAppData(setBackupDirs) {
     loadData()
   }, [])
 
-  return { hostname, appVersion, systemInfo, config, setConfig }
+  return { hostname, appVersion, appBuild, systemInfo, config, setConfig }
 }

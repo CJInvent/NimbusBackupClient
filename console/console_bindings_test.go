@@ -185,6 +185,7 @@ func first[T any](_ T, err error) error { return err }
 var bindingCases = map[string]bindingCase{
 	// The console's own facts: no request at all.
 	"GetVersion":              {call: func(c *Console) error { c.GetVersion(); return nil }},
+	"GetBuild":                {call: func(c *Console) error { c.GetBuild(); return nil }},
 	"SetTrayLanguage":         {call: func(c *Console) error { c.SetTrayLanguage("en"); return nil }},
 	"LastVolumeListTruncated": {call: func(c *Console) error { c.LastVolumeListTruncated(); return nil }},
 	// The folder picker lists as the user until V4-LOCAL-API P3.

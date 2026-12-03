@@ -18,6 +18,14 @@ import (
 // GetVersion is the console's own build stamp.
 func (c *Console) GetVersion() string { return appVersion }
 
+// GetBuild is the commit the console was built from, or "" for a local build.
+func (c *Console) GetBuild() string {
+	if len(appBuild) > 7 {
+		return appBuild[:7]
+	}
+	return appBuild
+}
+
 // GetSystemInfo is what the screens know about the machine before anything
 // else loads: the hostname (GET /status), whether the service answered, and
 // the console's operating system, which the restore screen compares with a

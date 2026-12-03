@@ -5,9 +5,9 @@ import { brandOf } from '../../lib/brand'
 
 // The About tab (docs/V4-GUI-AUDIT.md 3.11, 4.12): the MSP's name, mark and
 // support contact on a managed machine, the neutral ones otherwise; the
-// version and this computer's name; and the credit and license the GPL asks
+// version and build (the commit) and this computer's name; and the credit and license the GPL asks
 // for. No third-party link, image, offer or marketing list.
-export default function AboutScreen({ active, appVersion, hostname, brand = brandOf(null) }) {
+export default function AboutScreen({ active, appVersion, appBuild = '', hostname, brand = brandOf(null) }) {
   const { t } = useTranslation()
   return (
     <div className={`tab-content ${active ? 'active' : ''}`}>
@@ -15,7 +15,7 @@ export default function AboutScreen({ active, appVersion, hostname, brand = bran
       <div className="about-head">
         <BrandMark brand={brand} size={64} />
         <h3>{brand.name}</h3>
-        <p className="about-version">{t('version')} {appVersion}</p>
+        <p className="about-version">{t('version')} {appVersion}{appBuild && ` · ${t('build')} ${appBuild}`}</p>
         {hostname && <p>{t('thisComputer').replace('{name}', hostname)}</p>}
         {brand.org && <p>{t('managedFor', { org: brand.org })}</p>}
       </div>

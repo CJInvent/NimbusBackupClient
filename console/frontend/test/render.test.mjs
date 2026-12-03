@@ -232,3 +232,22 @@ test('the machine context: each state, its tabs, and unknown policy is no restor
   assert.deepEqual(tabsFor(st({})), ['status', 'backup', 'restore', 'setup', 'about'])
 })
 
+
+// S12: the storage panel is words only. A managed machine's administrator
+// approves its disks on the server, and the panel never links there (3.10).
+test('S12: the storage panel draws no link and no checkbox on a managed machine', async () => {
+  for (const name of ['StorageIdentityPanel (awaiting, managed)', 'StorageIdentityPanel (error, fr)']) {
+    const { html } = await render(cases.find(x => x[0] === name))
+    assert.doesNotMatch(html, /<a[\s>]|href=|dashboard|nimbus\.example\.com/i, name)
+    assert.doesNotMatch(html, /type="checkbox"/, name)
+  }
+  const { html } = await render(cases.find(x => x[0] === 'StorageIdentityPanel (awaiting, standalone)'))
+  assert.match(html, /type="checkbox"/)
+})
+
+test('S12: the About tab shows the build beside the version, and only when it has one', async () => {
+  const withBuild = await render(cases.find(x => x[0] === 'AboutScreen (with build)'))
+  assert.match(withBuild.text, /Version 1\.01\.03 · Build a1b2c3d/)
+  const without = await render(cases.find(x => x[0] === 'AboutScreen'))
+  assert.doesNotMatch(without.text, /Build/)
+})

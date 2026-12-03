@@ -981,7 +981,7 @@ jobs:
         working-directory: console
         env:
           GOWORK: off
-        run: wails build -clean -platform windows/amd64 -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }}"
+        run: wails build -clean -platform windows/amd64 -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }} -X main.appBuild=${{ github.sha }}"
 
       # The console's size against its budget (docs/V4-CONSOLE.md section 5
       # item 4). Set close to the measured size, so the next unexplained

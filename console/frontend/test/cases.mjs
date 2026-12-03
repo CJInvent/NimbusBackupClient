@@ -134,7 +134,14 @@ export const cases = [
   ['RestoreScreen (fr)', `${S}/restore/RestoreScreen.jsx`, { active: true, r: F.restore({ selectedSnapshot: null }), managed: false, hostname: 'DESKTOP-01', systemInfo: { os: 'windows' } }, 'fr'],
 
   // about
+  // storage identity panel (3.10): awaiting, awaiting managed, approved, error
+  ['StorageIdentityPanel (awaiting, standalone)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 0, joined: false, devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] }, onApprove: F.noop }],
+  ['StorageIdentityPanel (awaiting, managed)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 0, joined: true, dashboard_url: 'https://nimbus.example.com/machines/12', devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] } }],
+  ['StorageIdentityPanel (approved)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 3, joined: false, devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] }, onApprove: F.noop }],
+  ['StorageIdentityPanel (error, fr)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 2, joined: true, error: '[NB-2031] storage identity changed', dashboard_url: 'https://nimbus.example.com/machines/12', devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] } }, 'fr'],
+
   ['AboutScreen', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', hostname: 'DESKTOP-01' }],
+  ['AboutScreen (with build)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', appBuild: 'a1b2c3d', hostname: 'DESKTOP-01' }],
   ['AboutScreen (es)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }, 'es'],
   ['AboutScreen (managed, branded)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', brand: F.brand }],
   ['AboutSupport (full contact)', `${S}/about/AboutSupport.jsx`, { brand: F.brand }],
