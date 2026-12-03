@@ -17,6 +17,7 @@ import useScheduler from './hooks/useScheduler'
 import useBackupRun from './hooks/useBackupRun'
 import usePicker from './hooks/usePicker'
 import useRestore from './hooks/useRestore'
+import useElevation from './hooks/useElevation'
 
 import makeServerActions from './screens/setup/serverActions'
 import makeSaveControlServer from './screens/setup/controlServerActions'
@@ -55,6 +56,7 @@ function App() {
   const ctx = machineContext({ cpStatus, readOnly, serviceUp })
   const tabs = tabsFor(ctx)
   const brand = useBrand(cpStatus)
+  const elevation = useElevation(serviceUp)
   const now = useTargets()
   const editor = useJobEditor()
   const app = useAppData(now.setBackupDirs)
@@ -66,6 +68,15 @@ function App() {
   const r = useRestore({
     t, notify, hostname: app.hostname, systemInfo: app.systemInfo, openPicker: pick.openPicker, ask: dlg.ask,
   })
+
+  // Elevate permissions (V4-LOCAL-API section 6): the first window hides while
+  // the elevated one runs and comes back on the tab it ended on; the elevated
+  // window shows one tab and ends when another is chosen.
+  const onElevate = async (tab) => {
+    try { setActiveTab(await elevation.elevate(tab)) } catch (e) { notify.error(e) }
+  }
+  useEffect(() => { if (elevation.startTab) setActiveTab(elevation.startTab) }, [elevation.startTab])
+  const selectTab = (id) => (elevation.startTab && id !== elevation.startTab ? elevation.leave(id) : setActiveTab(id))
 
   const srv = { ...servers, ...makeServerActions(servers, notify, t, dlg.ask) }
   const cp = {
@@ -106,7 +117,7 @@ function App() {
 
   return (
     <>
-      <Header brand={brand} />
+      <Header brand={brand} elevated={!!elevation.startTab} />
 
       <OrgSuspendedBanner cpStatus={cpStatus} />
       <ReleaseBanners status={cpStatus} />
@@ -129,7 +140,7 @@ function App() {
       <div className="container">
         <SecurityWarnings warnings={security.securityWarnings} />
 
-        <Tabs tabs={tabs} activeTab={tab} onSelect={setActiveTab} />
+        <Tabs tabs={tabs} activeTab={tab} onSelect={selectTab} />
         <Notice notice={notice} onDismiss={notify.dismiss} />
 
         <div className={`tab-content ${tab === 'status' ? 'active' : ''}`}>
@@ -137,9 +148,9 @@ function App() {
           {tab === 'status' && <StatusPanel version={app.appVersion} hostname={app.hostname} managed={ctx.managed} />}
         </div>
 
-        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} settings={settings} />}
+        {tabs.includes('setup') && <SetupScreen active={tab === 'setup'} srv={srv} cp={cp} settings={settings} elevation={elevation} onElevate={onElevate} />}
 
-        <BackupScreen active={tab === 'backup'} ctx={ctx} now={now} editor={editor} run={run} jobs={jobs} app={app} act={act} />
+        <BackupScreen active={tab === 'backup'} ctx={ctx} now={now} editor={editor} run={run} jobs={jobs} app={app} act={act} elevation={elevation} onElevate={onElevate} />
 
         {tabs.includes('restore') && <RestoreScreen
           active={tab === 'restore'}
@@ -147,6 +158,8 @@ function App() {
           managed={ctx.managed}
           hostname={app.hostname}
           systemInfo={app.systemInfo}
+          elevation={elevation}
+          onElevate={onElevate}
         />}
 
         <AboutScreen active={tab === 'about'} appVersion={app.appVersion} appBuild={app.appBuild} hostname={app.hostname} brand={brand} />

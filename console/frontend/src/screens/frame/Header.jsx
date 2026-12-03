@@ -5,7 +5,7 @@ import { brandOf } from '../../lib/brand'
 
 // The window's header: the MSP's name and mark on a managed machine, the
 // neutral ones otherwise; under it, whose computer this is.
-export default function Header({ brand = brandOf(null) }) {
+export default function Header({ brand = brandOf(null), elevated = false }) {
   const { t } = useTranslation()
   return (
     <div className="header">
@@ -17,6 +17,7 @@ export default function Header({ brand = brandOf(null) }) {
             <p>{brand.org ? t('managedFor', { org: brand.org }) : t('appSubtitle')}</p>
           </div>
         </div>
+        {elevated && <span className="badge badge-admin">{t('adminBadge')}</span>}
         <HeaderControls />
       </div>
     </div>

@@ -177,6 +177,8 @@ var bindingCases = map[string]bindingCase{
 	// The console's own facts: no request at all.
 	"GetVersion":              {call: func(c *Console) error { c.GetVersion(); return nil }},
 	"GetBuild":                {call: func(c *Console) error { c.GetBuild(); return nil }},
+	"GetStartTab":             {call: func(c *Console) error { c.GetStartTab(); return nil }},
+	"EndElevated":             {call: func(c *Console) error { c.EndElevated("restore"); return nil }},
 	"SetTrayLanguage":         {call: func(c *Console) error { c.SetTrayLanguage("en"); return nil }},
 	"LastVolumeListTruncated": {call: func(c *Console) error { c.LastVolumeListTruncated(); return nil }},
 	// The folder picker lists as the user until V4-LOCAL-API P3.
@@ -191,6 +193,10 @@ var bindingCases = map[string]bindingCase{
 		return first(c.CreateFolder(dir, "new"))
 	}},
 	"DefaultSaveDir": {call: func(c *Console) error { c.DefaultSaveDir(); return nil }},
+
+	// Elevation: who the service thinks this window is, and the second window.
+	"GetCaller": {call: func(c *Console) error { return first(c.GetCaller()) }, want: []call{get("/caller")}},
+	"Elevate":   {call: func(c *Console) error { _, err := c.Elevate("restore"); _ = err; return nil }},
 
 	// The machine and its configuration.
 	"GetSystemInfo":         {call: func(c *Console) error { c.GetSystemInfo(); return nil }, want: []call{get("/status")}},

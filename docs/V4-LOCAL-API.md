@@ -399,3 +399,88 @@ before P3.
   makes it safe; org policy can still turn it off.
 - **Before P3:** identification level against impersonated writes (section 10,
   "P1 as built", second item).
+
+### P2 to P5 as built (2026-12-03)
+
+**Decision taken (CJ may overturn).** P1's open question (identification-level
+impersonation) is answered with its recommendation: the console keeps
+`SECURITY_IDENTIFICATION`; the service checks the caller's rights itself and
+writes as SYSTEM; the owner of what it writes is to be set to the caller (see
+"not built" below).
+
+**P2, the route table (`gui/api/routes.go`).** Every route is registered
+through `Server.handle(pattern, handler, read, write)`; the two needs are
+`NeedUser`, `NeedAdmin` or `NeedNone` (method not served: 405 before the
+handler). `routeMiddleware` runs inside the read-only lockdown, which keeps its
+own allowlist and still answers first on a locked machine. A path that is not
+clean (`..`, `.`, `//`) is refused 400, not cleaned; an unregistered path is
+404 even to an administrator. An admin route refuses a standard user and a
+UAC-filtered administrator with `[NB-3020]` (en/fr/es). Admin: `/config/save`,
+`/controlplane/save`, `/jobs/create|update|delete/`, `/pbs/save|delete/|default|
+fingerprint|test|discover`, `POST /storage/identity`. User: everything else,
+including `GET /pbs/servers` (sanitized, no secret; the Backup and Restore
+screens need the list for a standard user; **taken, CJ may overturn**) and
+`/caller`. Tests (`routes_test.go`): the admin set equals the specified list;
+each admin route refused to a standard user and a filtered administrator and
+served to an elevated one; user routes open; a 405 before the handler; an
+undeclared route refused; unclean paths refused; the lockdown still applies; a
+source test fails if code registers a route on the mux directly. Sabotage: a
+`/jobs/create` declared `NeedUser` fails two tests. The shared test caller is
+now an elevated administrator; the identity tests use a standard user.
+
+**P3, scoped destinations (`gui/api/restore_scope.go`).** A caller who is not an
+administrator restores, downloads and space-checks only into their own profile
+folder (`Caller.Profile`, read from the token with `GetUserProfileDirectory`,
+never from the request; unknown means refused). The destination is judged
+after resolving every link on its way (a junction or symlink leading out of
+the profile is outside; a destination that does not exist yet is judged by its
+deepest existing ancestor). Restoring to the original locations (`mode:
+original`) needs an administrator. Refusals: `[NB-3021]`, `[NB-3022]` (en/fr/es).
+An elevated administrator is unscoped. Tests cover the confinement (profile,
+other user, system folder, `..`, a same-prefix sibling, a link out, below a
+link out, relative, empty), each op's destination field, and the restore
+endpoints for a user and an administrator. **Not proven on Windows:** that
+`filepath.EvalSymlinks` resolves NTFS junctions the way the Linux test's
+symlink stands in for (ledger rows on W3), and the time between check and
+write (a destination swapped after the check) is closed only by the owner and
+rights of the profile itself.
+
+**P3, not built.** (a) Browse filtering (5.1): the service runs `AccessCheck` of
+each entry's stored descriptor against the caller's token. It needs the
+caller's token to reach the restore handler (today `RestoreHandler.RestoreQuery`
+takes no caller) and the descriptor reader for directory sidecars and NTFS
+images; a fail-closed design (omit what cannot be checked) is specified. (b)
+The owner of restored files set to the caller. (c) 5.3's folder picker in the
+service: the picker still lists in the console as the user, which already
+shows only what that user may see; moving it into the service needs
+per-entry `AccessCheck` because P1's identification-level pipe cannot be
+impersonated, so it trades a correct listing for a more complex one. Taken,
+CJ may overturn: leave the picker in the console. Until (a) lands, a standard
+user's Browse still lists names of other accounts' files in a backup of the
+whole machine; their restore is confined, so the exposure is names and
+structure, not contents or writes.
+
+**P4, Elevate permissions.** `GetCaller`, `GetStartTab`, `Elevate(tab)` and
+`EndElevated(tab)` are console bindings; `console/elevate_windows.go` starts a
+second instance with `ShellExecuteEx` / `runas` (`--elevated-tab=<tab>`), waits
+on its process handle and returns the tab from its exit code (a declined
+prompt is `[NB-3023]`, nothing changes; a failed start `[NB-3024]`). The
+elevated instance has its own single-instance id and web profile
+(`WebView2-admin`), no tray, a header badge, shows its one tab, and ends with
+the chosen tab when another is picked or the window is closed. The button
+(`components/ElevateButton.jsx`) is drawn in Restore, Setup and the jobs
+section, hidden (not disabled) when the window is elevated or the service has
+not said who it is. The first window hides while the elevated one runs.
+Not carried to the elevated window: the theme, accent, font size, language and
+open snapshot (6.2); the elevated window starts with its own defaults. **Not
+proven:** every Windows behavior (UAC prompt, the hide and return, the exit
+code, the lock names), ledger rows on W3.
+
+**P5.** `master.key` takes `restrictToServiceOnly` (SYSTEM and Administrators)
+when created and on every load, so older installs are repaired; a failure is
+logged, not fatal. `TestMasterKeyFileHasTheNarrowACL` (Windows CI) asserts the
+ACL, and that a widened file is narrowed on the next load. The DPAPI scope
+stays machine scope: the file's ACL, not the protector, is the control, and a
+user-scope protector would tie the key to the SYSTEM profile and break the
+service on a profile change. Taken, CJ may overturn.
+

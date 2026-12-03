@@ -23,4 +23,9 @@ const (
 	errBackupIDRequired   = "[NB-3007] backup ID required"
 	errSnapshotIDRequired = "[NB-3008] snapshot ID required"
 	errDestPathRequired   = "[NB-3009] destination folder required"
+
+	// Elevate permissions (docs/V4-LOCAL-API.md section 6): the person
+	// declined Windows' prompt, or the elevated window could not start.
+	errElevationCancelled   = "[NB-3023] the permissions were not changed"
+	errElevationUnavailable = "[NB-3024] the elevated window could not be started"
 )

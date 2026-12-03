@@ -20,4 +20,6 @@ export const SYMBOLS = {
   // Entry types in a backup's listing: data too.
   file: { glyph: '📄', label: 'symFile' },
   disk: { glyph: '💿', label: 'symDisk' },
+  // Windows' own mark for an action that asks for administrator permission.
+  shield: { glyph: '🛡️', label: 'symShield' },
 }

@@ -24,6 +24,7 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"sync/atomic"
 
 	"nimbusbackup/gui/api"
@@ -79,7 +80,11 @@ func (c *Console) startup(ctx context.Context) {
 	if _, err := c.service(); err != nil {
 		writeInfoLog("Service unreachable at startup - the console shows status only until it comes back")
 	}
-	go c.setupSystemTray()
+	// The elevated window has no tray icon (V4-LOCAL-API 6.3): the first
+	// window keeps it.
+	if *elevatedTab == "" {
+		go c.setupSystemTray()
+	}
 }
 
 // domReady is Wails' OnDomReady.
@@ -89,6 +94,11 @@ func (c *Console) domReady(context.Context) {
 
 // beforeClose is Wails' OnBeforeClose: closing the window hides it to the tray.
 func (c *Console) beforeClose(context.Context) (prevent bool) {
+	if *elevatedTab != "" {
+		// Closing the elevated window ends the session on the tab it was for.
+		writeInfoLog("Console.beforeClose() called - ending the elevated window")
+		os.Exit(tabExitCode(*elevatedTab))
+	}
 	writeInfoLog("Console.beforeClose() called - minimizing to tray")
 	c.minimizeToTray()
 	return true

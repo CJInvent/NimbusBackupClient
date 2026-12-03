@@ -140,6 +140,10 @@ export const cases = [
   ['StorageIdentityPanel (approved)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 3, joined: false, devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] }, onApprove: F.noop }],
   ['StorageIdentityPanel (error, fr)', '/src/components/StorageIdentityPanel.jsx', { status: { revision: 2, joined: true, error: '[NB-2031] storage identity changed', dashboard_url: 'https://nimbus.example.com/machines/12', devices: [{ id: 'dev-1', path: '\\\\.\\PhysicalDrive0', boot: true, model: 'Samsung SSD 980', size_bytes: 1e12, identity_strength: 'strong', disk_id: 'disk-guid-1', partitions: [{ id: 'part-1' }] }] } }, 'fr'],
 
+  // Elevate permissions (V4-LOCAL-API 6.1): shown while the window is not elevated
+  ['ElevateButton (not elevated)', '/src/components/ElevateButton.jsx', { elevation: { known: true, elevated: false }, tab: 'restore', onElevate: F.noop }],
+  ['ElevateButton (settings line, fr)', '/src/components/ElevateButton.jsx', { elevation: { known: true, elevated: false }, tab: 'setup', settings: true, onElevate: F.noop }, 'fr'],
+  ['Header (elevated window, es)', `${S}/frame/Header.jsx`, { elevated: true }, 'es'],
   ['AboutScreen', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', hostname: 'DESKTOP-01' }],
   ['AboutScreen (with build)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03', appBuild: 'a1b2c3d', hostname: 'DESKTOP-01' }],
   ['AboutScreen (es)', `${S}/about/AboutScreen.jsx`, { active: true, appVersion: '1.01.03' }, 'es'],
