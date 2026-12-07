@@ -618,7 +618,7 @@ func (a *App) cpHandleCommand(cmd controlplane.Command) controlplane.CommandResu
 }
 
 // applyManagedJobsFromCheckin is the OnManagedJobs hook. Named rather than a
-// closure so the check-in loop's callback list reads as a list of behaviours.
+// closure so the check-in loop's callback list reads as a list of behaviors.
 func applyManagedJobsFromCheckin(jobs []controlplane.ManagedJob) {
 	applyManagedJobs(jobs)
 }

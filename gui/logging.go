@@ -164,7 +164,7 @@ func init() {
 
 // resolveLogLevel maps a configured name to a level.
 //
-// Pure and exported to the package so the fallback behaviour is testable
+// Pure and exported to the package so the fallback behavior is testable
 // without a registry: the case that matters is a typo, and the requirement is
 // that it degrades to INFO rather than to silence.
 func resolveLogLevel(name string) logLevel {

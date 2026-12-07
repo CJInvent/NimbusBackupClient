@@ -41,7 +41,7 @@ type RestoreOptions struct {
 	DestPath     string
 
 	// Mode selects the destination policy. Empty defaults to alternate_abs
-	// (legacy behaviour: dest + full archive path).
+	// (legacy behavior: dest + full archive path).
 	Mode api.RestoreMode
 
 	// AllowCrossHost permits an in-place restore even when the snapshot was

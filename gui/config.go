@@ -174,6 +174,7 @@ func LoadConfig() *Config {
 		// Config doesn't exist yet, return empty config
 		return config
 	}
+	hardenExistingFile(configPath)
 
 	if err := json.Unmarshal(data, config); err != nil {
 		return config
@@ -273,7 +274,7 @@ func (c *Config) Save() error {
 		return err
 	}
 
-	return atomicWriteFile(configPath, data, 0600)
+	return writeServiceOnlyFile(configPath, data)
 }
 
 func (c *Config) Validate() error {

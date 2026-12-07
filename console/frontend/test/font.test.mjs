@@ -35,7 +35,9 @@ test('the pre-paint script applies the stored choice before the first paint', ()
 })
 
 test('the CSS: Inter is the default face, Easy-read restores OpenDyslexic', () => {
-  const css = readFileSync(fileURLToPath(new URL('../src/index.css', import.meta.url)), 'utf8')
+  // index.css only imports the section files; the rules are in them.
+  const dir = fileURLToPath(new URL('../src/styles/', import.meta.url))
+  const css = readdirSync(dir).filter((f) => f.endsWith('.css')).map((f) => readFileSync(dir + f, 'utf8')).join('\n')
   assert.match(css, /--nc-font:\s+"Inter"/)
   assert.match(css, /html\[data-font="easyread"\]\s*\{\s*--nc-font:\s*"OpenDyslexic"/)
 })

@@ -1,0 +1,240 @@
+/* ---------------------------------------------------------------- tabs
+   THE canonical tab component for this app — every tab strip (top nav
+   today; any future tabbed surface) reuses .tabs/.tab rather than
+   hand-rolling page-specific CSS. Mirrored 1:1 in NimbusControl's
+   nimbus.css (.nc-tabs/.nc-tab) so the desktop app and the web portal
+   read as one product — if you change one, change the other.
+
+   Every tab is its own bordered pill, accent-tinted even at rest (not
+   just on hover/active), same idiom as .grid .card's perimeter below —
+   so the strip reads as a row of clearly separated controls instead of
+   a line of bare labels, and adjacent tabs stay visually distinct from
+   each other. The active tab gets the full treatment on top: solid
+   accent border, tinted fill, and an outward glow ring (the same
+   "accent perimeter + glow" idiom .nc-selected already uses), so which
+   tab is selected is never ambiguous. */
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid var(--nc-border);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+}
+.tab {
+    padding: 8px 18px;
+    cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--nc-accent) 30%, var(--nc-border));
+    border-radius: var(--nc-radius);
+    background: var(--nc-panel);
+    color: var(--nc-text-dim);
+    font-weight: 500;
+    user-select: none;
+    transition: color var(--nc-fast), border-color var(--nc-fast),
+                background var(--nc-fast), box-shadow var(--nc-fast);
+}
+.tab:hover {
+    color: var(--nc-text);
+    border-color: var(--nc-accent);
+    background: var(--nc-row-hover);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--nc-accent) 30%, transparent),
+                0 2px 10px color-mix(in srgb, var(--nc-accent) 20%, transparent);
+}
+.tab.active {
+    color: var(--nc-accent);
+    border-color: var(--nc-accent);
+    background: color-mix(in srgb, var(--nc-accent) 14%, var(--nc-panel));
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--nc-accent),
+                0 0 10px 1px color-mix(in srgb, var(--nc-accent) 45%, transparent);
+}
+/* Active still brightens on hover, same trick button.btn-primary uses, so
+   re-hovering the tab you're already on doesn't feel dead. */
+.tab.active:hover { filter: brightness(1.08); }
+
+/* ---------------------------------------------------------------- cards */
+.card {
+    background: var(--nc-panel);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+    padding: 12px;
+    margin-bottom: 12px;
+    transition: border-color var(--nc-fast);
+}
+/* Accent grid perimeters: cards inside a .grid carry a soft accent-tinted
+   border that sharpens on hover — visible structure without shouting. */
+.grid .card { border-color: color-mix(in srgb, var(--nc-accent) 30%, var(--nc-border)); }
+.grid .card:hover { border-color: var(--nc-accent); }
+.card h2, .card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--nc-border-soft);
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 12px;
+}
+
+/* ---------------------------------------------------------------- forms */
+.form-group { margin-bottom: 10px; }
+.form-group label, label {
+    display: block;
+    margin: 6px 0 3px;
+    font-weight: 500;
+    color: var(--nc-text-dim);
+    font-size: 12px;
+}
+input[type="text"], input[type="password"], input[type="email"],
+input[type="number"], select, textarea {
+    width: 100%;
+    padding: 5px 8px;
+    font: inherit;
+    color: var(--nc-text);
+    background: var(--nc-input-bg);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+    transition: border-color var(--nc-fast), box-shadow var(--nc-fast);
+}
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--nc-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--nc-accent) 30%, transparent);
+}
+input[type="checkbox"] { width: auto; margin-right: 6px; accent-color: var(--nc-accent); }
+
+/* ---------------------------------------------------------------- buttons */
+.btn {
+    font: inherit;
+    cursor: pointer;
+    padding: 5px 14px;
+    color: var(--nc-text);
+    background: var(--nc-panel);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+    transition: background var(--nc-fast), border-color var(--nc-fast);
+}
+.btn:hover:not(:disabled) { background: var(--nc-row-hover); border-color: var(--nc-accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primary {
+    background: var(--nc-accent);
+    border-color: var(--nc-accent);
+    color: var(--nc-accent-text);
+}
+.btn-primary:hover:not(:disabled) { background: var(--nc-accent); filter: brightness(1.08); }
+.btn-secondary { background: var(--nc-panel-head); }
+
+/* ---------------------------------------------------------------- tables */
+table { width: 100%; border-collapse: collapse; }
+th, td {
+    padding: 5px 8px;
+    height: 28px;
+    border-bottom: 1px solid var(--nc-border-soft);
+    text-align: left;
+    font-size: 12.5px;
+}
+th {
+    background: var(--nc-panel-head);
+    border-bottom: 2px solid color-mix(in srgb, var(--nc-accent) 45%, var(--nc-border));
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+}
+tbody tr { transition: background var(--nc-fast); }
+tbody tr:hover { background: var(--nc-row-hover); }
+
+/* ---------------------------------------------------------------- status */
+.progress {
+    height: 10px;
+    background: var(--nc-border-soft);
+    border-radius: var(--nc-radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--nc-border);
+}
+.progress-bar {
+    height: 100%;
+    background: var(--nc-accent);
+    transition: width 300ms ease-out;
+}
+
+.info-box {
+    /* Informational messages read in the accent family. */
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--nc-accent) 35%, var(--nc-border));
+    border-left: 3px solid var(--nc-accent);
+    border-radius: var(--nc-radius);
+    background: color-mix(in srgb, var(--nc-accent) 8%, var(--nc-panel-head));
+    color: color-mix(in srgb, var(--nc-accent) 60%, var(--nc-text));
+    margin-bottom: 10px;
+    font-size: 12.5px;
+}
+.info-box strong, .info-box b { color: var(--nc-accent); }
+
+.security-warning-banner {
+    padding: 8px 10px;
+    border: 1px solid var(--nc-warn-border);
+    border-left: 3px solid var(--nc-warn);
+    border-radius: var(--nc-radius);
+    background: var(--nc-warn-bg);
+    color: var(--nc-text);
+    margin-bottom: 10px;
+    font-size: 12.5px;
+}
+
+/* Control server connectivity readout */
+.cp-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+    background: var(--nc-panel-head);
+    font-size: 12.5px;
+}
+.cp-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--nc-err);
+    flex: none;
+}
+.cp-dot.ok  { background: var(--nc-ok); }
+.cp-dot.err { background: var(--nc-err); }
+
+
+/* ---------------------------------------------------------------- header controls
+   Theme, Font Size, and Language: one row, one element type (Dropdown),
+   same visual layer — replaces the old overlapping absolute toggle button
+   and the mismatched flag-button language switcher. */
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- Dropdown
+   Custom listbox (not native <select>) so Theme/Font Size/Language can share
+   one themed, snappily-animated component. The menu stays mounted at all
+   times; visibility/pointer-events gate interactivity while opacity+
+   transform provide the open/close animation. */
+.nc-dd { position: relative; display: inline-block; }
+
+.nc-dd-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    cursor: pointer;
+    padding: 5px 9px;
+    color: var(--nc-header-text);
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: var(--nc-radius);
+    transition: background var(--nc-fast), border-color var(--nc-fast);
+    white-space: nowrap;
+}

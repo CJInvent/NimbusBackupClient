@@ -88,7 +88,7 @@ func (a *App) SaveScheduledJob(job ScheduledJob) error {
 		return fmt.Errorf("failed to marshal jobs: %w", err)
 	}
 
-	if err := atomicWriteFile(jobsPath, data, 0600); err != nil {
+	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
 		return fmt.Errorf("failed to write jobs file: %w", err)
 	}
 
@@ -114,6 +114,7 @@ func (a *App) GetScheduledJobs() ([]ScheduledJob, error) {
 		}
 		return nil, err
 	}
+	hardenExistingFile(jobsPath)
 
 	var jobs []ScheduledJob
 	if err := json.Unmarshal(data, &jobs); err != nil {
@@ -164,7 +165,7 @@ func (a *App) UpdateScheduledJob(job ScheduledJob) error {
 		return fmt.Errorf("failed to marshal jobs: %w", err)
 	}
 
-	if err := atomicWriteFile(jobsPath, data, 0600); err != nil {
+	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
 		return fmt.Errorf("failed to write jobs file: %w", err)
 	}
 
@@ -200,7 +201,7 @@ func (a *App) DeleteScheduledJob(jobID string) error {
 		return err
 	}
 
-	return atomicWriteFile(jobsPath, data, 0600)
+	return writeServiceOnlyFile(jobsPath, data)
 }
 
 // jobIndex is the position of the job with this id, or -1.
@@ -325,7 +326,7 @@ func (a *App) executeJob(job ScheduledJob, requestID string, trigger api.RunTrig
 	// Save updated jobs
 	jobsPath, _ := getScheduledJobsPath()
 	data, _ := json.MarshalIndent(jobs, "", "  ")
-	if err := atomicWriteFile(jobsPath, data, 0600); err != nil {
+	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
 		writeWarnLog(fmt.Sprintf("Warning: Failed to save updated jobs: %v", err))
 	}
 }

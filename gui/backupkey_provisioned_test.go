@@ -2,7 +2,7 @@ package main
 
 // Seeding the org's encryption answer from a provisioning profile.
 //
-// THE BEHAVIOUR THIS EXISTS TO CHANGE: an enrolled agent that has never
+// THE BEHAVIOR THIS EXISTS TO CHANGE: an enrolled agent that has never
 // completed a check-in refuses to back up, because it cannot tell "this org
 // does not encrypt" from "I have not been told" and guessing either way is
 // either a silent downgrade or a stopped backup. Correct with no information —

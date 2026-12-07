@@ -45,7 +45,7 @@ const srcUnder = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) 
 // .jsx for rules 1-3 (text a component renders); .js as well for 4 and 5.
 // The catalog itself is where words in a language belong.
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const FILES = srcUnder(join(ROOT, 'src')).filter((f) => !f.endsWith(join('i18n', 'translations.js'))).sort();
+const FILES = srcUnder(join(ROOT, 'src')).filter((f) => !f.endsWith(join('i18n', 'translations.js')) && !f.includes(join('i18n', 'catalog') + '/')).sort();
 
 // Language-neutral by nature. Keep SHORT and honest.
 const ALLOW = [

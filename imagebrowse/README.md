@@ -49,7 +49,7 @@ detected and reported with an actionable message.
   `streams_interface=windows`.
 - The security-descriptor chain ($SDS scan → SecurityId → SD bytes, plus the
   legacy fallback) is exercised end-to-end on the fixture.
-- Corrupt-volume behaviour: cyclic FAT chains terminate, short cluster chains
+- Corrupt-volume behavior: cyclic FAT chains terminate, short cluster chains
   error rather than returning silently truncated files.
 
 ## Non-goals

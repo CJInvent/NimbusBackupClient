@@ -10,7 +10,7 @@ import (
 // dueManagedJobs — the seeding and catch-up rules.
 //
 // The clock is a parameter and the state is passed in, so all of this is
-// testable without waiting for 02:00 or touching a file. The two behaviours
+// testable without waiting for 02:00 or touching a file. The two behaviors
 // worth breaking the build over are both about NOT starting backups: a job
 // seen for the first time must not fire for occurrences already past, and a
 // missed window must collapse into ONE run rather than one per occurrence.

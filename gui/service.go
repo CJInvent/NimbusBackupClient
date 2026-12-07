@@ -157,7 +157,7 @@ func (s *NimbusService) run() {
 
 	// Startup jobs run HERE now, not in the GUI.
 	//
-	// BEHAVIOUR CHANGE, deliberate: runAtStartup used to fire when a user
+	// BEHAVIOR CHANGE, deliberate: runAtStartup used to fire when a user
 	// LOGGED IN and opened the front end, because that is where the call
 	// lived. On a server nobody logs into, it therefore never fired at all.
 	// The service starts at boot, so this is what the setting has always

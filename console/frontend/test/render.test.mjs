@@ -9,8 +9,8 @@
 //
 // Also checked here: a component renders, it does not fetch (no screen file
 // reaches the Wails bindings), and no source file grows past 250 lines
-// (section 4.11, for the JavaScript; translations.js is split per screen in
-// S4).
+// (section 4.11; the catalogs are one file per screen per language, and the
+// styles are split by section, so the rule covers CSS as well).
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
@@ -123,11 +123,10 @@ test('only lib/bindings.js reads the Wails bindings', () => {
 })
 
 test('no source file is over 250 lines', () => {
-  const allowed = new Set(['src/i18n/translations.js']) // split per screen in S4
   const big = walk(join(root, 'src'))
-    .filter(f => /\.(js|jsx)$/.test(f))
+    .filter(f => /\.(js|jsx|css)$/.test(f))
     .map(f => [relative(root, f), readFileSync(f, 'utf8').split('\n').length - 1])
-    .filter(([f, n]) => n > 250 && !allowed.has(f))
+    .filter(([f, n]) => n > 250)
   assert.deepEqual(big, [])
 })
 

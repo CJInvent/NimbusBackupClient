@@ -153,7 +153,7 @@ func takeProvisioningProfile() ([]byte, func()) {
 //
 // NOT A FAILURE PATH. A profile that says nothing leaves the machine exactly
 // where it was, refusing until it hears from the server. That is the same
-// behaviour as before this existed and it is correct; the profile can only
+// behavior as before this existed and it is correct; the profile can only
 // improve the situation, never worsen it.
 func applyProvisionedEncryption(state string) {
 	if state == "" {

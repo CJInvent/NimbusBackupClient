@@ -228,7 +228,7 @@ constructors: give the package a host-supplied key resolver (the same pattern
 `NewFIDXReaderAt` refuse to open an archive whose manifest names a key when no
 crypt config is set. That makes an unkeyed reader on an encrypted snapshot
 *impossible* rather than merely unconventional, gives any future reader site
-the behaviour for free, and replaces the source-level pins with executable
+the behavior for free, and replaces the source-level pins with executable
 ones.
 
 It was not done here because it is a redesign of code that is already built,

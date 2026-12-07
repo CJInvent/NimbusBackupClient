@@ -921,7 +921,7 @@ and booted, with the runbook committed.
 
 1. **Authenticode signing** — see `docs/CODE-SIGNING.md`. The SignPath OSS
    certificate named here previously does NOT apply: it requires a public
-   repository under an OSI-approved licence, and would show "SignPath
+   repository under an OSI-approved license, and would show "SignPath
    Foundation" as the publisher rather than the vendor. Azure Artifact
    Signing (formerly Trusted Signing) is the fit for a commercial closed
    product; the open question is its US/Canada three-year organization
