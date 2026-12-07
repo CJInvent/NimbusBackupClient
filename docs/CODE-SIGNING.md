@@ -1,5 +1,7 @@
 # Code Signing
 
+> **Build status (2026-12-07): deferred.** Signing needs a person with a company identity (the certificate and the provider account); nothing here can be built or tested without one. The CI half this document describes is in place. Recorded as `deferred` in the traceability matrix (NimbusControl `docs/V4-TRACEABILITY.md`), with the reason.
+
 Nimbus Backup ships **unsigned** today. This document records why that matters,
 which provider actually fits this product, and the split between what has to be
 done by a human with a company identity and what CI already handles.

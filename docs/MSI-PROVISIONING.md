@@ -1,5 +1,7 @@
 # MSI Provisioning Contract — v1
 
+> **Build status (2026-12-07).** Every section of this document is closed in the traceability matrix (NimbusControl `docs/V4-TRACEABILITY.md`): built and awaiting the audit ledger's live proof, not applicable, or deferred with its reason. That matrix, not any older header in this file, is the status.
+
 How a preconfigured NimbusBackup installer carries an organization's identity,
 so a technician images a machine and walks away instead of typing a URL and a
 token into a GUI on every endpoint.

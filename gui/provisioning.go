@@ -164,7 +164,7 @@ func applyProvisionedEncryption(state string) {
 	case err != nil:
 		// Loud, and not fatal to enrollment. The machine ends up in the state
 		// it would have been in without a profile at all, which is survivable;
-		// refusing to enrol over it would not be.
+		// refusing to enroll over it would not be.
 		writeWarnLog(fmt.Sprintf(
 			"[provisioning] WARNING: could not record the provisioned encryption answer (%s): %v", state, err))
 	case seeded:
