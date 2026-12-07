@@ -242,6 +242,27 @@ jobs:
         working-directory: console/frontend
         run: npm run build
 
+      # The one frontend build. build-gui embeds exactly this output
+      # (wails build -s) instead of installing and building it again.
+      - name: Keep the built frontend for build-gui
+        uses: actions/upload-artifact@v7
+        with:
+          name: console-frontend-dist
+          path: console/frontend/dist
+          if-no-files-found: error
+          retention-days: 1
+
+      # Advisory: the current findings are all vite/esbuild DEV-SERVER issues.
+      # They are not in the shipped artifact (a Go binary with pre-built
+      # embedded assets) but are live for `wails dev` on a Windows workstation.
+      # Clearing them needs a breaking vite major bump, tracked in Phase 4,
+      # at which point this becomes blocking. Runs here, on the install
+      # above, instead of in deps-audit with a second `npm ci`.
+      - name: npm audit (advisory)
+        continue-on-error: true
+        working-directory: console/frontend
+        run: npm audit --audit-level=high
+
       # GUI audit S3: no upstream vendor or tracking parameter in what ships
       # beside the console either: the installer, its documents and the
       # binaries' metadata (the console's own sources are checked by
@@ -785,11 +806,12 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      - uses: actions/setup-node@v7
+      - name: Restore the built govulncheck
+        id: vulntool
+        uses: actions/cache@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: console/frontend/package-lock.json
+          path: ~/go/bin
+          key: gotools-${{ runner.os }}-${{ env.GO_VERSION }}-govulncheck-${{ env.GOVULNCHECK_VERSION }}
 
       - name: Install dependencies
         run: |
@@ -807,7 +829,7 @@ jobs:
           # "something is wrong".
           #
           # Keep the version current deliberately; do not let it drift silently.
-          go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
+          [ -x "$(go env GOPATH)/bin/govulncheck" ] || go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
 
       - name: Resolved dependency versions
         env:
@@ -855,18 +877,6 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
-
-      # Advisory: the current findings are all vite/esbuild DEV-SERVER issues.
-      # They are not in the shipped artifact (a Go binary with pre-built
-      # embedded assets) but are live for `wails dev` on a Windows workstation.
-      # Clearing them needs a breaking vite major bump — tracked in Phase 4,
-      # at which point this becomes blocking.
-      - name: npm audit (advisory)
-        continue-on-error: true
-        working-directory: console/frontend
-        run: |
-          npm ci
-          npm audit --audit-level=high
 
   # Build CLI for all platforms
   build-cli:
@@ -960,7 +970,15 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Restore the built tool binaries
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin
+          key: gotools-${{ runner.os }}-${{ env.GO_VERSION }}-wails-v2.17.1-goversioninfo-v1.4.0
+
       - name: Install Wails
+        if: steps.tools.outputs.cache-hit != 'true'
         # Pinned, never @latest: the CLI orchestrates frontend bundling and
         # asset embedding before `go build`, so a floating CLI would make even
         # the .exe non-reproducible. It matches the library console/go.mod
@@ -968,9 +986,14 @@ jobs:
         # library lagged at v2.8.0). Bump both together.
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 
-      - name: Install Frontend Dependencies
-        working-directory: console/frontend
-        run: npm install
+      # Built once, in frontend-gate (npm ci, tests, build). Embedding that
+      # output means the shipped console is the one the gate tested, and the
+      # job no longer installs and builds the frontend a second time.
+      - name: Fetch the built frontend
+        uses: actions/download-artifact@v8
+        with:
+          name: console-frontend-dist
+          path: console/frontend/dist
 
       - name: Determine version
         id: version
@@ -1002,7 +1025,7 @@ jobs:
         working-directory: console
         env:
           GOWORK: off
-        run: wails build -clean -platform windows/amd64 -webview2 error -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }} -X main.appBuild=${{ github.sha }}"
+        run: wails build -s -clean -platform windows/amd64 -webview2 error -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }} -X main.appBuild=${{ github.sha }}"
 
       # The console's size against its budget (docs/V4-CONSOLE.md section 5
       # item 4). Set close to the measured size, so the next unexplained
@@ -1049,7 +1072,7 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item *.syso -ErrorAction SilentlyContinue
-          go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.4.0
+          if (-not (Test-Path "$HOME/go/bin/goversioninfo.exe")) { go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.4.0 }
           $ver = "${{ steps.version.outputs.VERSION }}"
           $p = "${{ steps.version.outputs.VERSION_MSI }}" -split '\.'
           $json = @"
