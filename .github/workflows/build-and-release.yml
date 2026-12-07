@@ -434,9 +434,9 @@ jobs:
       # a module of its own, so neither pass above reaches it, and it is the
       # boundary between every logged-on user and a service running as SYSTEM.
       - name: Run golangci-lint (local API)
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.12.2
+          version: v2.15.0
           working-directory: gui/api
           args: --timeout=5m
         env:
