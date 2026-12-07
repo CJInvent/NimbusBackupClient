@@ -61,7 +61,7 @@ func runElevated(exe string, args []string, started func()) (int, error) {
 	if info.hProcess == 0 {
 		return 0, errors.New("the elevated process handle was not returned")
 	}
-	defer windows.CloseHandle(info.hProcess)
+	defer func() { _ = windows.CloseHandle(info.hProcess) }()
 	if started != nil {
 		started()
 	}
