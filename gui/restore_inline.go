@@ -48,7 +48,12 @@ type RestoreOptions struct {
 	// taken on a different machine. Honored only in RestoreModeOriginal.
 	AllowCrossHost bool
 
-	IncludePaths      []string
+	IncludePaths []string
+	// LayoutPaths is the selection flat mode lays files out from, when
+	// IncludePaths has been narrowed to the files a caller may restore
+	// (LOCAL-API 5.2): the layout must follow what was chosen, not what
+	// survived the filter. Nil means IncludePaths.
+	LayoutPaths       []string
 	Overwrite         bool
 	RestoreACLs       bool // reserved — requires NTFS sidecar
 	RestoreADS        bool // reserved — requires NTFS sidecar
@@ -127,16 +132,11 @@ func ListSnapshotsInline(baseURL, authID, secret, datastore, namespace, certFing
 	return result, nil
 }
 
-// withSnapshotReader opens a snapshot archive over a LAZY chunk-backed reader and
-// hands it to fn. Chunks are fetched from PBS on demand (with an LRU cache) as fn
-// reads, instead of downloading and reassembling the whole archive into a temp
-// file first. This removes the "free %TEMP% space == archive size" requirement
-// and lets selective restore skip the chunks of files the caller did not select.
-// The PBS reader session stays open for the duration of fn.
-func withSnapshotReader(opts RestoreOptions, archiveName, logTag string, progress func(done, total int), cancel func() bool, fn func(*pbscommon.PXARReader) error) error {
-	if archiveName == "" {
-		archiveName = "backup.pxar.didx"
-	}
+// withSnapshotClient opens a PBS reader session on one snapshot, attaches the
+// key its manifest names, and hands the client to fn. The session closes when
+// fn returns. Everything that reads a snapshot (an archive, a blob) comes
+// through here, so the validation and the key rule live once.
+func withSnapshotClient(opts RestoreOptions, logTag string, fn func(*pbscommon.PBSClient) error) error {
 	if opts.BaseURL == "" || opts.AuthID == "" || opts.Secret == "" {
 		return fmt.Errorf("PBS connection parameters required")
 	}
@@ -169,24 +169,38 @@ func withSnapshotReader(opts RestoreOptions, archiveName, logTag string, progres
 		writeBackupLog(fmt.Sprintf("%s: %v", logTag, err))
 		return err
 	}
+	return fn(client)
+}
 
-	ra, size, err := client.NewDIDXReaderAt(archiveName, 64, func(fetched, total int) {
-		if fetched == total || fetched%32 == 0 {
-			writeBackupLog(fmt.Sprintf("%s: fetched %d/%d chunks of %s", logTag, fetched, total, archiveName))
+// withSnapshotReader opens a snapshot archive over a LAZY chunk-backed reader and
+// hands it to fn. Chunks are fetched from PBS on demand (with an LRU cache) as fn
+// reads, instead of downloading and reassembling the whole archive into a temp
+// file first. This removes the "free %TEMP% space == archive size" requirement
+// and lets selective restore skip the chunks of files the caller did not select.
+// The PBS reader session stays open for the duration of fn.
+func withSnapshotReader(opts RestoreOptions, archiveName, logTag string, progress func(done, total int), cancel func() bool, fn func(*pbscommon.PXARReader) error) error {
+	if archiveName == "" {
+		archiveName = "backup.pxar.didx"
+	}
+	return withSnapshotClient(opts, logTag, func(client *pbscommon.PBSClient) error {
+		ra, size, err := client.NewDIDXReaderAt(archiveName, 64, func(fetched, total int) {
+			if fetched == total || fetched%32 == 0 {
+				writeBackupLog(fmt.Sprintf("%s: fetched %d/%d chunks of %s", logTag, fetched, total, archiveName))
+			}
+			if progress != nil {
+				progress(fetched, total)
+			}
+		})
+		if err != nil {
+			writeBackupLog(fmt.Sprintf("Failed to open snapshot reader (%s): %v", logTag, err))
+			return fmt.Errorf("failed to open snapshot archive: %w", err)
 		}
-		if progress != nil {
-			progress(fetched, total)
+		if cancel != nil {
+			ra.SetCancelCheck(cancel)
 		}
+
+		return fn(pbscommon.NewPXARReaderAt(ra, size))
 	})
-	if err != nil {
-		writeBackupLog(fmt.Sprintf("Failed to open snapshot reader (%s): %v", logTag, err))
-		return fmt.Errorf("failed to open snapshot archive: %w", err)
-	}
-	if cancel != nil {
-		ra.SetCancelCheck(cancel)
-	}
-
-	return fn(pbscommon.NewPXARReaderAt(ra, size))
 }
 
 // listSnapshotViaCatalog lists a snapshot's file tree from the compact
@@ -540,13 +554,17 @@ func buildPathRewriter(opts RestoreOptions, meta *api.BackupMeta) (pbscommon.Pat
 		// Empty selection means "restore everything" — flat is meaningless,
 		// fall back to abs so the user gets a sensible result instead of
 		// hundreds of files colliding at the dest root.
-		if len(opts.IncludePaths) == 0 {
+		layout := opts.IncludePaths
+		if opts.LayoutPaths != nil {
+			layout = opts.LayoutPaths
+		}
+		if len(layout) == 0 {
 			dest := opts.DestPath
 			return func(archivePath string) string {
 				return filepath.Join(dest, filepath.FromSlash(archivePath))
 			}, nil
 		}
-		prefix := commonAncestorDir(pbscommon.NormalizeIncludes(opts.IncludePaths))
+		prefix := commonAncestorDir(pbscommon.NormalizeIncludes(layout))
 		dest := opts.DestPath
 		return func(archivePath string) string {
 			// Drop archive entries above the selection root (e.g. parent

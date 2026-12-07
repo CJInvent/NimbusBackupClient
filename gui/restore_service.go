@@ -129,7 +129,10 @@ func checkRestoreDest(path string) error {
 
 // RestoreQuery answers the bounded operations. See gui/api/restore.go for why
 // the dispatch is by name.
-func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
+func (a *App) RestoreQuery(c *api.Caller, op string, raw json.RawMessage) (any, error) {
+	if c == nil {
+		return nil, errNoCaller
+	}
 	switch op {
 	case api.RestoreOpSnapshots:
 		p, err := decodeParams[api.ListSnapshotsParams](op, raw)
@@ -156,7 +159,15 @@ func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return ListSnapshotContentsInline(opts, "", p.ForceRefresh)
+		entries, err := ListSnapshotContentsInline(opts, "", p.ForceRefresh)
+		if err != nil || c.Admin {
+			return entries, err
+		}
+		view, err := loadACLView(opts)
+		if err != nil {
+			return nil, err
+		}
+		return filterEntries(c, entries, view), nil
 
 	case api.RestoreOpMeta:
 		p, err := decodeParams[api.SnapshotMetaParams](op, raw)
@@ -186,6 +197,13 @@ func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if !c.Admin {
+			v, _, verr := a.volumeView(p.VolumeRef)
+			if verr != nil {
+				return nil, verr
+			}
+			entries = filterVolumeChildren(c, entries, v)
+		}
 		// The truncation flag rides WITH the answer — see VolumeFilesResult.
 		//
 		// It is false, and has been since per-directory listing replaced the
@@ -201,8 +219,16 @@ func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return a.ListVolumeDirectory(p.PBSID, p.BackupID, p.SnapshotID, p.BackupType,
+		kids, err := a.ListVolumeDirectory(p.PBSID, p.BackupID, p.SnapshotID, p.BackupType,
 			p.DiskArchive, p.PartIndex, p.Dir)
+		if err != nil || c.Admin {
+			return kids, err
+		}
+		v, _, verr := a.volumeView(p.VolumeRef)
+		if verr != nil {
+			return nil, verr
+		}
+		return filterVolumeChildren(c, kids, v), nil
 
 	case api.RestoreOpSpace:
 		p, err := decodeParams[api.SpaceParams](op, raw)
@@ -228,7 +254,10 @@ func (a *App) RestoreQuery(op string, raw json.RawMessage) (any, error) {
 // how one of them ends up subtly wrong. The parameter stays in the signature
 // because the API layer owns the job lifetime and will need it the day an
 // engine grows real context support.
-func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, progress api.RestoreProgress) (any, error) {
+func (a *App) RestoreJob(_ context.Context, c *api.Caller, op string, raw json.RawMessage, progress api.RestoreProgress) (any, error) {
+	if c == nil {
+		return nil, errNoCaller
+	}
 	switch op {
 	case api.RestoreOpRestore:
 		p, err := decodeParams[api.RestoreParams](op, raw)
@@ -257,6 +286,15 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		opts.Mode = mode
 		opts.AllowCrossHost = p.AllowCrossHost
 		opts.IncludePaths = p.IncludePaths
+		if !c.Admin {
+			// Re-checked here, against the stored descriptors, whatever the
+			// browse showed (5.2).
+			files, nerr := a.narrowedSelection(c, p.SnapshotRef, p.IncludePaths)
+			if nerr != nil {
+				return nil, nerr
+			}
+			opts.IncludePaths, opts.LayoutPaths = files, p.IncludePaths
+		}
 		opts.Overwrite = p.Overwrite
 		opts.RestoreACLs = p.RestoreACLs
 		opts.RestoreADS = p.RestoreADS
@@ -268,8 +306,11 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		// follow it, so the server's release audit sees it as unmatched by
 		// construction -- see V4-SPEC 9.7 and restore_report_service.go. The
 		// report never changes what the caller gets back.
-		return nil, reportedRestore(controlplane.RestoreArchive, snapshotLabel(p.SnapshotRef),
+		started := time.Now()
+		rerr := reportedRestore(controlplane.RestoreArchive, snapshotLabel(p.SnapshotRef),
 			len(p.IncludePaths), func() error { return RestoreSnapshotInline(opts) })
+		ownRestored(c, opts.DestPath, started)
+		return nil, rerr
 
 	case api.RestoreOpDownload:
 		p, err := decodeParams[api.DownloadParams](op, raw)
@@ -279,7 +320,19 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		if err := checkRestoreDest(p.DestPath); err != nil {
 			return nil, err
 		}
-		return nil, a.downloadSelection(p, progress)
+		if !c.Admin {
+			files, nerr := a.narrowedSelection(c, p.SnapshotRef, p.IncludePaths)
+			if nerr != nil {
+				return nil, nerr
+			}
+			p.IncludePaths = files
+		}
+		started := time.Now()
+		derr := a.downloadSelection(p, progress)
+		if derr == nil {
+			ownRestored(c, p.DestPath, started)
+		}
+		return nil, derr
 
 	case api.RestoreOpSearch:
 		p, err := decodeParams[api.SearchParams](op, raw)
@@ -297,7 +350,7 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		if p.ToUnix > 0 {
 			to = time.Unix(p.ToUnix, 0)
 		}
-		return SearchFilesInline(SearchOptions{
+		res, serr := SearchFilesInline(SearchOptions{
 			BaseURL:         cfg.BaseURL,
 			AuthID:          cfg.AuthID,
 			Secret:          cfg.Secret,
@@ -315,6 +368,10 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 			// Search's own progress is already 0-100.
 			OnProgress: func(pct float64, msg string) { progress(pct, msg, 0, 0, 0, -1) },
 		})
+		if serr != nil {
+			return res, serr
+		}
+		return a.filterSearchResult(c, p.PBSID, res)
 
 	case api.RestoreOpVolumeDownload:
 		p, err := decodeParams[api.VolumeDownloadParams](op, raw)
@@ -324,10 +381,19 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		if err := checkRestoreDest(p.DestPath); err != nil {
 			return nil, err
 		}
-		return nil, withImageProgress(progress, func() error {
+		files, nerr := a.volumeSelection(c, p.VolumeRef, p.IncludePaths)
+		if nerr != nil {
+			return nil, nerr
+		}
+		started := time.Now()
+		derr := withImageProgress(progress, func() error {
 			return a.DownloadFilesFromVolume(p.PBSID, p.BackupID, p.SnapshotID, p.BackupType,
-				p.DiskArchive, p.PartIndex, p.IncludePaths, p.DestPath, p.AsZip, p.NeededBytes)
+				p.DiskArchive, p.PartIndex, files, p.DestPath, p.AsZip, p.NeededBytes)
 		})
+		if derr == nil {
+			ownRestored(c, p.DestPath, started)
+		}
+		return nil, derr
 
 	case api.RestoreOpVolumeFileRestore:
 		p, err := decodeParams[api.VolumeFileRestoreParams](op, raw)
@@ -340,15 +406,22 @@ func (a *App) RestoreJob(_ context.Context, op string, raw json.RawMessage, prog
 		// The SOURCE is a stored disk image; the operation is still a file
 		// restore, which is why the kind is `volume` and there is no kind
 		// meaning "a whole partition" for it to be confused with.
-		return nil, reportedRestore(controlplane.RestoreVolume,
+		files, nerr := a.volumeSelection(c, p.VolumeRef, p.IncludePaths)
+		if nerr != nil {
+			return nil, nerr
+		}
+		started := time.Now()
+		rerr := reportedRestore(controlplane.RestoreVolume,
 			snapshotLabel(api.SnapshotRef{BackupID: p.BackupID, SnapshotID: p.SnapshotID}),
 			len(p.IncludePaths), func() error {
 				return withImageProgress(progress, func() error {
 					return a.RestoreFilesFromVolume(p.PBSID, p.BackupID, p.SnapshotID, p.BackupType,
-						p.DiskArchive, p.PartIndex, p.IncludePaths, p.DestDir, p.KeepStructure,
+						p.DiskArchive, p.PartIndex, files, p.DestDir, p.KeepStructure,
 						p.Overwrite, p.RestoreMtimes, p.RestoreACLs, p.RestoreADS, p.NeededBytes)
 				})
 			})
+		ownRestored(c, p.DestDir, started)
+		return nil, rerr
 	}
 	return nil, fmt.Errorf("restore job %q is declared but not implemented", op)
 }

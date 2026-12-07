@@ -31,3 +31,10 @@ func driveSpace(path string) (free uint64, total uint64, err error) {
 		p = parent
 	}
 }
+
+// logicalDriveRoots: off Windows there is a single root, so the picker's code
+// compiles and is testable on the Linux build.
+func logicalDriveRoots() []string { return []string{"/"} }
+
+// volumeLabel has no portable meaning off Windows.
+func volumeLabel(_ string) string { return "" }

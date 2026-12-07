@@ -43,6 +43,9 @@ export default {
   err_NB3022: "restoring to the original locations needs administrator permission: use Elevate permissions",
   err_NB3023: "the permissions were not changed",
   err_NB3024: "the elevated window could not be started",
+  err_NB3025: "nothing in this selection is readable by your account",
+  err_NB3026: "your account cannot create files in that folder",
+  err_NB3027: "your account cannot open that folder",
   err_NB1013: "Job name required",
   err_NB1014: "A job with this name already exists on this computer",
   err_NB1015: "The schedule is not valid",
@@ -97,4 +100,5 @@ export default {
   err_NB4001: "This Windows build predates the speculative-execution mitigations (Spectre, Meltdown). Update Windows and the system firmware.",
   err_NB4002: "This processor or its microcode cannot mitigate branch-target speculation (Spectre v2). Apply the manufacturer's latest BIOS or UEFI firmware.",
   err_NB4003: "Windows Update has not succeeded recently, so security and microcode updates may not be arriving",
+  err_NB4004: "A protected configuration file was changed outside the service and was restored. If you did not do this, ask your administrator.",
 }

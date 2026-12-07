@@ -216,7 +216,7 @@ over. "NEW" marks a route the service does not have yet (section 4).
 | `SaveBackupSettings` | `POST /config/save`, now only the four backup settings and standalone only (S8) | none (the Backup tab's fields were never saved) |
 | the 14 restore bindings | unchanged (already API) | API |
 | `CheckDownloadSpace` | `POST /restore/query` op `space` — **NEW op**, declared in `api/restore.go`'s table with the `file_restore` right, computed by the process that writes the bytes | local |
-| `ListDrives`, `ListFolders`, `CreateFolder`, `DefaultSaveDir` | stay in the console through C3; V4-LOCAL-API P3 moves them to `/fs/list` and `/fs/mkdir`, served as the caller (D1) | local |
+| `ListDrives`, `ListFolders`, `CreateFolder`, `DefaultSaveDir` | `POST /fs/list` and `POST /fs/mkdir`, served as the caller (D1; moved 2026-12-07, V4-LOCAL-API 5.3) | API |
 | `ListPBSServers`, `GetDefaultPBSID` | `GET /pbs/servers` — **NEW** (sanitized, plus the default id) | local copy |
 | `AddPBSServer`, `UpdatePBSServer` | `POST /pbs/save`, no local fallback | API, else writes config |
 | `DeletePBSServer`, `SetDefaultPBSServer`, `PinPBSServerFingerprint` | `/pbs/delete/{id}`, `/pbs/default`, `/pbs/fingerprint`, no local fallback | API, else writes config |
@@ -609,9 +609,9 @@ building:
   lint reported them there) and the restore argument codes. A code both
   declare must carry the same text (`console/errcodes_test.go` reads the
   service's source).
-- **Kept, against §9's list:** `tray_stub.go` and `diskspace_other.go`. The
-  console ships for Windows only, but its tests run on Linux CI, and these let
-  them build there.
+- **Kept, against §9's list:** `tray_stub.go`. (`diskspace_other.go` went with
+  the picker, 2026-12-07.) The console ships for Windows only, but its tests
+  run on Linux CI, and this lets them build there.
 - **The tag** is gone from `gui/`: 51 files lost it, and the `!service` ones
   moved to `console/` or were deleted. `service.go` and `service_main.go` carry
   no OS constraint (`kardianos/service` is portable), so the Linux view is a
@@ -674,7 +674,6 @@ not built. The transport and the runtime move are V4-LOCAL-API.md phase P1.
 | `restore_bindings.go` | on `Console`; `security.ValidatePath` calls dropped (the service validates) |
 | `controlplane_policy_gui.go` | `IsReadOnly` and the cached policy read |
 | `tray.go`, `storage_tray_icon.go`, `icon.go` | the service stops linking systray, Wails and `image/*` |
-| `pathpicker.go` | until V4-LOCAL-API P3, which moves it to the service (D1) |
 | `version.go` | the console's own stamp |
 
 **Split:**
@@ -686,7 +685,7 @@ not built. The transport and the runtime move are V4-LOCAL-API.md phase P1.
 | `restore_types.go`, `restore_wire.go` | — | move to `gui/api` (shared shapes) |
 | `storage_identity.go` | `GetStorageIdentityStatus`, `ApproveStorageIdentity` (API calls) | `StorageIdentityStatusMap`, `ApproveStorageIdentityFromMap` |
 | `fileutil_core.go` | — | `evaluateSpace` serves the `space` op and the download block |
-| `diskspace_windows.go` | `logicalDriveRoots`, `volumeLabel`, and its own copy of `driveSpace` (about 30 lines) for the picker, until V4-LOCAL-API P3 deletes them from the console | `driveSpace`, used by `evaluateSpace` |
+| `diskspace_windows.go` | deleted 2026-12-07 with the picker (V4-LOCAL-API 5.3); `logicalDriveRoots` and `volumeLabel` now live in `gui/` | `driveSpace`, used by `evaluateSpace` and the picker |
 
 **Deleted:** `announce_run_gui.go` (the no-op twin of `announce_run_service.go`),
 `logging_variant_gui.go`, `download.go` (its check becomes the `space` op; its

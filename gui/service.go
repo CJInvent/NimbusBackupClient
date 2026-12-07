@@ -59,6 +59,14 @@ func (s *NimbusService) run() {
 		config: LoadConfig(),
 	}
 
+	// CLIENT-CONFIG 5.3 layer 3: watch the two files the service owns.
+	for _, get := range []func() (string, error){getConfigPath, getScheduledJobsPath} {
+		if p, err := get(); err == nil {
+			guardAdopt(p)
+		}
+	}
+	go runConfigGuard(s.stopChan)
+
 	// Load configuration (service will read config from file when needed)
 	configMap := s.app.GetConfigWithHostname()
 	if hostname, ok := configMap["hostname"].(string); ok {

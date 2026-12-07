@@ -55,7 +55,7 @@ func newRestoreStub() *restoreStub {
 	return &restoreStub{stubHandler: *newStub()}
 }
 
-func (h *restoreStub) RestoreQuery(op string, params json.RawMessage) (any, error) {
+func (h *restoreStub) RestoreQuery(_ *Caller, op string, params json.RawMessage) (any, error) {
 	h.mu.Lock()
 	h.queried = append(h.queried, op)
 	h.mu.Unlock()
@@ -63,7 +63,7 @@ func (h *restoreStub) RestoreQuery(op string, params json.RawMessage) (any, erro
 	return map[string]any{"op": op, "params": string(params)}, nil
 }
 
-func (h *restoreStub) RestoreJob(_ context.Context, op string, _ json.RawMessage, progress RestoreProgress) (any, error) {
+func (h *restoreStub) RestoreJob(_ context.Context, _ *Caller, op string, _ json.RawMessage, progress RestoreProgress) (any, error) {
 	h.mu.Lock()
 	h.jobbed = append(h.jobbed, op)
 	hold := h.jobHold

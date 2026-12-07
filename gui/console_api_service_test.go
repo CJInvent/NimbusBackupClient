@@ -218,7 +218,7 @@ func TestServiceAPISpaceOp(t *testing.T) {
 	a := &App{}
 	dir := t.TempDir()
 	raw, _ := json.Marshal(api.SpaceParams{DestPath: dir, NeededBytes: 1})
-	res, err := a.RestoreQuery(api.RestoreOpSpace, raw)
+	res, err := a.RestoreQuery(testAdmin, api.RestoreOpSpace, raw)
 	if err != nil {
 		t.Fatalf("space: %v", err)
 	}
@@ -231,11 +231,11 @@ func TestServiceAPISpaceOp(t *testing.T) {
 	sep := string(filepath.Separator)
 	for _, bad := range []api.SpaceParams{{DestPath: ""}, {DestPath: dir + sep + ".." + sep + "x"}} {
 		raw, _ := json.Marshal(bad)
-		if _, err := a.RestoreQuery(api.RestoreOpSpace, raw); err == nil {
+		if _, err := a.RestoreQuery(testAdmin, api.RestoreOpSpace, raw); err == nil {
 			t.Errorf("space(%+v) accepted", bad)
 		}
 	}
-	if _, err := a.RestoreQuery(api.RestoreOpSpace, nil); err == nil {
+	if _, err := a.RestoreQuery(testAdmin, api.RestoreOpSpace, nil); err == nil {
 		t.Error("space with no parameters accepted")
 	}
 }

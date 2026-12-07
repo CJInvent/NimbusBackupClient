@@ -106,4 +106,5 @@ const (
 	errPostureOldWindows = "[NB-4001] this Windows build predates the speculative-execution mitigations" //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
 	errPostureNoBTI      = "[NB-4002] this processor cannot mitigate branch-target speculation"          //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
 	errPostureUpdates    = "[NB-4003] Windows Update has not succeeded recently"                         //nolint:unused // used by secposture_windows.go, which the Linux lint does not compile
+	errPostureTamper     = "[NB-4004] a protected configuration file was changed outside the service and restored"
 )

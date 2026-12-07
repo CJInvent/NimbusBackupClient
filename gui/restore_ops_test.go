@@ -35,9 +35,9 @@ func TestEveryDeclaredOpReachesACaseInTheServiceDispatch(t *testing.T) {
 		var err error
 		switch op.Kind {
 		case api.OpQuery:
-			_, err = a.RestoreQuery(op.Name, nil)
+			_, err = a.RestoreQuery(testAdmin, op.Name, nil)
 		case api.OpJob:
-			_, err = a.RestoreJob(context.Background(), op.Name, nil, nil)
+			_, err = a.RestoreJob(context.Background(), testAdmin, op.Name, nil, nil)
 		case api.OpControl:
 			err = a.RestoreControl(op.Name, nil)
 		default:
@@ -98,7 +98,7 @@ func TestEveryWritingOpRefusesATraversingDestination(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = a.RestoreJob(context.Background(), op, raw, func(float64, string, int64, int64, float64, int) {})
+		_, err = a.RestoreJob(context.Background(), testAdmin, op, raw, func(float64, string, int64, int64, float64, int) {})
 		if err == nil || !strings.HasPrefix(err.Error(), errDestPathInvalid) {
 			t.Errorf("%s to %q = %v, want %s", op, bad, err, errDestPathInvalid)
 		}
@@ -109,8 +109,12 @@ func TestEveryWritingOpRefusesATraversingDestination(t *testing.T) {
 		SnapshotRef: api.SnapshotRef{PBSID: "pbs1", BackupID: "WS-01", SnapshotID: "2026-10-19T00:00:00Z"},
 		DestPath:    bad, Mode: string(api.RestoreModeOriginal),
 	})
-	if _, err := a.RestoreJob(context.Background(), api.RestoreOpRestore, raw, nil); err != nil &&
+	if _, err := a.RestoreJob(context.Background(), testAdmin, api.RestoreOpRestore, raw, nil); err != nil &&
 		strings.HasPrefix(err.Error(), errDestPathInvalid) {
 		t.Errorf("an in-place restore was refused on the destination it ignores: %v", err)
 	}
 }
+
+// testAdmin is the caller the service-side tests act as: an elevated
+// administrator, who is unscoped.
+var testAdmin = &api.Caller{Admin: true, Elevated: true, UserSID: "S-1-5-21-1-1-1-500"}

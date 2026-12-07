@@ -130,13 +130,19 @@ type RestoreProgress func(pct float64, msg string, done, total int64, bps float6
 // back into the GUI — precisely what this rewire removes. The server type-
 // asserts for it and answers 501 when it is absent.
 type RestoreHandler interface {
+	// c is the caller the service identified (never nil here). A caller who is
+	// not an administrator gets only what their own token could read
+	// (docs/V4-LOCAL-API.md 5.1), so the handler filters by c, not by the
+	// request. For a job, c carries its own Access handle that stays valid
+	// until the job returns.
+	//
 	// RestoreQuery answers a bounded question. params is the op's own JSON
 	// shape; the handler owns it, because these are the engine's types and
 	// the API layer must not grow a copy of them to keep in step.
-	RestoreQuery(op string, params json.RawMessage) (any, error)
+	RestoreQuery(c *Caller, op string, params json.RawMessage) (any, error)
 
 	// RestoreJob runs long work. It must return when ctx is cancelled.
-	RestoreJob(ctx context.Context, op string, params json.RawMessage, progress RestoreProgress) (any, error)
+	RestoreJob(ctx context.Context, c *Caller, op string, params json.RawMessage, progress RestoreProgress) (any, error)
 
 	// RestoreControl acts on running work.
 	RestoreControl(op string, params json.RawMessage) error
@@ -256,7 +262,8 @@ func (s *Server) handleRestoreQuery(w http.ResponseWriter, r *http.Request) {
 	if !s.restoreScope(w, r, op.Name, call.Params) {
 		return
 	}
-	result, err := h.RestoreQuery(op.Name, call.Params)
+	c, _ := callerFrom(r.Context())
+	result, err := h.RestoreQuery(c, op.Name, call.Params)
 	if err != nil {
 		s.writeError(w, err.Error(), http.StatusBadRequest)
 		return
@@ -292,10 +299,19 @@ func (s *Server) handleRestoreJobStart(w http.ResponseWriter, r *http.Request) {
 	if !s.restoreScope(w, r, op.Name, call.Params) {
 		return
 	}
+	// The job outlives this request, and the connection's token with it: the
+	// job gets a handle of its own and releases it when it ends.
+	c, _ := callerFrom(r.Context())
+	jc, release, err := c.Detached()
+	if err != nil {
+		s.writeError(w, "could not prepare the caller's rights for this job: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	job := s.restoreJobs.begin(op.Name)
 	params := call.Params
 	go func() {
-		result, err := h.RestoreJob(job.ctx, op.Name, params, func(pct float64, msg string, done, total int64, bps float64, eta int) {
+		defer release()
+		result, err := h.RestoreJob(job.ctx, jc, op.Name, params, func(pct float64, msg string, done, total int64, bps float64, eta int) {
 			s.restoreJobs.progress(job.id, pct, msg, done, total, bps, eta)
 		})
 		s.restoreJobs.finish(job.id, result, err)
