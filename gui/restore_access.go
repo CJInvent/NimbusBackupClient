@@ -81,8 +81,7 @@ func (v *aclView) visible(c *api.Caller) func(path string) bool {
 	var mu sync.Mutex
 	byDict := map[int32]bool{}
 	byPath := map[string]bool{}
-	var self func(p string) bool
-	self = func(p string) bool {
+	self := func(p string) bool {
 		if v == nil || c == nil {
 			return false
 		}

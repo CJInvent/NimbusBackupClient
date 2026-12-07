@@ -31,6 +31,8 @@ type genericMapping struct{ GenericRead, GenericWrite, GenericExecute, GenericAl
 
 // tokenAccess is a caller's impersonation token. AccessCheck needs one, and
 // an identification-level token is enough: it is read, never used to act.
+// The duplicate keeps TOKEN_DUPLICATE so Clone can copy it for a job that
+// outlives the connection.
 type tokenAccess struct {
 	mu  sync.Mutex
 	tok windows.Token
@@ -39,7 +41,7 @@ type tokenAccess struct {
 // NewTokenAccess duplicates tok into a handle the Access owns.
 func newTokenAccess(tok windows.Token) (*tokenAccess, error) {
 	var dup windows.Token
-	if err := windows.DuplicateTokenEx(tok, windows.TOKEN_QUERY, nil, securityIdentify, tokenImpersonate, &dup); err != nil {
+	if err := windows.DuplicateTokenEx(tok, windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, nil, securityIdentify, tokenImpersonate, &dup); err != nil {
 		return nil, fmt.Errorf("could not duplicate the caller's token for access checks: %w", err)
 	}
 	return &tokenAccess{tok: dup}, nil

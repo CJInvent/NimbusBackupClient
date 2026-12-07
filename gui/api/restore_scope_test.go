@@ -102,7 +102,10 @@ func TestAStandardUserRestoreIsConfinedAndAnAdministratorsIsNot(t *testing.T) {
 	if err := os.MkdirAll(profile, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	user := Caller{UserSID: "S-1-5-21-1-2-3-1001", SessionID: 1, Profile: profile}
+	// On Windows a standard user's restore asks AccessCheck about the
+	// destination, so this caller carries a real token (the test's own); a
+	// caller without one is refused, which TestAStandardUser... below pins.
+	user := Caller{UserSID: "S-1-5-21-1-2-3-1001", SessionID: 1, Profile: profile, Access: testUserAccess(t)}
 	admin := Caller{UserSID: "S-1-5-21-1-2-3-500", SessionID: 1, Elevated: true, Admin: true}
 	call := func(c Caller, op string, params any) (int, string) {
 		h := newRestoreStub()
