@@ -485,16 +485,25 @@ user-scope protector would tie the key to the SYSTEM profile and break the
 service on a profile change. Taken, CJ may overturn.
 
 
-### Remote clients: what is proven (2026-12-03)
+### Remote clients: what is proven (2026-12-03, cause found 2026-12-07)
 
 `PIPE_REJECT_REMOTE_CLIENTS` is the proven defense: the Windows smoke job
 opens the pipe over SMB and is refused, and the same job proves the control
 (an unprotected pipe is reachable that way). The descriptor's NETWORK denial
-is a second line. On a GitHub-hosted runner the loopback SMB connection to the
-machine's own pipe was admitted by that denial alone, so `TestThePipeRefusesRemoteClients`
-observes it and does not assert it (CJ, 2026-12-07: taken, may be revisited).
-The test logs `DIAG` lines (the descriptor the pipe carries, whether the
-runner's token holds the NETWORK SID, the SMB sessions and client
-configuration while a loopback client is connected) so the cause can be read
-from the job log and the check made real later. Proving the denial for real
-needs a second machine: ledger rows W2/W3.
+(`D;;GA;;;NU`) is a second line, and `TestThePipeRefusesRemoteClients` observes
+it and does not assert it (CJ, 2026-12-07: taken, may be revisited).
+
+**Why the denial did not refuse the runner's loopback client** (the test's
+`DIAG` lines, run 47849981248 onward): an SMB connection from a machine to
+itself (`\\localhost`, over `[::1]`) is not a network logon. The service read
+the loopback client's token from the server side and it is the caller's own
+interactive token: session 2, the interactive and logon-session SIDs, and **no
+`S-1-5-2` NETWORK**. A deny on NETWORK cannot match a token that does not hold
+it, so the pipe's descriptor treated the connection as the local user it is.
+That is the correct result for a local user and not a hole: a client on
+ANOTHER machine arrives with a network logon, carries NETWORK, is denied by
+the descriptor, and is also refused by `PIPE_REJECT_REMOTE_CLIENTS`. So the
+test as written cannot prove the denial on one machine, and no change to the
+descriptor or the runner would make it. Proving it needs a second machine
+(ledger rows W2/W3: connect from W3 to W2's pipe over SMB and expect refusal,
+with the pipe's mode relaxed in a test build so only the denial is under test).
