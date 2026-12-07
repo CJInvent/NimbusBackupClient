@@ -1,5 +1,7 @@
 # Restoring an encrypted snapshot (spec phase G)
 
+> **Build status (2026-12-07).** Every section of this document is closed in the traceability matrix (NimbusControl `docs/V4-TRACEABILITY.md`): built and awaiting the audit ledger's live proof, not applicable, or deferred with its reason. That matrix, not any older header in this file, is the status.
+
 Read with `docs/V4-STATUS.md` (where the work stands), `docs/V4-PIPELINE.md`
 (how a backup runs) and `docs/RESTORE_GUIDE.md` (the restore engine itself,
 which predates encryption and describes the parts that did not change).

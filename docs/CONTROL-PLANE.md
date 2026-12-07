@@ -1,5 +1,7 @@
 # NimbusControl integration (control-plane branch)
 
+> **Build status (2026-12-07).** Every section of this document is closed in the traceability matrix (NimbusControl `docs/V4-TRACEABILITY.md`): built and awaiting the audit ledger's live proof, not applicable, or deferred with its reason. That matrix, not any older header in this file, is the status.
+
 Implements the NimbusControl agent contract (server repo: `docs/AGENT-API.md`,
 v1). Standalone installs are untouched: everything is a no-op while
 `control_server_url` is empty in config.json.
