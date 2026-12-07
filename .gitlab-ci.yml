@@ -124,14 +124,6 @@ build:windows-amd64:
     - CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ go build -ldflags="-s -w -H windowsgui" -o ../${PROJECT_NAME}-windows-amd64.exe .
     - ls -lh ../${PROJECT_NAME}-windows-amd64.exe
 
-build:darwin-amd64:
-  <<: *build_template
-  script:
-    - go mod tidy
-    - echo "macOS builds require osxcross - skipping for now"
-    - touch ../${PROJECT_NAME}-darwin-amd64
-  allow_failure: true
-
 # ==================== PACKAGE STAGE ====================
 
 package:linux:

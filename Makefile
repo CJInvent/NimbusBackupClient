@@ -160,7 +160,7 @@ clean:
 	@echo "✅ Clean complete"
 
 # Cross-compile for all platforms
-cross-compile: cross-cli-windows cross-cli-linux cross-cli-macos cross-gui-windows
+cross-compile: cross-cli-windows cross-cli-linux cross-gui-windows
 	@echo "✅ All cross-compilation complete"
 
 cross-cli-windows:
@@ -179,14 +179,6 @@ cross-cli-linux:
 	GOOS=linux GOARCH=amd64 cd machinebackup && go build $(GO_FLAGS) -ldflags="$(LDFLAGS)" \
 		-o ../$(BUILD_DIR)/linux/$(CLI_MACHINE_BIN)
 
-cross-cli-macos:
-	@echo "🍎 Cross-compiling CLI for macOS..."
-	@mkdir -p $(BUILD_DIR)/macos
-	GOOS=darwin GOARCH=amd64 cd directorybackup && go build $(GO_FLAGS) -ldflags="$(LDFLAGS)" \
-		-o ../$(BUILD_DIR)/macos/$(CLI_DIR_BIN)
-	GOOS=darwin GOARCH=arm64 cd directorybackup && go build $(GO_FLAGS) -ldflags="$(LDFLAGS)" \
-		-o ../$(BUILD_DIR)/macos/$(CLI_DIR_BIN)-arm64
-
 cross-gui-windows:
 	@echo "🪟🎨 Cross-compiling GUI for Windows..."
 	cd $(CONSOLE_DIR) && wails build -clean -platform windows/amd64
@@ -199,7 +191,6 @@ release: clean security-check lint test cross-compile
 	@mkdir -p $(BUILD_DIR)/release
 	cd $(BUILD_DIR) && tar -czf release/nimbus-backup-cli-v$(VERSION)-linux.tar.gz linux/
 	cd $(BUILD_DIR) && zip -r release/nimbus-backup-cli-v$(VERSION)-windows.zip windows/*.exe
-	cd $(BUILD_DIR) && tar -czf release/nimbus-backup-cli-v$(VERSION)-macos.tar.gz macos/
 	cd $(BUILD_DIR) && zip -r release/NimbusBackup-v$(VERSION)-windows.zip windows/$(GUI_BIN).exe
 	@echo "✅ Release packages ready in $(BUILD_DIR)/release/"
 	@ls -lh $(BUILD_DIR)/release/
@@ -211,4 +202,4 @@ dev-setup: install-deps
 	cd $(CONSOLE_DIR)/frontend && npm install
 	@echo "✅ Development environment ready"
 
-.PHONY: gui-dev cross-compile cross-cli-windows cross-cli-linux cross-cli-macos cross-gui-windows release dev-setup security-check lint gates test-coverage
+.PHONY: gui-dev cross-compile cross-cli-windows cross-cli-linux cross-gui-windows release dev-setup security-check lint gates test-coverage
