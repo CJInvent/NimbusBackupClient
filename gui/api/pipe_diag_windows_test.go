@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -50,7 +51,8 @@ func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote str
 		t.Logf("DIAG the runner's own token holds the NETWORK SID (S-1-5-2): %t (%d groups)", hasNetwork, len(groups.AllGroups()))
 	}
 
-	// Hold a loopback client open while the OS is asked who is connected.
+	// Hold the loopback client open (the first connection consumed the only
+	// instance, so a second open would say "busy", which proves nothing).
 	p, err := windows.UTF16PtrFromString(remote)
 	if err != nil {
 		t.Logf("DIAG remote name: %v", err)
@@ -58,11 +60,56 @@ func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote str
 	}
 	h, err := windows.CreateFile(p, clientAccess, 0, nil, windows.OPEN_EXISTING, 0, 0)
 	if err != nil {
-		t.Logf("DIAG loopback open (second try) failed, which is the refusal: %v", err)
+		t.Logf("DIAG the held loopback open failed: %v", err)
 		return
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
-	t.Logf("DIAG loopback open (second try) succeeded: the descriptor did not refuse it")
+	t.Logf("DIAG a loopback client is connected and holds the pipe")
+
+	// Read the client's token from the server side, as the service does:
+	// write a byte, read it, impersonate. The NETWORK SID in it, or its
+	// absence, is the cause.
+	var wrote uint32
+	if err := windows.WriteFile(h, []byte{'x'}, &wrote, nil); err != nil {
+		t.Logf("DIAG the client could not write: %v", err)
+	} else if ev, err := windows.CreateEvent(nil, 1, 0, nil); err != nil {
+		t.Logf("DIAG event: %v", err)
+	} else {
+		defer func() { _ = windows.CloseHandle(ev) }()
+		ov := &windows.Overlapped{HEvent: ev}
+		var buf [1]byte
+		var n uint32
+		err := windows.ReadFile(server, buf[:], &n, ov)
+		if err == windows.ERROR_IO_PENDING {
+			err = windows.GetOverlappedResult(server, ov, &n, true)
+		}
+		if err != nil {
+			t.Logf("DIAG the server could not read the client's byte: %v", err)
+		} else if tok, err := pipeClientToken(server); err != nil {
+			t.Logf("DIAG could not read the loopback client's token: %v", err)
+		} else {
+			defer func() { _ = tok.Close() }()
+			who, derr := describeToken(tok)
+			t.Logf("DIAG the loopback client's token as the service sees it: %+v (err %v)", who, derr)
+			if groups, err := tok.GetTokenGroups(); err != nil {
+				t.Logf("DIAG client token groups: %v", err)
+			} else {
+				hasNetwork := false
+				var names []string
+				for _, g := range groups.AllGroups() {
+					names = append(names, g.Sid.String())
+					if g.Sid.String() == "S-1-5-2" {
+						hasNetwork = true
+					}
+				}
+				t.Logf("DIAG the loopback client's token holds NETWORK (S-1-5-2): %t; groups: %v", hasNetwork, names)
+			}
+			var typ, n uint32
+			if err := windows.GetTokenInformation(tok, windows.TokenType, (*byte)(unsafe.Pointer(&typ)), 4, &n); err == nil {
+				t.Logf("DIAG token type (1 primary, 2 impersonation): %d", typ)
+			}
+		}
+	}
 
 	for _, c := range []struct{ label, script string }{
 		{"SMB sessions", `Get-SmbSession | Format-List ClientComputerName,ClientUserName,Dialect,Encrypted,Signed,SessionId,NumOpens | Out-String`},
