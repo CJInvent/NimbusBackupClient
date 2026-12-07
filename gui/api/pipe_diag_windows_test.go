@@ -29,7 +29,7 @@ import (
 //  4. the SMB client's loopback and security configuration.
 //
 // Each step logs its own failure and never fails the test.
-func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote string) {
+func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl string, h windows.Handle) {
 	t.Helper()
 	t.Logf("DIAG descriptor requested: %s", sddl)
 	if sd, err := windows.GetSecurityInfo(server, windows.SE_KERNEL_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.OWNER_SECURITY_INFORMATION); err != nil {
@@ -51,20 +51,11 @@ func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote str
 		t.Logf("DIAG the runner's own token holds the NETWORK SID (S-1-5-2): %t (%d groups)", hasNetwork, len(groups.AllGroups()))
 	}
 
-	// Hold the loopback client open (the first connection consumed the only
-	// instance, so a second open would say "busy", which proves nothing).
-	p, err := windows.UTF16PtrFromString(remote)
-	if err != nil {
-		t.Logf("DIAG remote name: %v", err)
+	if h == windows.InvalidHandle {
+		t.Log("DIAG no loopback client was admitted, so there is no client token to read")
 		return
 	}
-	h, err := windows.CreateFile(p, clientAccess, 0, nil, windows.OPEN_EXISTING, 0, 0)
-	if err != nil {
-		t.Logf("DIAG the held loopback open failed: %v", err)
-		return
-	}
-	defer func() { _ = windows.CloseHandle(h) }()
-	t.Logf("DIAG a loopback client is connected and holds the pipe")
+	t.Log("DIAG a loopback client is connected and holds the pipe")
 
 	// Read the client's token from the server side, as the service does:
 	// write a byte, read it, impersonate. The NETWORK SID in it, or its
