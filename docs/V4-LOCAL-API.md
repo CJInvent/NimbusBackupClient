@@ -484,3 +484,17 @@ stays machine scope: the file's ACL, not the protector, is the control, and a
 user-scope protector would tie the key to the SYSTEM profile and break the
 service on a profile change. Taken, CJ may overturn.
 
+
+### Remote clients: what is proven (2026-12-03)
+
+`PIPE_REJECT_REMOTE_CLIENTS` is the proven defense: the Windows smoke job
+opens the pipe over SMB and is refused, and the same job proves the control
+(an unprotected pipe is reachable that way). The descriptor's NETWORK denial
+is a second line. On a GitHub-hosted runner the loopback SMB connection to the
+machine's own pipe was admitted by that denial alone, so `TestThePipeRefusesRemoteClients`
+observes it and does not assert it (CJ, 2026-12-07: taken, may be revisited).
+The test logs `DIAG` lines (the descriptor the pipe carries, whether the
+runner's token holds the NETWORK SID, the SMB sessions and client
+configuration while a loopback client is connected) so the cause can be read
+from the job log and the check made real later. Proving the denial for real
+needs a second machine: ledger rows W2/W3.
