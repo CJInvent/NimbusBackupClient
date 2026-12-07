@@ -37,21 +37,17 @@ func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote str
 		t.Logf("DIAG descriptor the pipe carries: %s", sd.String())
 	}
 
-	if tok, err := windows.OpenCurrentProcessToken(); err != nil {
-		t.Logf("DIAG open process token failed: %v", err)
+	// The process pseudo-token needs no close.
+	if groups, err := windows.GetCurrentProcessToken().GetTokenGroups(); err != nil {
+		t.Logf("DIAG token groups failed: %v", err)
 	} else {
-		defer tok.Close()
-		if groups, err := tok.GetTokenGroups(); err != nil {
-			t.Logf("DIAG token groups failed: %v", err)
-		} else {
-			hasNetwork := false
-			for _, g := range groups.AllGroups() {
-				if g.Sid.String() == "S-1-5-2" {
-					hasNetwork = true
-				}
+		hasNetwork := false
+		for _, g := range groups.AllGroups() {
+			if g.Sid.String() == "S-1-5-2" {
+				hasNetwork = true
 			}
-			t.Logf("DIAG the runner's own token holds the NETWORK SID (S-1-5-2): %t (%d groups)", hasNetwork, len(groups.AllGroups()))
 		}
+		t.Logf("DIAG the runner's own token holds the NETWORK SID (S-1-5-2): %t (%d groups)", hasNetwork, len(groups.AllGroups()))
 	}
 
 	// Hold a loopback client open while the OS is asked who is connected.
@@ -65,7 +61,7 @@ func diagnoseNetworkDenial(t *testing.T, server windows.Handle, sddl, remote str
 		t.Logf("DIAG loopback open (second try) failed, which is the refusal: %v", err)
 		return
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	t.Logf("DIAG loopback open (second try) succeeded: the descriptor did not refuse it")
 
 	for _, c := range []struct{ label, script string }{
