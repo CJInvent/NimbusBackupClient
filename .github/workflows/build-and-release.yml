@@ -874,7 +874,7 @@ jobs:
     needs: [security, test, workspace-tests, compile-views, frontend-gate, gitleaks]
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
 
@@ -908,7 +908,7 @@ jobs:
           for b in "${bins[@]}"; do
             echo "::group::$b -h"
             # Portable watchdog: a binary that ignores -h and blocks must not
-            # hang the job (macOS runners have no coreutils `timeout`).
+            # hang the job (a portable watchdog needs no coreutils `timeout`).
             "$b" -h > smoke.out 2>&1 &
             pid=$!
             ( sleep 30; kill -9 $pid 2>/dev/null ) & watchdog=$!
@@ -1460,10 +1460,10 @@ jobs:
           V="v${VERSION}"
           mkdir -p release
           # runner.os values, verbatim: build-cli's matrix is
-          # [ubuntu-latest, windows-latest, macos-latest] and the artifact is
+          # [ubuntu-latest, windows-latest] (macOS is dropped, V4-CLIENT-RELEASES D8) and the artifact is
           # named cli-${{ runner.os }}.
           MISSING=0
-          for os in Windows Linux macOS; do
+          for os in Windows Linux; do
             if [ -d "artifacts/cli-${os}" ]; then
               (cd "artifacts/cli-${os}" && zip -q "../../release/nimbus-backup-cli-${V}-$(echo "${os}" | tr 'A-Z' 'a-z').zip" *)
             else
