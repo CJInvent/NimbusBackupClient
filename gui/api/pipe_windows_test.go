@@ -336,15 +336,20 @@ func remoteName(name string) string {
 }
 
 func openPipe(path string) error {
-	p, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return err
-	}
-	h, err := windows.CreateFile(p, clientAccess, 0, nil, windows.OPEN_EXISTING, 0, 0)
+	h, err := openPipeHeld(path)
 	if err != nil {
 		return err
 	}
 	return windows.CloseHandle(h)
+}
+
+// openPipeHeld opens the pipe and returns the client handle open.
+func openPipeHeld(path string) (windows.Handle, error) {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return windows.InvalidHandle, err
+	}
+	return windows.CreateFile(p, clientAccess, 0, nil, windows.OPEN_EXISTING, 0, 0)
 }
 
 func TestThePipeRefusesRemoteClients(t *testing.T) {
@@ -388,12 +393,14 @@ func TestThePipeRefusesRemoteClients(t *testing.T) {
 	// second machine (ledger W2/W3). The DIAG lines say why, so the job can be
 	// fixed from its log.
 	denialName := instance(testSDDL(t), local)
-	if err := openPipe(remoteName(denialName)); err == nil {
+	if h, err := openPipeHeld(remoteName(denialName)); err == nil {
 		t.Log("OBSERVED: the descriptor's NETWORK denial alone did NOT refuse a loopback SMB client (see DIAG)")
+		diagnoseNetworkDenial(t, lastServer, testSDDL(t), h)
+		_ = windows.CloseHandle(h)
 	} else {
 		t.Logf("OBSERVED: the descriptor's NETWORK denial alone refused a loopback SMB client: %v", err)
+		diagnoseNetworkDenial(t, lastServer, testSDDL(t), windows.InvalidHandle)
 	}
-	diagnoseNetworkDenial(t, lastServer, testSDDL(t), remoteName(denialName))
 
 	// The listener as the service runs it refuses a remote client and admits
 	// a local one.
