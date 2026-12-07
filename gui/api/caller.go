@@ -45,6 +45,11 @@ type Caller struct {
 	// request). Scoped restore destinations are judged against it (P3).
 	Profile string `json:"-"`
 
+	// Access checks the caller's own token against security descriptors
+	// (access.go). Never serialized, never taken from the request. Nil means
+	// no check can be made, and every check then fails.
+	Access Access `json:"-"`
+
 	// PID and Image are the client process, for the log only. Never a
 	// decision: a process can be named anything, and Windows identity is the
 	// token, not the executable.

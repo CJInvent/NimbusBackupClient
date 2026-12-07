@@ -300,6 +300,7 @@ type pipeConn struct {
 	// acts as the caller with it. One request per connection, so the
 	// connection's lifetime is the request's.
 	tok windows.Token
+	acc *tokenAccess
 }
 
 func newPipeConn(h windows.Handle, name string, server bool) *pipeConn {
@@ -325,6 +326,10 @@ func (c *pipeConn) Close() error {
 		}
 	})
 	err := c.f.Close()
+	if c.acc != nil {
+		_ = c.acc.Close()
+		c.acc = nil
+	}
 	if c.tok != 0 {
 		_ = c.tok.Close()
 		c.tok = 0
@@ -340,6 +345,13 @@ func (c *pipeConn) SetWriteDeadline(t time.Time) error { return c.f.SetWriteDead
 
 func (c *pipeConn) identify() {
 	c.who, c.tok, c.whoErr = identifyPipeClient(c.h)
+	if c.whoErr == nil {
+		// Its own handle, closed with the connection; a job takes a further
+		// Clone (Caller.Detached). Without it every check fails closed.
+		if acc, err := newTokenAccess(c.tok); err == nil {
+			c.acc = acc
+		}
+	}
 }
 
 // caller is callerSource: the identity Windows gave for this connection.
@@ -352,6 +364,9 @@ func (c *pipeConn) caller() (*Caller, error) {
 		return nil, c.whoErr
 	}
 	who := *c.who
+	if c.acc != nil {
+		who.Access = c.acc
+	}
 	return &who, nil
 }
 

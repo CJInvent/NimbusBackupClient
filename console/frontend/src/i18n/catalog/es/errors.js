@@ -43,6 +43,9 @@ export default {
   err_NB3022: "restaurar en las ubicaciones originales requiere permisos de administrador: use «Elevar permisos»",
   err_NB3023: "los permisos no se han modificado",
   err_NB3024: "no se pudo iniciar la ventana con permisos elevados",
+  err_NB3025: "nada de esta selección puede ser leído por su cuenta",
+  err_NB3026: "su cuenta no puede crear archivos en esa carpeta",
+  err_NB3027: "su cuenta no puede abrir esa carpeta",
   err_NB1013: "Nombre de la tarea obligatorio",
   err_NB1014: "Ya existe una tarea con este nombre en este equipo",
   err_NB1015: "La programación no es válida",
@@ -97,4 +100,5 @@ export default {
   err_NB4001: "Esta versión de Windows es anterior a las protecciones contra la ejecución especulativa (Spectre, Meltdown). Actualice Windows y el firmware del sistema.",
   err_NB4002: "Este procesador o su microcódigo no puede mitigar la especulación de destinos de salto (Spectre v2). Aplique el BIOS o UEFI más reciente del fabricante.",
   err_NB4003: "Windows Update no se ha completado recientemente: puede que las actualizaciones de seguridad y microcódigo no lleguen",
+  err_NB4004: "Un archivo de configuración protegido fue modificado fuera del servicio y se restauró. Si no fue usted, avise a su administrador.",
 }

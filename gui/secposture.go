@@ -34,6 +34,11 @@ var (
 // /status (security_warnings); until V4-CONSOLE C2 the console also calls it
 // itself. Re-read at most hourly; logged when the answer changes.
 func (a *App) GetSecurityWarnings() []string {
+	return append(a.hardwareWarnings(), guardWarnings(time.Now())...)
+}
+
+// hardwareWarnings are the machine's posture findings, re-read hourly.
+func (a *App) hardwareWarnings() []string {
 	postureMu.Lock()
 	defer postureMu.Unlock()
 	if !postureAt.IsZero() && time.Since(postureAt) < postureMaxAge {

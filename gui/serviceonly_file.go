@@ -15,9 +15,14 @@ var hardenedOnce sync.Map // path -> struct{}: hardened this process
 // narrowing is logged, not fatal: the write itself succeeded and the server
 // remains authoritative (layer 1).
 func writeServiceOnlyFile(path string, data []byte) error {
+	// Held across the write and the note of it, so the tamper check
+	// (configguard.go) never meets the file between the two.
+	guard.mu.Lock()
+	defer guard.mu.Unlock()
 	if err := atomicWriteFile(path, data, 0600); err != nil {
 		return err
 	}
+	guardRecordLocked(path, data)
 	if err := restrictToServiceOnly(path); err != nil {
 		log.Printf("warning: could not restrict %s to SYSTEM and Administrators: %v", path, err)
 	}

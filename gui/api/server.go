@@ -145,6 +145,8 @@ func (s *Server) setupRoutes() {
 	s.handle("/restore/query", s.handleRestoreQuery, NeedNone, NeedUser)
 	s.handle("/restore/job", s.handleRestoreJobStart, NeedNone, NeedUser)
 	s.handle("/restore/job/", s.handleRestoreJobState, NeedUser, NeedNone)
+	s.handle("/fs/list", s.handleFSList, NeedNone, NeedUser)
+	s.handle("/fs/mkdir", s.handleFSMkdir, NeedNone, NeedUser)
 	s.handle("/restore/control", s.handleRestoreControl, NeedNone, NeedUser)
 }
 

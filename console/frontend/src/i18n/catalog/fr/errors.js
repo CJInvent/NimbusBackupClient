@@ -43,6 +43,9 @@ export default {
   err_NB3022: "restaurer vers les emplacements d'origine demande les droits d'administrateur : utilisez « Élever les permissions »",
   err_NB3023: "les permissions n'ont pas été modifiées",
   err_NB3024: "la fenêtre avec permissions élevées n'a pas pu démarrer",
+  err_NB3025: "rien dans cette sélection n'est lisible par votre compte",
+  err_NB3026: "votre compte ne peut pas créer de fichiers dans ce dossier",
+  err_NB3027: "votre compte ne peut pas ouvrir ce dossier",
   err_NB1013: "Nom de la tâche requis",
   err_NB1014: "Une tâche porte déjà ce nom sur cet ordinateur",
   err_NB1015: "La planification n'est pas valide",
@@ -97,4 +100,5 @@ export default {
   err_NB4001: "Cette version de Windows précède les protections contre l'exécution spéculative (Spectre, Meltdown). Mettez à jour Windows et le micrologiciel du système.",
   err_NB4002: "Ce processeur ou son microcode ne peut pas atténuer la spéculation sur les cibles de branchement (Spectre v2). Appliquez le dernier BIOS ou UEFI du fabricant.",
   err_NB4003: "Windows Update n'a pas réussi récemment : les mises à jour de sécurité et de microcode n'arrivent peut-être pas",
+  err_NB4004: "Un fichier de configuration protégé a été modifié en dehors du service et a été restauré. Si ce n'est pas vous, prévenez votre administrateur.",
 }

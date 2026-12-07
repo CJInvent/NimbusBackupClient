@@ -132,6 +132,7 @@ type volumeTree struct {
 	byDir    map[string][]int  // parent dir -> indices of children
 	dirSize  map[string]uint64 // dir path -> sum of all file bytes beneath
 	dirCount map[string]int    // dir path -> number of files beneath
+	view     *aclView          // NTFS descriptors, read on a standard user's first use (imagebrowse_acl.go)
 }
 
 func imgParentDir(p string) string {

@@ -1,7 +1,11 @@
 # v4: the local API knows who is calling
 
-**Status (2026-10-20).** P1 built (section 10, "P1 as built"); P2 to P5 not
-started. Specified 2026-10-17. Companion to
+**Status (2026-12-07).** P1 to P5 built (section 10, "P1 as built", "P2 to P5
+as built", "P3 completed"). What is built is proven on Linux by unit tests and
+on Windows by the tests in `gui/api/access_windows_test.go`,
+`gui/secrets_smoke_windows_test.go` and `gui/api/pipe_windows_test.go`, which
+run in CI; what only a second machine or the bed can prove is listed under
+"P3 completed" and carries ledger rows. Specified 2026-10-17. Companion to
 `docs/V4-CONSOLE.md`, whose finding F1 this answers and whose decision D1 and
 phase C4 it settles. Decisions are CJ's (2026-10-17) unless marked as a
 recommendation.
@@ -445,21 +449,6 @@ symlink stands in for (ledger rows on W3), and the time between check and
 write (a destination swapped after the check) is closed only by the owner and
 rights of the profile itself.
 
-**P3, not built.** (a) Browse filtering (5.1): the service runs `AccessCheck` of
-each entry's stored descriptor against the caller's token. It needs the
-caller's token to reach the restore handler (today `RestoreHandler.RestoreQuery`
-takes no caller) and the descriptor reader for directory sidecars and NTFS
-images; a fail-closed design (omit what cannot be checked) is specified. (b)
-The owner of restored files set to the caller. (c) 5.3's folder picker in the
-service: the picker still lists in the console as the user, which already
-shows only what that user may see; moving it into the service needs
-per-entry `AccessCheck` because P1's identification-level pipe cannot be
-impersonated, so it trades a correct listing for a more complex one. Taken,
-CJ may overturn: leave the picker in the console. Until (a) lands, a standard
-user's Browse still lists names of other accounts' files in a backup of the
-whole machine; their restore is confined, so the exposure is names and
-structure, not contents or writes.
-
 **P4, Elevate permissions.** `GetCaller`, `GetStartTab`, `Elevate(tab)` and
 `EndElevated(tab)` are console bindings; `console/elevate_windows.go` starts a
 second instance with `ShellExecuteEx` / `runas` (`--elevated-tab=<tab>`), waits
@@ -484,6 +473,77 @@ stays machine scope: the file's ACL, not the protector, is the control, and a
 user-scope protector would tie the key to the SYSTEM profile and break the
 service on a profile change. Taken, CJ may overturn.
 
+
+### P3 completed (2026-12-07)
+
+The three parts section 10 listed as not built are built. Choices taken where
+the spec left room are marked **taken, CJ may overturn**.
+
+**5.1, browse as the caller.** `RestoreHandler` now takes the caller
+(`RestoreQuery(c, op, ...)`, `RestoreJob(ctx, c, op, ...)`), so the handler
+filters by the identity the pipe read, never by the request. The pipe keeps the
+caller's token in a handle of its own (`api.Access`, `access_windows.go`):
+`AccessCheck` accepts an identification-level token, so the console keeps
+`SECURITY_IDENTIFICATION` and the service never impersonates. An
+administrator is not asked. Anyone else sees an entry only if
+`AccessCheck(stored descriptor, token, FILE_READ_DATA / FILE_LIST_DIRECTORY)`
+allows it **and** every directory above it does too (a readable file under a
+folder the caller may not list would otherwise be reachable by name).
+Fail-closed everywhere: no side-car in the snapshot, no descriptor for the
+path, a descriptor that does not parse, a caller with no token handle, each
+hide the entry. Directory backups read `nimbus-acls.json.gz.blob`
+(`PBSClient.FetchBlob`, decrypting with the snapshot's key; cached for eight
+snapshots); the descriptors are de-duplicated, so a caller costs one
+`AccessCheck` per distinct descriptor, not per file (`restore_access.go`).
+Search results are filtered per snapshot the same way. Disk images read the
+NTFS descriptors through `imagebrowse.SecurityReader` on a standard user's
+first use of a scanned partition (`imagebrowse_acl.go`), so an administrator
+never pays for them; a file system with no descriptors (FAT, exFAT) shows
+nothing to a standard user. A folder's rolled-up size counts files the caller
+may not see, so it is shown to a standard user as 0. **Cost not measured:**
+the first volume browse by a standard user reads every entry's descriptor; the
+bed measures it (ledger row L-RESTORE).
+
+**5.2, restore as the caller.** The selection is re-checked where the job
+starts, not trusted: it is expanded over the snapshot's own entries to the
+explicit files the caller may read, and the engine is handed only those
+(`selectedForCaller`; an empty selection means the permitted files, never
+everything; nothing permitted is `[NB-3025]`). `RestoreOptions.LayoutPaths`
+keeps flat-mode layout following what was chosen rather than what survived the
+filter. The destination is checked twice: inside the caller's profile after
+resolving links (`restore_scope.go`, as before), and now by
+`AccessCheck(destination folder's descriptor, token, FILE_ADD_FILE |
+FILE_ADD_SUBDIRECTORY)` on the deepest existing folder (`Caller.PathAllows`,
+`[NB-3026]`). Owner: after a job the files and folders it created are owned by
+the caller (`SetNamedSecurityInfo` with `SeRestorePrivilege`, enabled for the
+call; `owner_windows.go`), found by creation time since the job began, so a
+file that was there before is not re-owned. A job outlives its connection, so
+it gets its own cloned token handle (`Caller.Detached`) and releases it when it
+ends. **Taken, CJ may overturn:** the check and the write are two steps (the
+service writes as SYSTEM); the window between them is closed only by the
+profile's own ownership, as P3's first half recorded.
+
+**5.3, the folder picker.** `POST /fs/list` and `POST /fs/mkdir`
+(`gui/api/fs.go`, `gui/fs_service.go`), user routes. A listing shows a folder
+only if the caller's token may list it; `Writable` is `AccessCheck` for adding
+entries; an empty path is the caller's own Downloads folder from their token's
+profile (so `DefaultSaveDir` is `/fs/list` with no path). A new folder is made
+where the caller may create one and is theirs. The confinement of
+`controlplane_fsbrowse.go` (an absolute local path, no network or device
+paths) applies. The console's four bindings are one request each and
+`console/pathpicker.go` and its drive helpers are gone (the no-local-I/O test's
+exemptions for them with it). Refusals `[NB-3025]` to `[NB-3027]` are in
+en/fr/es. Supersedes the earlier "leave the picker in the console" decision.
+
+**Proven where.** Unit tests (Linux): the filter, the selection expansion, the
+side-car round trip, the one-check-per-descriptor property, the caller reaching
+the handler, a job's token being its own and released, the routes and their
+refusals, the picker's confinement. Windows CI: `AccessCheck` against real
+descriptors and the process's own token, the folder descriptor check against a
+deny ACE, the config files' ACL. **Not proven here:** that the stored SDDLs of
+a real backup made on the bed resolve to the right answers for a real second
+account (ledger rows L-RESTORE, W3), that ownership lands on a real NTFS
+volume, and the volume-descriptor cost above.
 
 ### Remote clients: what is proven (2026-12-03, cause found 2026-12-07)
 

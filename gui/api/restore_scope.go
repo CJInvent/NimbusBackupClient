@@ -25,6 +25,7 @@ import (
 
 const (
 	errDestOutsideProfile = "[NB-3021] you can restore only into your own user folder; ask an administrator to restore elsewhere"
+	errDestNotWritable    = "[NB-3026] your account cannot create files in that folder"
 	errInPlaceNeedsAdmin  = "[NB-3022] restoring to the original locations needs administrator permission: use Elevate permissions"
 )
 
@@ -80,6 +81,12 @@ func (s *Server) restoreScope(w http.ResponseWriter, r *http.Request, op string,
 		s.writeError(w, errDestOutsideProfile+" :: "+err.Error(), http.StatusForbidden)
 		return false
 	}
+	// Inside the profile is necessary, not sufficient: the service writes as
+	// SYSTEM, so the caller's own rights on the folder are checked too.
+	if err := c.PathAllows(deepestExisting(dest), RightAddEntries); err != nil {
+		s.writeError(w, errDestNotWritable+" :: "+err.Error(), http.StatusForbidden)
+		return false
+	}
 	return true
 }
 
@@ -107,6 +114,22 @@ func confineToProfile(profile, dest string) error {
 		return errors.New("the destination is outside the profile folder")
 	}
 	return nil
+}
+
+// deepestExisting is the nearest folder at or above p that exists: where a
+// write to p would actually land its first new entry.
+func deepestExisting(p string) string {
+	cur := filepath.Clean(p)
+	for {
+		if st, err := os.Stat(cur); err == nil && st.IsDir() {
+			return cur
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return cur
+		}
+		cur = parent
+	}
 }
 
 // resolveExisting resolves links in the longest existing prefix of p and

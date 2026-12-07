@@ -130,6 +130,11 @@ func (f *fakeService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		b, _ := json.Marshal(result)
 		reply(map[string]json.RawMessage{"result": b})
+	case r.URL.Path == "/fs/list":
+		reply(api.FSListResponse{Drives: []api.DriveInfo{{Path: `C:\`, Ready: true}},
+			Listing: &api.FolderListing{Path: `C:\Users\me\Downloads`, Folders: []api.FolderEntry{}}})
+	case r.URL.Path == "/fs/mkdir":
+		reply(api.FSMkdirResponse{Path: `C:\Users\new`})
 	case r.URL.Path == "/restore/job":
 		reply(map[string]string{"job_id": "rj-1"})
 	case strings.HasPrefix(r.URL.Path, "/restore/job/"):
@@ -181,18 +186,11 @@ var bindingCases = map[string]bindingCase{
 	"EndElevated":             {call: func(c *Console) error { c.EndElevated("restore"); return nil }},
 	"SetTrayLanguage":         {call: func(c *Console) error { c.SetTrayLanguage("en"); return nil }},
 	"LastVolumeListTruncated": {call: func(c *Console) error { c.LastVolumeListTruncated(); return nil }},
-	// The folder picker lists as the user until V4-LOCAL-API P3.
-	"ListDrives":  {call: func(c *Console) error { c.ListDrives(); return nil }},
-	"ListFolders": {call: func(c *Console) error { return first(c.ListFolders(os.TempDir())) }},
-	"CreateFolder": {call: func(c *Console) error {
-		dir, err := os.MkdirTemp("", "nimbus-console-test-")
-		if err != nil {
-			return err
-		}
-		defer func() { _ = os.RemoveAll(dir) }()
-		return first(c.CreateFolder(dir, "new"))
-	}},
-	"DefaultSaveDir": {call: func(c *Console) error { c.DefaultSaveDir(); return nil }},
+	// The folder picker: the service lists and creates as the caller (5.3).
+	"ListDrives":     {call: func(c *Console) error { c.ListDrives(); return nil }, want: []call{post("/fs/list")}},
+	"ListFolders":    {call: func(c *Console) error { return first(c.ListFolders("C:\\Users")) }, want: []call{post("/fs/list")}},
+	"CreateFolder":   {call: func(c *Console) error { return first(c.CreateFolder("C:\\Users", "new")) }, want: []call{post("/fs/mkdir")}},
+	"DefaultSaveDir": {call: func(c *Console) error { c.DefaultSaveDir(); return nil }, want: []call{post("/fs/list")}},
 
 	// Elevation: who the service thinks this window is, and the second window.
 	"GetCaller": {call: func(c *Console) error { return first(c.GetCaller()) }, want: []call{get("/caller")}},

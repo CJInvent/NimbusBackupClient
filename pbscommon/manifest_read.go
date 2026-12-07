@@ -183,3 +183,31 @@ func (pbs *PBSClient) VerifyManifestSignature(raw []byte) error {
 	}
 	return nil
 }
+
+// FetchBlob downloads one per-snapshot blob (the ACL side-car, say) through
+// the reader session and returns its payload, decrypting it when the snapshot
+// is encrypted and a key is attached.
+//
+// REQUIRES Connect(true, ...). The magic decides the layout, never the
+// caller's expectation: a blob written in the clear is read in the clear even
+// when a key is attached (UploadBlob exempts some names), and an encrypted
+// blob with no key attached is an error that says so.
+func (pbs *PBSClient) FetchBlob(name string) ([]byte, error) {
+	raw, err := pbs.DownloadToBytes(name)
+	if err != nil {
+		return nil, fmt.Errorf("downloading %s: %w", name, err)
+	}
+	if len(raw) < 8 {
+		return nil, fmt.Errorf("%s is too short to be a blob (%d bytes)", name, len(raw))
+	}
+	var magic [8]byte
+	copy(magic[:], raw[:8])
+	switch magic {
+	case EncryptedBlobMagic, EncrComprBlobMagic:
+		if pbs.crypt == nil {
+			return nil, fmt.Errorf("%s is encrypted and this client has no key attached", name)
+		}
+		return pbs.crypt.DecodeEncryptedBlob(raw)
+	}
+	return DecodePlainBlob(raw)
+}
