@@ -67,7 +67,7 @@ func (a *App) RecalculateNextRuns() {
 			return
 		}
 
-		if err := atomicWriteFile(jobsPath, data, 0600); err != nil {
+		if err := writeServiceOnlyFile(jobsPath, data); err != nil {
 			writeErrorLog(fmt.Sprintf("Error saving recalculated jobs: %v", err))
 		} else {
 			writeInfoLog("Successfully recalculated stale nextRun values")

@@ -137,7 +137,7 @@ func managedJobLocation(job controlplane.ManagedJob) *time.Location {
 // last fired, and the occurrence each is firing for.
 //
 // Pure apart from the state map, and the clock is a parameter, so the whole
-// catch-up and seeding behaviour is testable without waiting for 02:00.
+// catch-up and seeding behavior is testable without waiting for 02:00.
 func dueManagedJobs(jobs []controlplane.ManagedJob, state map[string]time.Time, now time.Time) (
 	due []controlplane.ManagedJob, fired map[string]time.Time, seeded map[string]time.Time,
 ) {

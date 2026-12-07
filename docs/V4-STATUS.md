@@ -362,7 +362,7 @@ The plaintext-fallback dilemma is gone. It used to be a choice between writing
 the key that decrypts every backup next to the config it protects, and not
 encrypting at all. There is a third option:
 
-| storage | behaviour | trade |
+| storage | behavior | trade |
 |---|---|---|
 | DPAPI / TPM | store the key; fetch only on a mismatch | survives a control-plane outage |
 | plaintext fallback only | never write it; fetch per run, RAM only | backups need the control plane reachable |
@@ -423,7 +423,7 @@ missing" the day before.
 **1. Durable key storage — `gui/backupkey_store.go`.** The same DEK and the
 same protector chain as `gui/secrets.go`, per §6: extend that store, never
 stand up a second one. What is deliberately NOT shared is the failure
-behaviour, and that is the whole reason the file exists rather than a call to
+behavior, and that is the whole reason the file exists rather than a call to
 `encryptSecret`. `encryptSecret` falls back to *storing plaintext* when the DEK
 is unavailable; `decryptSecret` returns `""` on any failure so the caller cannot
 tell "nothing stored" from "there is something there and we could not open it".
@@ -500,7 +500,7 @@ recoverable only through our control plane, the single dependency the escrow
 design exists to remove.
 
 **HOW THE WIRING IS PINNED, honestly.** The decision, the store, the holder and
-the wire contract are all pinned by behaviour — a sweep over the decision's
+the wire contract are all pinned by behavior — a sweep over the decision's
 whole input space, sabotage-tested failure modes on the store, a fake server for
 the wire. The four *call sites* are not: they live inside `runBackupPipeline`
 and two Windows-only engines, which need an App, a live PBS and a physical disk

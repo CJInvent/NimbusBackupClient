@@ -16,7 +16,7 @@ import (
 // GUI build carrying a reporter, a pending-handoff slot and five helpers that
 // nothing in that build could ever call.
 //
-// controlplane_glue.go keeps enrolment, the check-in loop, command handling
+// controlplane_glue.go keeps enrollment, the check-in loop, command handling
 // and the policy gates, because the GUI still READS those.
 
 // ---------------------------------------------------------------------------

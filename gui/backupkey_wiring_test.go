@@ -9,7 +9,7 @@ import (
 // SOURCE-LEVEL PINS for the four wiring points phase F depends on.
 //
 // WHY THIS SHAPE, HONESTLY. Everything else about the backup key is pinned by
-// behaviour: the decision is a pure function with a sweep over its whole input
+// behavior: the decision is a pure function with a sweep over its whole input
 // space, the store has its failure modes sabotage-tested, the wire contract has
 // a fake server. The four facts below are about a CALL SITE inside
 // runBackupPipeline and two Windows-only engines — code that needs an App, a

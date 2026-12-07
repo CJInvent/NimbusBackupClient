@@ -931,7 +931,7 @@ func backupWindowsDisk(ctx context.Context, client *pbscommon.PBSClient, counter
 			// feed appends read bytes into the current chunk, emitting as
 			// chunks complete. src semantics: keep calling read into the
 			// spare capacity so partition boundaries pack, matching the old
-			// behaviour (chunks can span partitions).
+			// behavior (chunks can span partitions).
 			feed := func(p []byte) {
 				for len(p) > 0 {
 					n := copy(chunk[fill:], p)

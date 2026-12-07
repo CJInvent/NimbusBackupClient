@@ -244,3 +244,28 @@ func assertNarrowACL(t *testing.T, path string) {
 		t.Errorf("%s lost SYSTEM or Administrators:\n%s", path, text)
 	}
 }
+
+// CLIENT-CONFIG 5.3 layer 2: both files end up service-only, and an older
+// install's widened file is narrowed on load.
+func TestConfigAndJobsFilesHaveTheNarrowACL(t *testing.T) {
+	isolateConfigDir(t)
+	cfg := LoadConfig()
+	if err := cfg.Save(); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	cp, _ := getConfigPath()
+	assertNarrowACL(t, cp)
+
+	jp, _ := getScheduledJobsPath()
+	if err := writeServiceOnlyFile(jp, []byte("[]")); err != nil {
+		t.Fatalf("write jobs: %v", err)
+	}
+	assertNarrowACL(t, jp)
+
+	if out, err := exec.Command("icacls", cp, "/grant", "*S-1-5-4:R").CombinedOutput(); err != nil {
+		t.Fatalf("icacls grant: %v %s", err, out)
+	}
+	hardenedOnce.Delete(cp)
+	LoadConfig()
+	assertNarrowACL(t, cp)
+}

@@ -2,7 +2,7 @@ package main
 
 // Tests for the durable backup-key store (phase F item 1).
 //
-// THE THING UNDER TEST IS THE FAILURE BEHAVIOUR, not the round trip. A store
+// THE THING UNDER TEST IS THE FAILURE BEHAVIOR, not the round trip. A store
 // that seals and opens correctly but degrades quietly on the way — storing
 // plaintext when the DEK is missing, returning "" instead of an error when the
 // record cannot be opened — would pass a round-trip test and lose a customer's
@@ -205,7 +205,7 @@ func TestBackupKeyStorageAbsentIsNotAnError(t *testing.T) {
 }
 
 // A record that cannot be opened must ERROR, never yield an empty key. This is
-// decryptSecret's "" behaviour, and it is the one that would silently encrypt
+// decryptSecret's "" behavior, and it is the one that would silently encrypt
 // under nothing.
 func TestBackupKeyLoadFailsLoudlyOnAForeignKey(t *testing.T) {
 	isolateConfigDir(t)

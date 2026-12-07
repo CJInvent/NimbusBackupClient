@@ -26,7 +26,7 @@ import (
 const diskInventoryTTL = 15 * time.Minute
 
 // diskInvCache is the cache itself, with its enumerator and clock injected so
-// the behaviour above (TTL, last-good retention, no retry storm on failure)
+// the behavior above (TTL, last-good retention, no retry storm on failure)
 // can be tested without a Windows disk in the room.
 type diskInvCache struct {
 	mu   sync.Mutex

@@ -1,0 +1,227 @@
+/* ============================================================================
+   Nimbus Backup — Proxmox-flavored theme (shared design language with the
+   NimbusControl portal). Utilitarian, dense, bordered; exactly 3px corner
+   radius ("slightly rounded").
+
+   TWO ORTHOGONAL AXES:
+     data-theme = light | dark | (absent = auto/OS)   -> structural colors
+     data-accent = orange(default) | pink | forest | sky -> ACCENT ONLY
+
+   Accent is layered: each base mode ships a default accent (Proxmox orange),
+   and data-accent overrides ONLY the accent-family variables (--nc-accent,
+   --nc-link, --nc-run, hover/selected tints) with a shade tuned for that
+   base mode: darker/muted on dark, brighter on light. Choosing a base mode
+   (light/dark/auto) with no data-accent returns to orange. Component rules
+   never hardcode color — they read the variables.
+   ========================================================================== */
+
+:root {
+    /* Inter by default; "Easy-read" (OpenDyslexic) is a choice in the A menu
+       (V4-GUI-AUDIT 4.10), applied as html[data-font="easyread"] below. */
+    --nc-font:      "Inter", "Segoe UI", system-ui, Arial, sans-serif;
+    --nc-font-mono: "Consolas", "Liberation Mono", monospace;
+    --nc-radius:    3px;
+    --nc-radius-sm: 2px;
+    --nc-fast:      120ms ease-out;
+
+    /* Light (default) — PVE light palette family */
+    --nc-bg:           #f5f5f5;
+    --nc-panel:        #ffffff;
+    --nc-panel-head:   #f0f0f0;
+    --nc-header:       #2e2e2e;   /* app bar stays dark in both themes, like PVE */
+    --nc-header-text:  #eaeaea;
+    --nc-border:       #cfcfcf;
+    --nc-border-soft:  #e4e4e4;
+    --nc-text:         #212121;
+    --nc-text-dim:     #6b6b6b;
+    --nc-link:         #e57000;   /* Proxmox orange — default accent (light) */
+    --nc-accent:       #e57000;
+    --nc-accent-text:  #ffffff;
+    --nc-row-hover:    #fdf1e7;
+    --nc-row-selected: #fbdcc2;
+    --nc-input-bg:     #ffffff;
+    --nc-ok:           #2fb344;
+    --nc-warn:         #b58a1e;
+    --nc-warn-bg:      #fdf3d7;
+    --nc-warn-border:  #e2c064;
+    --nc-err:          #d64545;
+    --nc-err-bg:       #fbeaea;
+    --nc-run:          #e57000;
+
+    color-scheme: light;
+}
+
+[data-theme="dark"],
+:root:not([data-theme="light"]).os-dark {
+    color-scheme: dark;
+    --nc-bg:           #161616;
+    --nc-panel:        #1f1f1f;
+    --nc-panel-head:   #262626;
+    --nc-header:       #101010;
+    --nc-header-text:  #d6d6d6;
+    --nc-border:       #3c3c3c;
+    --nc-border-soft:  #2b2b2b;
+    --nc-text:         #d6d6d6;
+    --nc-text-dim:     #8f8f8f;
+    --nc-link:         #e08838;   /* Proxmox orange, softened for dark base */
+    --nc-accent:       #d97a28;
+    --nc-accent-text:  #1a1204;
+    --nc-row-hover:    #2c2318;
+    --nc-row-selected: #4a3720;
+    --nc-input-bg:     #171717;
+    --nc-ok:           #37c74f;
+    --nc-warn:         #d9a940;
+    --nc-warn-bg:      #35300f;
+    --nc-warn-border:  #6b5a1d;
+    --nc-err:          #e05b5b;
+    --nc-err-bg:       #3a1d1d;
+    --nc-run:          #e08838;
+}
+
+/* ============================================================================
+   ACCENT OVERRIDES (data-accent) — layer ONLY accent-family variables on top
+   of whatever base mode (light/dark/auto) is active. Each accent ships two
+   shades: a brighter one for light base, a darker/muted one for dark base,
+   so a dark-mode user is never blinded by a saturated accent. No structural
+   colors (bg/panel/text/border) are touched here — those stay with the base.
+   Absence of data-accent = the base mode's default (Proxmox orange).
+   ============================================================================ */
+
+/* ---- Pink ---------------------------------------------------------------- */
+[data-accent="pink"] {
+    --nc-accent:       #c8577e;
+    --nc-link:         #c8577e;
+    --nc-run:          #c8577e;
+    --nc-accent-text:  #ffffff;
+    --nc-row-hover:    #fbeaf0;
+    --nc-row-selected: #f3cddb;
+}
+[data-theme="dark"][data-accent="pink"],
+:root:not([data-theme="light"]).os-dark[data-accent="pink"] {
+    --nc-accent:       #c96a8c;   /* muted for dark base */
+    --nc-link:         #d98aa6;
+    --nc-run:          #d98aa6;
+    --nc-accent-text:  #1a0c12;
+    --nc-row-hover:    #2e1e25;
+    --nc-row-selected: #4a2c38;
+}
+
+/* ---- Forest -------------------------------------------------------------- */
+[data-accent="forest"] {
+    --nc-accent:       #3f7d52;
+    --nc-link:         #3a7a54;
+    --nc-run:          #3a7a54;
+    --nc-accent-text:  #ffffff;
+    --nc-row-hover:    #e6f0e3;
+    --nc-row-selected: #c9e0c5;
+}
+[data-theme="dark"][data-accent="forest"],
+:root:not([data-theme="light"]).os-dark[data-accent="forest"] {
+    --nc-accent:       #4a9066;   /* muted for dark base */
+    --nc-link:         #6bb085;
+    --nc-run:          #6bb085;
+    --nc-accent-text:  #06120b;
+    --nc-row-hover:    #1c2c22;
+    --nc-row-selected: #294a38;
+}
+
+/* ---- Sky ----------------------------------------------------------------- */
+[data-accent="sky"] {
+    --nc-accent:       #2f93b8;
+    --nc-link:         #2789ac;
+    --nc-run:          #2789ac;
+    --nc-accent-text:  #ffffff;
+    --nc-row-hover:    #e5f2f7;
+    --nc-row-selected: #c3e1ec;
+}
+[data-theme="dark"][data-accent="sky"],
+:root:not([data-theme="light"]).os-dark[data-accent="sky"] {
+    --nc-accent:       #3a9cc0;   /* muted for dark base */
+    --nc-link:         #5cb8d9;
+    --nc-run:          #5cb8d9;
+    --nc-accent-text:  #04121a;
+    --nc-row-hover:    #182b33;
+    --nc-row-selected: #24485a;
+}
+
+/* OS-follow when no explicit choice is set (attribute absent). */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        color-scheme: dark;
+        --nc-bg:           #161616;
+        --nc-panel:        #1f1f1f;
+        --nc-panel-head:   #262626;
+        --nc-header:       #101010;
+        --nc-header-text:  #d6d6d6;
+        --nc-border:       #3c3c3c;
+        --nc-border-soft:  #2b2b2b;
+        --nc-text:         #d6d6d6;
+        --nc-text-dim:     #8f8f8f;
+        --nc-link:         #58a6dd;
+        --nc-row-hover:    #24303a;
+        --nc-row-selected: #2a4a63;
+        --nc-input-bg:     #171717;
+        --nc-ok:           #37c74f;
+        --nc-warn:         #d9a940;
+        --nc-warn-bg:      #35300f;
+        --nc-warn-border:  #6b5a1d;
+        --nc-err:          #e05b5b;
+        --nc-err-bg:       #3a1d1d;
+        --nc-run:          #58a6dd;
+    }
+}
+
+/* ---------------------------------------------------------------- base */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: var(--nc-font);
+    font-size: 13px;
+    line-height: 1.45;
+    background: var(--nc-bg);
+    color: var(--nc-text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+a { color: var(--nc-link); }
+.mono { font-family: var(--nc-font-mono); font-size: 12px; }
+.hint-text { font-size: 0.85em; color: var(--nc-text-dim); }
+
+/* ---------------------------------------------------------------- header */
+.header {
+    background: var(--nc-header);
+    color: var(--nc-header-text);
+    padding: 10px 16px;
+    text-align: center;
+    border-bottom: 1px solid var(--nc-border);
+    position: relative;
+}
+.header h1 { font-size: 18px; font-weight: 600; letter-spacing: .2px; margin-bottom: 2px; }
+.header p  { opacity: 0.75; font-size: 12px; }
+/* The MSP's (or the neutral) name and mark (V4-GUI-AUDIT 4.12). */
+.header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.header-brand { display: flex; align-items: center; gap: 10px; text-align: left; }
+.brand-mark { display: block; flex: none; max-width: 160px; object-fit: contain; }
+.about-title { text-align: center; }
+.about-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 20px; }
+.about-version { color: var(--nc-text-dim); }
+.about-support { margin: 20px auto 0; max-width: 520px; }
+.about-support ul { list-style: none; padding: 0; line-height: 2; }
+.about-credit { margin-top: 24px; text-align: center; color: var(--nc-text-dim); font-size: 12px; }
+.welcome-box { margin-bottom: 20px; background-color: color-mix(in srgb, var(--nc-accent) 8%, var(--nc-panel-head)); border-left: 4px solid var(--nc-accent); }
+
+
+
+/* ---------------------------------------------------------------- layout */
+.container {
+    flex: 1;
+    padding: 14px;
+    overflow-y: auto;
+    background: var(--nc-panel);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+    margin: 12px auto;
+    max-width: 1200px;
+    width: calc(100% - 24px);
+}

@@ -76,7 +76,7 @@ type Agent struct {
 
 	// OnManagedJobs is invoked whenever a check-in delivers the
 	// server-defined job set (i.e. every cycle). Same push shape as
-	// OnPolicy, same reason: whoever owns the reacting behaviour owns the
+	// OnPolicy, same reason: whoever owns the reacting behavior owns the
 	// callback, not this loop.
 	//
 	// The slice is the COMPLETE set. A handler must replace what it holds,

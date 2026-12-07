@@ -7,7 +7,7 @@ package main
 // the local API and render what comes back. The frontend's contract is
 // unchanged: same method names, same arguments, same events, same shapes — a
 // deliberate constraint, because a rewire that also redesigns the UI cannot be
-// reviewed for whether it changed behaviour.
+// reviewed for whether it changed behavior.
 //
 // WHAT IS DIFFERENT, AND WHY IT MATTERS:
 //

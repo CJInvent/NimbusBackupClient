@@ -8,7 +8,7 @@ package main
 // path, a second thing to migrate, and two answers to "what protects this
 // machine's secrets".
 //
-// WHAT IS DELIBERATELY *NOT* SHARED IS THE FAILURE BEHAVIOUR, and that is the
+// WHAT IS DELIBERATELY *NOT* SHARED IS THE FAILURE BEHAVIOR, and that is the
 // whole reason this file exists rather than a call to encryptSecret:
 //
 //   - encryptSecret FALLS BACK TO STORING PLAINTEXT when the DEK is

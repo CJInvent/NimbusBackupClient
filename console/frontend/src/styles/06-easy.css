@@ -1,0 +1,131 @@
+.panel-day.is-running { border-top-color: var(--nc-run); }
+.panel-day-date { font-size: 0.75rem; color: var(--nc-text-dim); font-variant-numeric: tabular-nums; }
+.panel-day-count { font-size: 0.85rem; margin-top: 2px; }
+.panel-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.panel-table th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--nc-text-dim);
+    border-bottom: 1px solid var(--nc-border);
+    padding: 6px 8px;
+    font-weight: 600;
+}
+.panel-table td { padding: 6px 8px; border-bottom: 1px solid var(--nc-border-soft); }
+.panel-table td.is-ok      { color: var(--nc-ok); }
+.panel-table td.is-failed  { color: var(--nc-err); }
+.panel-table td.is-running { color: var(--nc-run); }
+
+/* Easy-read: OpenDyslexic, chosen in the A menu (V4-GUI-AUDIT 4.10). */
+html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, Arial, sans-serif; }
+/* Figures that change while you watch (percentages, sizes, rates, counts) in
+   tabular numerals, so progress does not jiggle. */
+.num, .progress-text, .stat-value, .nc-dd-trigger, td.col-size, td.col-date { font-variant-numeric: tabular-nums; }
+.nc-font-group { padding: 6px 4px 2px; }
+.nc-font-group .nc-dd-group { padding-left: 0; }
+.nc-font-choice { display: flex; flex-direction: column; gap: 2px; }
+
+/* Machine states and the status page (V4-GUI-AUDIT 2, 3.2). */
+.state-card { max-width: 640px; margin: 40px auto; text-align: center; }
+.state-card h2 { margin-bottom: 8px; }
+.state-detail { margin-top: 12px; }
+.setup-panel { margin-bottom: 16px; }
+.setup-paths { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.tabs button.tab { font: inherit; background: none; border: 0; cursor: pointer; color: inherit; }
+.tabs button.tab:focus-visible { outline: 2px solid var(--nc-accent); outline-offset: 2px; }
+.panel-tile-details { margin-top: 6px; font-size: 0.85em; color: var(--nc-text-dim); }
+.panel-tile-details summary { cursor: pointer; }
+.panel-run-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+.panel-run-tile { border: 1px solid var(--nc-border); border-left-width: 4px; border-radius: var(--nc-radius); padding: 8px 10px; }
+.panel-run-tile.is-ok { border-left-color: var(--nc-ok); }
+.panel-run-tile.is-failed { border-left-color: var(--nc-err); }
+.panel-run-tile.is-running { border-left-color: var(--nc-run); }
+.panel-run-title { font-weight: 600; }
+.panel-run-line { font-size: 0.85em; color: var(--nc-text-dim); font-variant-numeric: tabular-nums; }
+
+/* Setup (V4-GUI-AUDIT 3.4, 3.5). */
+.cp-card { margin-top: 16px; }
+.form-advanced { margin: 8px 0; }
+.form-advanced summary { cursor: pointer; color: var(--nc-text-dim); }
+.form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.form-tip { margin-top: 20px; }
+.server-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.server-tile { border-left: 4px solid var(--nc-border); }
+.server-tile.server-online { border-left-color: var(--nc-ok); }
+.server-tile.server-offline { border-left-color: var(--nc-err); }
+.server-line { font-size: 0.9em; color: var(--nc-text-dim); overflow-wrap: anywhere; }
+
+/* ---- notices (S7): one line, sticky under the tabs, never on a timer ------ */
+.notice {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border: 1px solid var(--nc-border);
+    border-left: 3px solid var(--nc-accent);
+    border-radius: var(--nc-radius);
+    background: var(--nc-panel-head);
+    color: var(--nc-text);
+    font-size: 13px;
+}
+.notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.notice-ok    { border-left-color: var(--nc-ok); }
+.notice-warn  { border-left-color: var(--nc-warn); background: var(--nc-warn-bg); }
+.notice-error { border-left-color: var(--nc-err); background: var(--nc-err-bg); }
+.notice-dismiss { flex: none; font: inherit; font-size: 12px; padding: 2px 10px; }
+
+/* ---- symbols (S7): a glyph for data, sized with the text ----------------- */
+.sym { display: inline-block; line-height: 1; font-style: normal; }
+
+/* ---- the in-app dialog (S7) ------------------------------------------------ */
+.nc-dialog { width: min(520px, 94vw); }
+.nc-dialog-body { padding: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---- Back up tab (S8): Back up now, and the jobs as tiles ---------------- */
+.card-title { margin: 0 0 12px; }
+.hint { font-size: 12.5px; color: var(--nc-text-dim); margin: 6px 0 0; }
+.job-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.job-tile {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 12px; min-width: 0;
+    background: var(--nc-panel-head);
+    border: 1px solid var(--nc-border);
+    border-radius: var(--nc-radius);
+}
+.job-editor { grid-column: 1 / -1; }
+.job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.job-name { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.job-owner { flex: none; font-size: 11px; color: var(--nc-text-dim); border: 1px solid var(--nc-border); border-radius: 999px; padding: 1px 8px; }
+.job-owner-org { color: var(--nc-accent); border-color: color-mix(in srgb, var(--nc-accent) 45%, var(--nc-border)); }
+.job-meta { font-size: 12.5px; color: var(--nc-text-dim); overflow-wrap: anywhere; }
+.job-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.schedule-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.schedule-row select, .schedule-row input[type="time"] { width: auto; }
+.check-line { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+
+/* ---- History (S11): runs as tiles that open to their detail -------------- */
+.run-tiles { display: flex; flex-direction: column; gap: 8px; }
+.run-tile { padding: 10px 12px; background: var(--nc-panel-head); border: 1px solid var(--nc-border); border-left: 3px solid var(--nc-border); border-radius: var(--nc-radius); }
+.run-success { border-left-color: var(--nc-ok); }
+.run-failed { border-left-color: var(--nc-err); }
+.run-running { border-left-color: var(--nc-accent); }
+.run-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.run-name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.run-when { font-size: 12.5px; color: var(--nc-text-dim); flex: none; }
+.run-msg { font-size: 12.5px; color: var(--nc-text-dim); margin: 4px 0 0 26px; overflow-wrap: anywhere; }
+.run-detail { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 10px 0 0 26px; font-size: 13px; }
+.run-detail dt { color: var(--nc-text-dim); }
+.run-detail dd { margin: 0; overflow-wrap: anywhere; }
+.run-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.run-copy { font-size: 12px; padding: 1px 10px; }
+
+/* Elevate permissions (V4-LOCAL-API 6): the button with its line, and the
+   elevated window's badge in the header. */
+.elevate { margin: 0 0 14px; }
+.badge-admin { align-self: center; padding: 3px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 600; background: var(--nc-accent, #336699); color: #fff; }

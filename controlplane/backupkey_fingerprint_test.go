@@ -2,7 +2,7 @@ package controlplane
 
 // The wire contract for asking the server which key opens a snapshot.
 //
-// The property under test is the one the restore path's behaviour hinges on:
+// The property under test is the one the restore path's behavior hinges on:
 // "no key of ours matches that fingerprint" and "the server could not be
 // reached" must not arrive as the same thing. The first is ordinary — the
 // snapshot may belong to another tenant, or predate this server — and the
