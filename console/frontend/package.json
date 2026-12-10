@@ -9,7 +9,7 @@
     "i18n-audit": "node scripts/i18n-audit.mjs",
     "prebuild": "node scripts/i18n-audit.mjs && node scripts/vendor-audit.mjs",
     "postbuild": "node scripts/check-dist.mjs",
-    "test": "node scripts/vendor-audit.mjs && node --test test/render.test.mjs test/history.test.mjs test/vendor.test.mjs test/i18n-audit.test.mjs test/font.test.mjs test/notices.test.mjs test/errcodes.test.mjs test/schedule.test.mjs",
+    "test": "node scripts/vendor-audit.mjs && node --test test/render.test.mjs test/history.test.mjs test/vendor.test.mjs test/i18n-audit.test.mjs test/font.test.mjs test/notices.test.mjs test/errcodes.test.mjs test/schedule.test.mjs test/brand.test.mjs",
     "vendor-audit": "node scripts/vendor-audit.mjs"
   },
   "dependencies": {

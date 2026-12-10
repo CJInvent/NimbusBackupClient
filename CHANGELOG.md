@@ -105,6 +105,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   translation keys that only they used.
 
 ### Fixed
+- **The dark theme lost its own accent on a machine whose MSP never set
+  branding.** The control server now sends its default accent, `#e57000`, for
+  an install with no branding (it used to send the old blue `#3d7dd8`), and
+  the console applied any accent it received to both themes, so dark mode drew
+  the light theme's `#e57000` instead of its own `#d97a28`. `brandOf()`
+  (`lib/brand.js`) now treats `#e57000` and `#3d7dd8` as no brand accent, as
+  the portal does, so each theme keeps its own default; any other `#rrggbb`
+  is still the MSP's accent in both themes. `test/brand.test.mjs` covers it.
 - **A successful self-update was reported as failed** (dev.261, 2026-10-27).
   The install batch wrote `echo %ERRORLEVEL%>"exit.txt"`, which cmd expands to
   `echo 0>"exit.txt"` and reads as a redirect of handle 0, so the exit code

@@ -7,13 +7,28 @@
 // contact. An empty field is not drawn.
 export const NEUTRAL_NAME = 'Nimbus Backup'
 
+// The control server's own default accent, which it sends for an install that
+// never set branding (NimbusControl BrandingController::DEFAULT_ACCENT), and
+// the old blue its first schema seeded. Neither is an MSP's choice, so neither
+// replaces the theme's own defaults: #e57000 in light, #d97a28 in dark. The
+// portal does the same (NimbusControl layout.php and theme.js).
+export const SERVER_DEFAULT_ACCENTS = ['#e57000', '#3d7dd8']
+
+// The MSP's accent as #rrggbb in lower case, or '' for none: not a valid
+// #rrggbb, or one of the server's defaults.
+export function brandAccent(v) {
+  if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) return ''
+  const a = v.toLowerCase()
+  return SERVER_DEFAULT_ACCENTS.includes(a) ? '' : a
+}
+
 export function brandOf(cpStatus) {
   const b = (cpStatus && cpStatus.branding) || {}
   return {
     name: b.product_name || NEUTRAL_NAME,
     org: b.organization_name || '',
     logo: typeof b.logo === 'string' && b.logo.startsWith('data:image/') ? b.logo : '',
-    accent: /^#[0-9a-f]{6}$/i.test(b.accent || '') ? b.accent : '',
+    accent: brandAccent(b.accent),
     email: b.support_email || '',
     phone: b.support_phone || '',
     url: /^https:\/\//i.test(b.support_url || '') ? b.support_url : '',
