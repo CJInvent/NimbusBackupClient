@@ -3,6 +3,7 @@ import Dropdown from './Dropdown'
 import { useTranslation } from '../i18n/i18nContext'
 import FontChoice from './FontChoice'
 import { storedFont, saveFont, applyFont } from '../lib/font'
+import { brandOf, defaultSwatchColor } from '../lib/brand'
 
 const THEME_KEY = 'nimbus.theme'
 const ACCENT_KEY = 'nimbus.accent'
@@ -38,7 +39,7 @@ export function applyFontSize(size) {
  * never overpowers the theme. Picking a base mode does not clear the accent;
  * picking the orange swatch returns to default.
  */
-export default function HeaderControls() {
+export default function HeaderControls({ brand = brandOf(null) }) {
   const { language, setLanguage, t } = useTranslation()
 
   const [theme, setThemeState] = useState(() => localStorage.getItem(THEME_KEY) || 'auto')
@@ -73,9 +74,11 @@ export default function HeaderControls() {
     { value: 'dark',  label: t('themeDark') },
   ]
 
-  // The swatch row rendered inside the Theme dropdown menu.
+  // The swatch row rendered inside the Theme dropdown menu. The default
+  // swatch shows the default actually in force: the MSP's accent when there
+  // is one, else Proxmox orange (lib/brand.js defaultSwatchColor).
   const accents = [
-    { value: 'orange', label: t('accentDefault'), color: '#e57000' },
+    { value: 'orange', label: t('accentDefault'), color: defaultSwatchColor(brand) },
     { value: 'pink',   label: t('themePink'),     color: '#c8577e' },
     { value: 'forest', label: t('themeForest'),   color: '#3f7d52' },
     { value: 'sky',    label: t('themeSky'),      color: '#2f93b8' },

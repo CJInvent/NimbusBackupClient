@@ -2,7 +2,7 @@
 // is not a brand accent, so each theme keeps its own default.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brandOf, brandAccent, accentText } from '../src/lib/brand.js'
+import { brandOf, brandAccent, accentText, defaultSwatchColor, DEFAULT_ACCENT } from '../src/lib/brand.js'
 
 const accentOf = (accent) => brandOf({ branding: { accent } }).accent
 
@@ -30,4 +30,14 @@ test('anything else is no accent', () => {
 test('text on the accent is black or white by luminance', () => {
   assert.equal(accentText('#336699'), '#ffffff')
   assert.equal(accentText('#ffeb3b'), '#111111')
+})
+
+test('the default swatch shows the brand accent, else the built-in orange', () => {
+  assert.equal(DEFAULT_ACCENT, '#e57000')
+  assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#336699' } })), '#336699')
+  assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#3D7DD8' } })), '#e57000', 'the legacy seed is no brand')
+  assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#e57000' } })), '#e57000')
+  assert.equal(defaultSwatchColor(brandOf(null)), '#e57000')
+  assert.equal(defaultSwatchColor(undefined), '#e57000')
+  assert.equal(defaultSwatchColor({ accent: 'red' }), '#e57000')
 })

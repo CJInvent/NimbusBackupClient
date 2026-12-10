@@ -18,7 +18,7 @@ export default function Header({ brand = brandOf(null), elevated = false }) {
           </div>
         </div>
         {elevated && <span className="badge badge-admin">{t('adminBadge')}</span>}
-        <HeaderControls />
+        <HeaderControls brand={brand} />
       </div>
     </div>
   )

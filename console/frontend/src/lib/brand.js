@@ -14,6 +14,9 @@ export const NEUTRAL_NAME = 'Nimbus Backup'
 // portal does the same (NimbusControl layout.php and theme.js).
 export const SERVER_DEFAULT_ACCENTS = ['#e57000', '#3d7dd8']
 
+// The built-in default accent (the light theme's --nc-accent).
+export const DEFAULT_ACCENT = '#e57000'
+
 // The MSP's accent as #rrggbb in lower case, or '' for none: not a valid
 // #rrggbb, or one of the server's defaults.
 export function brandAccent(v) {
@@ -33,6 +36,13 @@ export function brandOf(cpStatus) {
     phone: b.support_phone || '',
     url: /^https:\/\//i.test(b.support_url || '') ? b.support_url : '',
   }
+}
+
+// The color of the default swatch in the header: the default actually in
+// force, the MSP's accent when there is one, else the built-in orange. The
+// portal's swatch does the same (NimbusControl theme.js, brand || '#e57000').
+export function defaultSwatchColor(brand) {
+  return brandAccent(brand && brand.accent) || DEFAULT_ACCENT
 }
 
 // Text on the accent: black or white, whichever reads (WCAG relative

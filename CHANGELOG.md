@@ -113,6 +113,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`lib/brand.js`) now treats `#e57000` and `#3d7dd8` as no brand accent, as
   the portal does, so each theme keeps its own default; any other `#rrggbb`
   is still the MSP's accent in both themes. `test/brand.test.mjs` covers it.
+- **The header's default accent swatch showed orange on a branded machine.**
+  It now shows the default actually in force: the MSP's accent when there is
+  one, else `#e57000`, as the portal's swatch does (`defaultSwatchColor()` in
+  `lib/brand.js`, passed through `Header` to `HeaderControls`).
 - **A successful self-update was reported as failed** (dev.261, 2026-10-27).
   The install batch wrote `echo %ERRORLEVEL%>"exit.txt"`, which cmd expands to
   `echo 0>"exit.txt"` and reads as a redirect of handle 0, so the exit code
