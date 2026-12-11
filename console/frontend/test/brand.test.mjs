@@ -6,11 +6,16 @@ import { brandOf, brandAccent, accentText, defaultSwatchColor, DEFAULT_ACCENT } 
 
 const accentOf = (accent) => brandOf({ branding: { accent } }).accent
 
-test("the server's default accent and the legacy seed are no brand accent", () => {
-  for (const v of ['#e57000', '#E57000', '#3d7dd8', '#3D7DD8']) {
+test("the server's default accent is no brand accent", () => {
+  for (const v of ['#e57000', '#E57000']) {
     assert.equal(accentOf(v), '', v)
     assert.equal(brandAccent(v), '', v)
   }
+})
+
+test('a saved #3d7dd8 is the brand accent, as in the portal and on the recovery media', () => {
+  assert.equal(accentOf('#3d7dd8'), '#3d7dd8')
+  assert.equal(brandAccent('#3D7DD8'), '#3d7dd8')
 })
 
 test('any other #rrggbb is the brand accent, lower-cased', () => {
@@ -35,7 +40,7 @@ test('text on the accent is black or white by luminance', () => {
 test('the default swatch shows the brand accent, else the built-in orange', () => {
   assert.equal(DEFAULT_ACCENT, '#e57000')
   assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#336699' } })), '#336699')
-  assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#3D7DD8' } })), '#e57000', 'the legacy seed is no brand')
+  assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#3D7DD8' } })), '#3d7dd8', 'a saved old blue is the brand')
   assert.equal(defaultSwatchColor(brandOf({ branding: { accent: '#e57000' } })), '#e57000')
   assert.equal(defaultSwatchColor(brandOf(null)), '#e57000')
   assert.equal(defaultSwatchColor(undefined), '#e57000')

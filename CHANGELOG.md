@@ -110,9 +110,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an install with no branding (it used to send the old blue `#3d7dd8`), and
   the console applied any accent it received to both themes, so dark mode drew
   the light theme's `#e57000` instead of its own `#d97a28`. `brandOf()`
-  (`lib/brand.js`) now treats `#e57000` and `#3d7dd8` as no brand accent, as
-  the portal does, so each theme keeps its own default; any other `#rrggbb`
-  is still the MSP's accent in both themes. `test/brand.test.mjs` covers it.
+  (`lib/brand.js`) now treats `#e57000` as no brand accent, as the portal
+  does, so each theme keeps its own default; any other `#rrggbb` is still the
+  MSP's accent in both themes. That includes the old blue `#3d7dd8`:
+  NimbusControl migration 072 moved every install that never chose it to
+  `#e57000`, so a saved `#3d7dd8` is an MSP's choice, and the portal and the
+  recovery media show it too. `test/brand.test.mjs` covers it.
 - **The header's default accent swatch showed orange on a branded machine.**
   It now shows the default actually in force: the MSP's accent when there is
   one, else `#e57000`, as the portal's swatch does (`defaultSwatchColor()` in
