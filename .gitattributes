@@ -1,0 +1,3 @@
+# These shared fixtures are verified byte-for-byte against the server copies.
+controlplane/testdata/calendar-fixtures.json text eol=lf
+controlplane/testdata/version-fixtures.json text eol=lf

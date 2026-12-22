@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // The wire half of the backup-key contract: what the agent remembers from a
@@ -93,6 +94,9 @@ func TestAdvertisementDoesNotExpireWithPolicyMaxAge(t *testing.T) {
 	}
 	a.CheckinNow()
 
+	// Set the confirmation time explicitly in the past; Windows clocks can
+	// otherwise return the same tick for check-in and the stale check.
+	a.policyAt.Store(time.Now().Add(-time.Second))
 	if !a.PolicyIsStale() {
 		t.Fatal("precondition: the policy should have expired, otherwise this test proves nothing")
 	}
