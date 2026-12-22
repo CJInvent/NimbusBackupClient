@@ -33,3 +33,8 @@ test('what is allowed stays allowed', () => {
   ok("// Copyright © the authors", 'x.js')
   ok('<span>{t(\'x\')}</span>')
 })
+
+test('the complete source audit accepts translation catalogs', async () => {
+  const { execFileSync } = await import('node:child_process')
+  execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/i18n-audit.mjs', import.meta.url))], { stdio: 'pipe' })
+})
