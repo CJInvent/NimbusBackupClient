@@ -95,7 +95,7 @@ test('every screen component has a render case', () => {
   const covered = new Set(cases.map(c => c[1].split('#')[0]))
   // Rendered inside another case rather than on their own.
   const inside = new Set(['/src/screens/restore/TreeNode.jsx', '/src/screens/status/StatusPanel.jsx', '/src/screens/status/StorageTiles.jsx'])
-  const files = walk(join(root, 'src', 'screens')).filter(f => f.endsWith('.jsx')).map(f => '/' + relative(root, f))
+  const files = walk(join(root, 'src', 'screens')).filter(f => f.endsWith('.jsx')).map(f => '/' + relative(root, f).replace(/\\/g, '/'))
   const missing = files.filter(f => !covered.has(f) && !inside.has(f))
   assert.deepEqual(missing, [])
 })

@@ -32,7 +32,7 @@
  * Run:  node scripts/i18n-audit.mjs        (from console/frontend)
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // EVERY component that renders user-visible text: every .jsx under src/,
@@ -45,7 +45,7 @@ const srcUnder = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) 
 // .jsx for rules 1-3 (text a component renders); .js as well for 4 and 5.
 // The catalog itself is where words in a language belong.
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const FILES = srcUnder(join(ROOT, 'src')).filter((f) => !f.endsWith(join('i18n', 'translations.js')) && !f.includes(join('i18n', 'catalog') + '/')).sort();
+const FILES = srcUnder(join(ROOT, 'src')).filter((f) => !f.endsWith(join('i18n', 'translations.js')) && !f.includes(join('i18n', 'catalog') + sep)).sort();
 
 // Language-neutral by nature. Keep SHORT and honest.
 const ALLOW = [
