@@ -30,7 +30,7 @@ ROOT="$PWD"
 # gate that runs a different version of the tool answers a different question
 # than the one that will decide your push.
 GOLANGCI_VERSION="v2.15.0"
-GO_VERSION="1.27.4"
+GO_VERSION="1.27.5"
 
 export GOWORK=off
 fail=0
