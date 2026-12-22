@@ -29,8 +29,8 @@ ROOT="$PWD"
 # Pinned to match .github/workflows/build-and-release.yml exactly. A local
 # gate that runs a different version of the tool answers a different question
 # than the one that will decide your push.
-GOLANGCI_VERSION="v2.15.0"
-GO_VERSION="1.27.4"
+GOLANGCI_VERSION="v2.16.0"
+GO_VERSION="1.27.5"
 
 export GOWORK=off
 fail=0
@@ -46,8 +46,8 @@ have="$(go env GOVERSION)"
 # exit codes independently of any finding, and then red means "something
 # changed" instead of "something is wrong".
 TOOLS="$ROOT/.tools"
-# gosec installed with `GOBIN=.tools go install github.com/securego/gosec/v2/cmd/gosec@latest`
-# (CI installs @latest too) is found here as well as on the PATH.
+# gosec installed with `GOBIN=.tools go install github.com/securego/gosec/v2/cmd/gosec@v2.31.0`
+# (CI's GOSEC_VERSION) is found here as well as on the PATH.
 export PATH="$TOOLS:$PATH"
 LINT="$TOOLS/golangci-lint"
 lint_version_ok() { [ -x "$LINT" ] && "$LINT" --version 2>/dev/null | grep -q "${GOLANGCI_VERSION#v}"; }

@@ -55,7 +55,7 @@ help:
 # Install build dependencies
 install-deps:
 	@echo "📦 Installing dependencies..."
-	go install github.com/wailsapp/wails/v2/cmd/wails@latest
+	go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
 	cd $(CONSOLE_DIR)/frontend && npm install
 
 # CLI Builds
@@ -130,7 +130,7 @@ test-coverage:
 # Security checks
 security-check:
 	@echo "🔒 Running security checks..."
-	@which gosec || go install github.com/securego/gosec/v2/cmd/gosec@latest
+	@which gosec || go install github.com/securego/gosec/v2/cmd/gosec@v2.31.0
 	gosec -severity high -confidence high ./...
 
 # Linting — the golangci-lint passes CI runs, at the version CI pins.

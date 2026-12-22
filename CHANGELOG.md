@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Every dependency to latest, against the advisories of 2026-12-22.** Go
+  1.27.5 (six standard-library advisories in 1.27.4, in `net/http`,
+  `mime/multipart` and `encoding/json`), `golang.org/x/net` 0.65.0
+  (CVE-2026-97044), Wails 2.17.4, Vite 8.4.5. Six `getlantern/*` helpers of
+  the tray library stay where it pins them: newer ones pull OpenTelemetry and
+  zap into the console, and none has an advisory.
+- CI scans what ships: `govulncheck` covers every module, the three CLIs
+  included, in the Windows view as well as the Linux one; `npm audit` blocks;
+  the MSI refuses to build with WiX older than 3.14.1 (CVE-2024-29187,
+  CVE-2024-29188).
+
 ### Added
 - **The data path** (NimbusControl `docs/V4-DATAPATH-PROXY.md` §13). When the
   control server runs its data path, an enrolled machine reaches PBS only

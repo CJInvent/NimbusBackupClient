@@ -40,7 +40,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
 
 jobs:
   update-deps:
@@ -81,31 +81,46 @@ jobs:
             echo "::group::$m"
             (
               cd "$m"
-              if [ "${{ inputs.scope }}" = "patch-only" ]; then
-                # Patch releases only: security fixes without API churn.
-                go get -u=patch ./...
-              else
-                go get -u ./...
-              fi
+              # Patch releases only: security fixes without API churn.
+              up="-u"; [ "${{ inputs.scope }}" = "patch-only" ] && up="-u=patch"
+              # Held: systray's logging helpers stay at the versions systray
+              # itself selects. Newer ones require OpenTelemetry and zap,
+              # which the console's allowlist refuses (console/deps_test.go).
+              held="$(awk '$1 ~ /^github.com\/getlantern\// && $1 !~ /systray$/ {print $1"@"$2}' go.mod)"
+              # Both views: a dependency only a _windows.go file imports is
+              # invisible to the linux one.
+              tags=""; views="linux windows"
+              case "$m" in
+                ./console) tags="-tags=desktop,wv2runtime.error,production"; views=windows ;;
+                ./nbd)     views=linux ;;
+              esac
+              for goos in $views; do
+                CGO_ENABLED=0 GOOS=$goos go get $up $tags ./... $held
+              done
               go mod tidy
             )
             echo "::endgroup::"
           done
 
-      - name: The workspace must still build
+      - name: Every module must still compile
+        env:
+          GOWORK: off
         run: |
           set -euo pipefail
           # A dependency bump that does not compile is worse than no bump:
-          # it lands on the branch and every later push looks broken. Both
-          # GOOS views, because most of this code is Windows-only.
-          for goos in linux windows; do
-            for tags in "" service; do
-              echo "::group::GOOS=$goos tags=${tags:-none}"
-              if [ -z "$tags" ]; then
-                GOOS=$goos go build ./... || { echo "::error::build failed for GOOS=$goos"; exit 1; }
-              else
-                GOOS=$goos go build -tags "$tags" ./... || { echo "::error::build failed for GOOS=$goos tags=$tags"; exit 1; }
-              fi
+          # it lands on the branch and every later push looks broken. Per
+          # module, tests included: the workspace root is not a module, so a
+          # `go build ./...` there matches nothing and fails.
+          for m in $(find . -name go.mod -not -path './console/frontend/node_modules/*' -printf '%h\n' | sort); do
+            tags=""; views="linux windows"
+            case "$m" in
+              ./console) tags="-tags=desktop,wv2runtime.error,production"; views=windows ;;
+              ./nbd)     views=linux ;;
+            esac
+            for goos in $views; do
+              echo "::group::$m GOOS=$goos"
+              ( cd "$m" && CGO_ENABLED=0 GOOS=$goos go vet $tags ./... ) \
+                || { echo "::error::$m does not compile for GOOS=$goos"; exit 1; }
               echo "::endgroup::"
             done
           done
@@ -128,7 +143,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- '*go.mod' '*go.sum'
           git commit -m "chore(deps): update Go dependencies (${{ inputs.scope }})" \
-                     -m "Dispatched on ${{ github.ref_name }}. Every module in the workspace was updated, and all four compile views were built before this was committed."
+                     -m "Dispatched on ${{ github.ref_name }}. Every module was updated and compiled for each OS it ships on before this was committed."
           git push
 
           {
