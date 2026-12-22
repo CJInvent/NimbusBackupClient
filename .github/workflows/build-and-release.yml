@@ -53,10 +53,11 @@ env:
   # Pinned to an exact patch, not '1.27': setup-go resolves a bare minor to
   # whatever it feels like, which is precisely the silent-fallback the v4 spec
   # forbids. The toolchain job below asserts what actually got installed.
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
   # Pinned deliberately — see the govulncheck step for why the TOOL is pinned
   # while the vulnerability database is intentionally not.
-  GOVULNCHECK_VERSION: 'v1.7.0'
+  GOVULNCHECK_VERSION: 'v1.11.0'
+  GOSEC_VERSION: 'v2.31.0'
   NODE_VERSION: '26'
 
 jobs:
@@ -252,14 +253,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      # Advisory: the current findings are all vite/esbuild DEV-SERVER issues.
-      # They are not in the shipped artifact (a Go binary with pre-built
-      # embedded assets) but are live for `wails dev` on a Windows workstation.
-      # Clearing them needs a breaking vite major bump, tracked in Phase 4,
-      # at which point this becomes blocking. Runs here, on the install
-      # above, instead of in deps-audit with a second `npm ci`.
-      - name: npm audit (advisory)
-        continue-on-error: true
+      # Blocking since 2026-12-22. It was advisory while the vite/esbuild
+      # dev-server findings needed a breaking vite major; Vite 8 is in and the
+      # tree has no finding. Those findings are not in the shipped artifact (a
+      # Go binary with pre-built embedded assets) but are live for `wails dev`
+      # on a Windows workstation. Runs here, on the install above, instead of
+      # in deps-audit with a second `npm ci`.
+      - name: npm audit
         working-directory: console/frontend
         run: npm audit --audit-level=high
 
@@ -390,7 +390,7 @@ jobs:
         env:
           GOWORK: off
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}
           cd gui && gosec -severity high -confidence high ./...
 
       # The console's own module (V4-CONSOLE C3). Its windows view is the one
@@ -429,9 +429,9 @@ jobs:
       # tag is gone and service.go has no OS constraint, so this view sees
       # every caller, and a symbol nothing calls is a finding again.
       - name: Run golangci-lint (service)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           working-directory: gui
           args: --timeout=5m
         env:
@@ -440,9 +440,9 @@ jobs:
       # The console in the view it ships in: tray.go, storage_tray_icon.go
       # and the picker's drive helpers exist only for windows.
       - name: Run golangci-lint (console)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           working-directory: console
           args: --timeout=5m
         env:
@@ -455,9 +455,9 @@ jobs:
       # a module of its own, so neither pass above reaches it, and it is the
       # boundary between every logged-on user and a service running as SYSTEM.
       - name: Run golangci-lint (local API)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           working-directory: gui/api
           args: --timeout=5m
         env:
@@ -808,7 +808,7 @@ jobs:
 
       - name: Restore the built govulncheck
         id: vulntool
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/go/bin
           key: gotools-${{ runner.os }}-${{ env.GO_VERSION }}-govulncheck-${{ env.GOVULNCHECK_VERSION }}
@@ -848,20 +848,33 @@ jobs:
         env:
           GOWORK: off
         run: |
-          modules="gui console pbscommon controlplane imagebrowse snapshot clientcommon pkg/retry pkg/security gui/api"
+          # Every module, discovered rather than listed. The list this replaces
+          # left out directorybackup, machinebackup and nbd, whose binaries
+          # ship in every release.
+          mapfile -t modules < <(find . -name go.mod -not -path './console/frontend/node_modules/*' -printf '%P\n' | xargs -n1 dirname | sort)
+          if [ ${#modules[@]} -eq 0 ]; then
+            echo "::error::no Go modules found - the discovery is wrong, not the repository"
+            exit 1
+          fi
           fail=0
-          for m in $modules; do
-            echo "::group::govulncheck $m"
-            # The console ships only for Windows, and its Windows view is the
-            # one that links Wails' desktop code and the tray: scan that one.
-            goos=""; tags=""
-            if [ "$m" = "console" ]; then goos=windows; tags="-tags=desktop,wv2runtime.error,production"; fi
+          for m in "${modules[@]}"; do
+          # Both views, because the Windows one is what ships: a linux scan of
+          # the service never sees its _windows.go files. Two exceptions, each
+          # a program that exists for one OS only: the console (whose Windows
+          # view links Wails' desktop code and the tray) and nbd (Linux ioctl).
+          views="linux windows"; tags=""
+          case "$m" in
+            console) views=windows; tags="-tags=desktop,wv2runtime.error,production" ;;
+            nbd)     views=linux ;;
+          esac
+          for goos in $views; do
+            echo "::group::govulncheck $m ($goos)"
             # Must stay an `if` CONDITION: Actions runs steps under `set -e`,
             # so capturing $? from a failing command aborts the step before the
             # reporting below can run. govulncheck exits 3 on findings.
-            if ( cd "$m" && go mod download >/dev/null 2>&1; GOOS="${goos:-$(go env GOOS)}" govulncheck $tags ./... ) > vuln.txt 2>&1; then
+            if ( cd "$m" && go mod download >/dev/null 2>&1; CGO_ENABLED=0 GOOS="$goos" govulncheck $tags ./... ) > vuln.txt 2>&1; then
               cat vuln.txt
-              echo "OK   $m"
+              echo "OK   $m ($goos)"
             else
               cat vuln.txt
               # Surface the ID and the fix, not just "something is wrong":
@@ -869,12 +882,13 @@ jobs:
               # point of this job is to replace inference with an answer.
               grep -E '^Vulnerability #|Found in:|Fixed in:|^  Module:' vuln.txt \
                 | sed 's/^ *//' \
-                | while read -r l; do echo "::error::$m: $l"; done
-              echo "::error::govulncheck found reachable vulnerabilities in $m"
+                | while read -r l; do echo "::error::$m ($goos): $l"; done
+              echo "::error::govulncheck found reachable vulnerabilities in $m ($goos)"
               fail=1
             fi
             rm -f vuln.txt
             echo "::endgroup::"
+          done
           done
           exit $fail
 
@@ -972,19 +986,19 @@ jobs:
 
       - name: Restore the built tool binaries
         id: tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/go/bin
-          key: gotools-${{ runner.os }}-${{ env.GO_VERSION }}-wails-v2.17.1-goversioninfo-v1.4.0
+          key: gotools-${{ runner.os }}-${{ env.GO_VERSION }}-wails-v2.17.4-goversioninfo-v1.7.0
 
       - name: Install Wails
         if: steps.tools.outputs.cache-hit != 'true'
         # Pinned, never @latest: the CLI orchestrates frontend bundling and
         # asset embedding before `go build`, so a floating CLI would make even
         # the .exe non-reproducible. It matches the library console/go.mod
-        # requires (v2.17.1 since 2026-11-24; the CLI was v2.12.0 while the
+        # requires (v2.17.4 since 2026-12-22; the CLI was v2.12.0 while the
         # library lagged at v2.8.0). Bump both together.
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
 
       # Built once, in frontend-gate (npm ci, tests, build). Embedding that
       # output means the shipped console is the one the gate tested, and the
@@ -1072,7 +1086,7 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item *.syso -ErrorAction SilentlyContinue
-          if (-not (Test-Path "$HOME/go/bin/goversioninfo.exe")) { go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.4.0 }
+          if (-not (Test-Path "$HOME/go/bin/goversioninfo.exe")) { go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0 }
           $ver = "${{ steps.version.outputs.VERSION }}"
           $p = "${{ steps.version.outputs.VERSION_MSI }}" -split '\.'
           $json = @"
@@ -1185,6 +1199,12 @@ jobs:
             choco install wixtoolset -y --no-progress
           }
           if (-not (Test-Path $candle)) { throw "WiX 3.14 is not at $wixBin" }
+          # 3.14.1 is the floor: 3.14.0 builds installers a standard user can
+          # hijack (CVE-2024-29187) or turn into a privileged delete
+          # (CVE-2024-29188). The path above names 3.14 for both.
+          $wixVersion = [version](Get-Item $candle).VersionInfo.FileVersion
+          Write-Host "WiX $wixVersion"
+          if ($wixVersion -lt [version]'3.14.1') { throw "WiX $wixVersion is older than 3.14.1 (CVE-2024-29187, CVE-2024-29188)" }
           $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           # candle.exe present is the success test; choco's own exit code
           # (3010 = reboot required) must not decide the step.
