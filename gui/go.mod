@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	controlplane v0.0.0
 	github.com/kardianos/service v1.3.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/sys v0.51.0
 	imagebrowse v0.0.0
 	nimbusbackup/gui/api v0.0.0
 	pbscommon v0.0.0
@@ -17,17 +17,17 @@ require (
 
 require (
 	github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a // indirect
-	github.com/Velocidex/ordereddict v0.0.0-20261028034010-6857b08b4dab // indirect
-	github.com/Velocidex/yaml/v2 v2.2.8 // indirect
+	github.com/Velocidex/ordereddict v0.0.0-20261126150131-14d40b7b2eba // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dchest/siphash v1.2.3 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/mattn/go-isatty v0.0.19 // indirect
 	github.com/st-matskevich/go-vss v0.4.3 // indirect
 	github.com/stretchr/testify v1.8.4 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	go.yaml.in/yaml/v4 v4.0.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	www.velocidex.com/golang/go-ntfs v0.2.1 // indirect
 )
