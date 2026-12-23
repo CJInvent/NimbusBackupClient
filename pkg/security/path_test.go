@@ -126,3 +126,15 @@ func TestSafeBaseName(t *testing.T) {
 		}
 	}
 }
+
+// A drive or filesystem root already ends in its separator.
+func TestSafeJoinAtARoot(t *testing.T) {
+	root := filepath.VolumeName(t.TempDir()) + string(filepath.Separator)
+	got, err := SafeJoin(root, "a/b.txt")
+	if want := root + filepath.Join("a", "b.txt"); err != nil || got != want {
+		t.Errorf("SafeJoin(%q) = %q, %v; want %q", root, got, err, want)
+	}
+	if _, err := SafeJoin(root, "../b.txt"); err == nil {
+		t.Error("traversal accepted at a root")
+	}
+}

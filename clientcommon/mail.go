@@ -62,13 +62,14 @@ func SetupMailClient(host, port, username, password string, allowInsecure bool) 
 			return nil, err
 		}
 		if port == "587" {
-			c.StartTLS(tlsconfig)
+			if err := c.StartTLS(tlsconfig); err != nil {
+				return nil, fmt.Errorf("the mail server did not start TLS: %w", err)
+			}
 		}
 	}
 
 	// Auth
 	if err = c.Auth(auth); err != nil {
-		fmt.Println("here", err)
 		return nil, err
 	}
 
@@ -82,6 +83,7 @@ func SendMail(from, to, subject, body string, c *smtp.Client) error {
 	recipients := strings.Split(to, ",")
 	recipientsStr := make([]string, 0)
 	for i := range recipients {
+		recipients[i] = strings.TrimSpace(recipients[i])
 		recipientsStr = append(recipientsStr, fmt.Sprintf("<%s>", recipients[i]))
 	}
 	headers["To"] = strings.Join(recipientsStr, ",")
@@ -99,8 +101,11 @@ func SendMail(from, to, subject, body string, c *smtp.Client) error {
 		return err
 	}
 
-	if err := c.Rcpt(strings.Join(recipientsStr, ",")); err != nil {
-		return err
+	// One command per address; Rcpt adds the angle brackets itself.
+	for _, r := range recipients {
+		if err := c.Rcpt(r); err != nil {
+			return err
+		}
 	}
 
 	// Data
@@ -127,6 +132,7 @@ type MailCtx struct {
 	ReusedChunks uint64
 	Datastore    string
 	Error        error
+	Partial      bool // stored, but without everything it should hold; Error says what
 	Hostname     string
 	StartTime    time.Time
 	EndTime      time.Time
@@ -154,6 +160,9 @@ func (m *MailCtx) Success() bool {
 func (m *MailCtx) Status() string {
 	if m.Success() {
 		return "Success"
+	}
+	if m.Partial {
+		return "Incomplete"
 	}
 	return "Failed"
 }

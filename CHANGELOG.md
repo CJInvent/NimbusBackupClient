@@ -37,6 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A server changed or deleted in Setup on an upgraded install stayed in use.
   - A warning tells the control server how many files could not be read.
   - Image jobs were listed as folder backups in the local history.
+- **The command-line tools tell a scheduled task the truth.** `directorybackup`
+  exited 0 after a failed backup and printed no reason. Now: 0 complete, 1
+  failed, 3 stored but not complete (unreadable files, VSS writers), with the
+  reason on stderr and in the mail. `-backupstream` closed its index twice, so
+  PBS refused it before the commit. An empty source fails.
+- `nbd` sent its API token to any certificate. It now needs a valid one or a
+  fingerprint, which the form also asks for.
+- Alert mails with several recipients named them in one malformed address.
 
 ### Security
 - **Every dependency to latest, against the advisories of 2026-12-22.** Go
