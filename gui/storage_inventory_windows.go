@@ -23,9 +23,12 @@ import (
 const storageInventoryScript = `$ErrorActionPreference='Stop'
 $items=@(Get-Disk | ForEach-Object {
  $d=$_
- $parts=@(Get-Partition -DiskNumber $d.Number | ForEach-Object {
-  [ordered]@{ID=[string]$_.Guid;Offset=[uint64]$_.Offset;Size=[uint64]$_.Size;Boot=[bool]$_.IsBoot;System=[bool]$_.IsSystem;Letter=[string]$_.DriveLetter}
- })
+ $parts=@()
+ if ([string]$d.PartitionStyle -ne 'RAW') {
+  $parts=@(Get-Partition -DiskNumber $d.Number | ForEach-Object {
+   [ordered]@{ID=[string]$_.Guid;Offset=[uint64]$_.Offset;Size=[uint64]$_.Size;Boot=[bool]$_.IsBoot;System=[bool]$_.IsSystem;Letter=[string]$_.DriveLetter}
+  })
+ }
  [ordered]@{Number=[int]$d.Number;UniqueID=[string]$d.UniqueId;Format=[string]$d.UniqueIdFormat;DiskID=[string]$d.Guid;Signature=[uint32]$d.Signature;Style=[string]$d.PartitionStyle;Size=[int64]$d.Size;Model=[string]$d.FriendlyName;Boot=[bool]$d.IsBoot;System=[bool]$d.IsSystem;Partitions=$parts}
 })
 ConvertTo-Json -InputObject $items -Depth 5 -Compress`
