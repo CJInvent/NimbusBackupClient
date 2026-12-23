@@ -49,11 +49,6 @@ var (
 	// start): one line per CHANGE, the first result after start included
 	// (ledger F-27).
 	lastPBSReachLogged string
-
-	// Reporter hand-off between the code that KNOWS the job name
-	// (executeJob) and the code that builds BackupOptions.
-	// Keyed by BackupID; jobs without a fixed BackupID fall back to the
-	// single pending slot — see the honest caveat in takeRunReporter.
 )
 
 // StartControlPlane enrolls (first run) and starts the check-in loop.

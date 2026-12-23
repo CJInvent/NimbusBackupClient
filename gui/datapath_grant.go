@@ -16,9 +16,8 @@ import (
 //
 // A grant arrives where the run is DECIDED (a run_backup command, the GUI's
 // handshake, a local job's handshake) and is used where its options are BUILT
-// (the pipeline's resolve). The handoff is keyed exactly like the run
-// reporter's (registerRunReporter / takeRunReporter): by the job's backup id,
-// or one pending slot for a job with none.
+// (the pipeline's resolve). It waits here under its request id until the run
+// that answers the request is announced (announceRun), which takes it.
 
 var (
 	runGrantsMu        sync.Mutex

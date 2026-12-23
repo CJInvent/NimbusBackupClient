@@ -10,17 +10,14 @@ import (
 	"time"
 
 	"controlplane"
+	"nimbusbackup/gui/api"
 
 	"golang.org/x/crypto/nacl/box"
 )
 
 // resetServiceDatapathState clears the service-only data path state (the
-// run-bound grants and the browse grant) for resetDatapathState.
+// browse grant) for resetDatapathState.
 func resetServiceDatapathState() {
-	runGrantsMu.Lock()
-	runGrantsByBackup = map[string]*controlplane.Grant{}
-	pendingRunGrant = nil
-	runGrantsMu.Unlock()
 	browseMu.Lock()
 	browseTarget, browseLastUsed = nil, time.Time{}
 	browseMu.Unlock()
@@ -48,7 +45,7 @@ func TestThePipelineRunsOnlyOnItsGrant(t *testing.T) {
 	g := sealedGrant(t, "run-secret")
 	g.BackupIDs = []controlplane.GrantBackupID{{Source: "machine", ID: "g4k2x8d9v0q7a1b3z"}, {Source: dir, ID: "g4k2x8d9v0q7a1b3z-1"}}
 	stashRunGrant("req-1", g)
-	bindRunGrant("req-1", "M17")
+	req.Handoff.grant = takeRequestGrant("req-1")
 	r, err := a.resolveBackupRequest(req)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +53,7 @@ func TestThePipelineRunsOnlyOnItsGrant(t *testing.T) {
 	if r.pbs.AuthID != g.AuthID || r.pbs.Secret != "run-secret" || r.pbs.Datastore != "nimbus" || r.pbs.DataPath == nil {
 		t.Fatalf("the run's target is not its grant: %+v", r.pbs)
 	}
-	if _, err := a.resolveBackupRequest(req); !errors.Is(err, errNoGrant) {
+	if takeRequestGrant("req-1") != nil {
 		t.Fatal("one grant served two runs")
 	}
 }
@@ -151,18 +148,13 @@ func TestTheGrantFollowsItsRequestToTheRun(t *testing.T) {
 	g1, g2 := &controlplane.Grant{AuthID: "one"}, &controlplane.Grant{AuthID: "two"}
 	stashRunGrant("req-1", g1)
 	stashRunGrant("req-2", g2)
-	if takeRunGrant("B1") != nil {
-		t.Fatal("a grant was handed to a run before its request was announced")
+	// Neither job has a backup id of its own, as no managed job has.
+	b := announceRun("managed-2", "Second", "", "directory", "req-2", api.TriggerSchedule)
+	a := announceRun("managed-1", "First", "", "directory", "req-1", api.TriggerSchedule)
+	if a.grant != g1 || b.grant != g2 {
+		t.Fatal("a run got another request's grant")
 	}
-	bindRunGrant("req-1", "B1")
-	bindRunGrant("req-2", "")
-	if takeRunGrant("B1") != g1 {
-		t.Fatal("the run did not get its own request's grant")
-	}
-	if got := takeRunGrant("B1"); got != g2 {
-		t.Fatalf("second take: %v; a grant is used once, then the pending slot answers", got)
-	}
-	if takeRunGrant("") != nil {
+	if takeRequestGrant("req-1") != nil || takeRequestGrant("") != nil {
 		t.Fatal("a grant was handed out twice")
 	}
 }
@@ -226,7 +218,7 @@ func TestThePipelineWritesOnlyUnderTheGrantsIDs(t *testing.T) {
 		g := sealedGrant(t, "run-secret")
 		g.BackupIDs = ids
 		stashRunGrant("req-ids", g)
-		bindRunGrant("req-ids", req.BackupID)
+		req.Handoff.grant = takeRequestGrant("req-ids")
 		return a.resolveBackupRequest(req)
 	}
 	both := []controlplane.GrantBackupID{{Source: "machine", ID: "g4k2x8d9v0q7a1b3z"},

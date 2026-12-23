@@ -66,10 +66,17 @@ type BackupHandler interface {
 
 // manualBackupStarter is the optional two-step form of StartBackup: the
 // gate and the handshake (whose refusal /backup answers with), then the run
-// under the request id the handshake returned.
+// under the request id the handshake returned, reporting into the registry
+// entry (runID) this server opened for it.
 type manualBackupStarter interface {
 	PrepareManualBackup(backupType string, backupDirs []string) (requestID string, err error)
-	RunManualBackup(requestID, backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error
+	RunManualBackup(runID, requestID, backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error
+}
+
+// backupCanceller is the optional half of /backup/cancel: stop the running
+// backup and say which run that was.
+type backupCanceller interface {
+	CancelActiveBackup() (runID string, stopping bool)
 }
 
 // postureReporter is the optional source of /status's security_warnings: the
@@ -264,29 +271,6 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		log.Printf("[API] Starting async backup: %s", jobID)
 
-		// Set up progress callbacks to update the progress map
-		handler, ok := s.app.(interface {
-			SetProgressCallbacks(jobID string, onProgress func(string, float64, string), onStats func(string, uint64, uint64, uint64, uint64), onComplete func(string, bool, string))
-		})
-		if ok {
-			log.Printf("[API] SetProgressCallbacks interface found, registering callbacks for %s", jobID)
-			handler.SetProgressCallbacks(
-				jobID,
-				func(jid string, percent float64, message string) {
-					s.runs.Progress(jid, percent, message)
-				},
-				func(jid string, bytesDone, bytesTotal, newChunks, reusedChunks uint64) {
-					s.runs.Stats(jid, bytesDone, bytesTotal, newChunks, reusedChunks)
-				},
-				func(jid string, success bool, message string) {
-					s.runs.Complete(jid, success, message)
-					log.Printf("[API] Run %s complete: success=%v, %s", jid, success, message)
-				},
-			)
-		} else {
-			log.Printf("[API] WARNING: SetProgressCallbacks interface not implemented by handler")
-		}
-
 		// Call StartBackup (service App is in standalone mode to execute directly)
 		// Default to "fastest" if compression not specified
 		compression := req.Compression
@@ -296,7 +280,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 
 		var err error
 		if twoStep {
-			err = starter.RunManualBackup(requestID, req.BackupType, req.BackupDirs, req.DiskTargets,
+			err = starter.RunManualBackup(jobID, requestID, req.BackupType, req.BackupDirs, req.DiskTargets,
 				req.ExcludeList, req.BackupID, req.UseVSS, compression)
 		} else {
 			err = s.app.StartBackup(req.BackupType, req.BackupDirs, req.DiskTargets, req.ExcludeList,
@@ -338,17 +322,18 @@ func (s *Server) handleBackupCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cancelled := false
-	if canceller, ok := s.app.(interface{ CancelActiveBackup() bool }); ok {
-		cancelled = canceller.CancelActiveBackup()
+	runID, cancelled := "", false
+	if canceller, ok := s.app.(backupCanceller); ok {
+		runID, cancelled = canceller.CancelActiveBackup()
 	}
 
-	// Mark every in-flight run terminal up front. Complete() is idempotent
+	// Mark the run being stopped terminal up front. Complete() is idempotent
 	// and first-writer-wins, so the "cancelled" outcome sticks even though
 	// the engine also returns an error as it unwinds and the async runner
-	// will call Complete again with that error.
-	for _, run := range s.runs.Active() {
-		s.runs.Complete(run.RunID, false, "Backup cancelled")
+	// will call Complete again with that error. Only that run: another one in
+	// progress goes on, and its real outcome must still be recorded.
+	if cancelled && runID != "" {
+		s.runs.Complete(runID, false, "Backup cancelled")
 	}
 
 	log.Printf("[API] Backup cancel requested (active backup running: %v)", cancelled)

@@ -333,13 +333,22 @@ func (c *Config) Validate() error {
 
 // ==================== MULTI-PBS HELPER METHODS ====================
 
-// EffectivePBS returns a Config whose legacy PBS fields (BaseURL, AuthID, etc.)
-// are guaranteed to reflect the active PBS server. If the legacy fields are
-// already set, the receiver is returned as-is. Otherwise, the default entry
-// from PBSServers is promoted into a shallow copy so callers that still read
-// legacy fields work seamlessly with multi-PBS configurations.
+// serverAssignedPBS reports whether the top-level PBS fields are the target the
+// control server gave this machine (direct mode).
+func (c *Config) serverAssignedPBS() bool {
+	return c.ControlAgentID != 0 && c.PBSCredentialFor != nil && c.BaseURL != ""
+}
+
+// EffectivePBS returns a Config whose top-level PBS fields (BaseURL, AuthID,
+// etc.) are the server backups go to.
+//
+// The control server's assignment wins. Without one the list wins, because the
+// list is what Setup shows and edits: the top-level fields of an upgraded
+// install, or of a machine that left its control server, are a copy nothing
+// edits. They used to win whenever they were set, so a server changed in Setup
+// was shown and tested there while backups kept going to the old one.
 func (c *Config) EffectivePBS() *Config {
-	if c.BaseURL != "" || len(c.PBSServers) == 0 {
+	if c.serverAssignedPBS() || len(c.PBSServers) == 0 {
 		return c
 	}
 	pbs, err := c.GetPBSServer("")
@@ -442,6 +451,12 @@ func (c *Config) DeletePBSServer(id string) error {
 		} else {
 			c.DefaultPBSID = ""
 		}
+	}
+	// With the list empty the top-level copy would be used again, and copied
+	// back into the list at the next start.
+	if len(c.PBSServers) == 0 && !c.serverAssignedPBS() {
+		c.BaseURL, c.AuthID, c.Secret = "", "", ""
+		c.Datastore, c.Namespace, c.CertFingerprint = "", "", ""
 	}
 
 	return c.Save()

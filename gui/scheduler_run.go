@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"nimbusbackup/gui/api"
 	"time"
@@ -18,62 +17,6 @@ import (
 // scheduler.go keeps the job CRUD, the history file and the paths, because
 // those back GUI bindings: editing a schedule is a front-end job, running one
 // is not.
-
-// RecalculateNextRuns recalculates nextRun for all jobs whose nextRun is stale (in the past).
-// This prevents jobs from being permanently stuck after a service restart or missed window.
-func (a *App) RecalculateNextRuns() {
-	writeInfoLog("RecalculateNextRuns called - fixing stale nextRun values")
-
-	jobs, err := a.GetScheduledJobs()
-	if err != nil {
-		writeErrorLog(fmt.Sprintf("Error loading scheduled jobs: %v", err))
-		return
-	}
-
-	now := time.Now()
-	modified := false
-
-	for i, job := range jobs {
-		if !job.Enabled || job.NextRun == "" {
-			continue
-		}
-
-		nextRun, err := time.Parse(time.RFC3339, job.NextRun)
-		if err != nil {
-			writeErrorLog(fmt.Sprintf("Error parsing nextRun for %s: %v", job.Name, err))
-			continue
-		}
-
-		// If nextRun is more than 2 minutes in the past, recalculate it
-		if now.After(nextRun.Add(2 * time.Minute)) {
-			newNextRun := nextRunFor(job, now)
-			writeInfoLog(fmt.Sprintf("[RecalculateNextRuns] Job %s: nextRun was stale (%s), recalculated to %s",
-				job.Name, job.NextRun, newNextRun))
-			jobs[i].NextRun = newNextRun
-			modified = true
-		}
-	}
-
-	if modified {
-		jobsPath, err := getScheduledJobsPath()
-		if err != nil {
-			writeErrorLog(fmt.Sprintf("Error getting jobs path: %v", err))
-			return
-		}
-
-		data, err := json.MarshalIndent(jobs, "", "  ")
-		if err != nil {
-			writeErrorLog(fmt.Sprintf("Error marshaling jobs: %v", err))
-			return
-		}
-
-		if err := writeServiceOnlyFile(jobsPath, data); err != nil {
-			writeErrorLog(fmt.Sprintf("Error saving recalculated jobs: %v", err))
-		} else {
-			writeInfoLog("Successfully recalculated stale nextRun values")
-		}
-	}
-}
 
 // schedulerStop ends the scheduler's loop. The scheduler is the service's
 // alone, so its stop channel lives with it rather than on App.
@@ -165,32 +108,50 @@ func (a *App) checkAndRunScheduledJobs() {
 	}
 
 	for _, job := range jobs {
-		if !job.Enabled {
+		next, due := localJobDue(job, now)
+		if next == job.NextRun {
 			continue
 		}
-
-		// Parse next run time
-		if job.NextRun == "" {
+		// The next occurrence is stored BEFORE the job is started, as the
+		// managed scheduler does: a backup longer than a tick is not started
+		// again, and a start that is refused does not leave the job behind.
+		a.setJobTimes(job.ID, "", func(ScheduledJob) string { return next })
+		if !due {
+			writeWarnLog(fmt.Sprintf("[Scheduler] Job %s: next run was %q, corrected to %s", job.Name, job.NextRun, next))
 			continue
 		}
-
-		nextRun, err := time.Parse(time.RFC3339, job.NextRun)
-		if err != nil {
-			writeErrorLog(fmt.Sprintf("[Scheduler] Error parsing next run time for %s: %v", job.Name, err))
-			continue
-		}
-
-		shouldRun := now.After(nextRun) && now.Before(nextRun.Add(2*time.Minute))
-
-		if verbose {
-			writeInfoLog(fmt.Sprintf("[Scheduler] Job %s: NextRun=%s, Now=%s, ShouldRun=%v",
-				job.Name, nextRun.Format("15:04:05"), now.Format("15:04:05"), shouldRun))
-		}
-
-		// Check if it's time to run (within 2 minute window to avoid missing)
-		if shouldRun {
-			writeInfoLog(fmt.Sprintf("[Scheduler] Executing scheduled job: %s", job.Name))
-			go a.executeJob(job, "", api.TriggerSchedule) // cron-triggered: no server request
-		}
+		writeInfoLog(fmt.Sprintf("[Scheduler] Executing scheduled job: %s (due %s)", job.Name, job.NextRun))
+		job.NextRun = next
+		go a.executeJob(job, "", api.TriggerSchedule) // cron-triggered: no server request
 	}
+}
+
+// localJobDue answers whether a local job is due, and the next run to store.
+//
+// The rule is the managed scheduler's (docs/V4-PIPELINE.md §6): however late,
+// a missed time is caught up ONCE. It used to run only within two minutes of
+// its time, so a PC asleep at 02:00 never backed up again until the service
+// restarted, and a restart moved the job on without running it.
+//
+// A stored time later than the schedule's next occurrence came from a clock
+// that was ahead for a while. It is corrected, or the job would stay silent
+// until that date.
+func localJobDue(job ScheduledJob, now time.Time) (next string, due bool) {
+	if !job.Enabled {
+		return job.NextRun, false
+	}
+	expected := nextRunFor(job, now)
+	stored, err := time.Parse(time.RFC3339, job.NextRun)
+	switch {
+	case expected == "": // startup-only
+		return job.NextRun, false
+	case err != nil:
+		return expected, false
+	case !stored.After(now):
+		return expected, true
+	}
+	if at, err := time.Parse(time.RFC3339, expected); err == nil && stored.After(at) {
+		return expected, false
+	}
+	return job.NextRun, false
 }

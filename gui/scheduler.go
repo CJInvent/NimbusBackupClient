@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,12 +10,17 @@ import (
 	"sync"
 	"time"
 
+	"controlplane"
 	"nimbusbackup/gui/api"
 )
 
 // runningJobs tracks currently executing jobs to prevent duplicates
 var runningJobs = make(map[string]bool)
 var runningJobsMutex sync.Mutex
+
+// notStartedJobs are the jobs whose failure to start is already in the
+// history. Guarded by runningJobsMutex; cleared when the job starts.
+var notStartedJobs = make(map[string]bool)
 
 // ScheduledJob is a local scheduled job. The type is the local API's
 // (gui/api ScheduledJob): what scheduled_jobs.json stores is what GET /jobs
@@ -48,56 +54,63 @@ func getScheduledJobsPath() (string, error) {
 	return filepath.Join(configDir, "scheduled_jobs.json"), nil
 }
 
-// SaveScheduledJob saves a new scheduled job
-func (a *App) SaveScheduledJob(job ScheduledJob) error {
-	writeInfoLog(fmt.Sprintf("SaveScheduledJob called for: %s", job.Name))
+// jobsFileMu serializes every read-modify-write of scheduled_jobs.json: a job
+// that finishes while another is edited must not write back the older list.
+var jobsFileMu sync.Mutex
 
-	// Load existing jobs
+// modifyScheduledJobs is the only writer of scheduled_jobs.json. change gets
+// the stored jobs and answers the list to store, or nil to store nothing.
+//
+// A list that cannot be read is never written back. The callers used to ignore
+// the read error and save what they had, so one failed read (a scanner holding
+// the file, a damaged file) erased every local job, and a machine with no jobs
+// looks exactly like one nobody configured.
+func (a *App) modifyScheduledJobs(change func(jobs []ScheduledJob) ([]ScheduledJob, error)) error {
+	jobsFileMu.Lock()
+	defer jobsFileMu.Unlock()
 	jobs, err := a.GetScheduledJobs()
 	if err != nil {
-		writeErrorLog(fmt.Sprintf("Error loading existing jobs: %v", err))
+		return fmt.Errorf("the stored jobs cannot be read, so nothing was changed: %w", err)
 	}
-
-	job.Name = strings.TrimSpace(job.Name)
-	if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
+	next, err := change(jobs)
+	if err != nil || next == nil {
 		return err
 	}
-	// The service names a new job; an id the caller sent is kept only when
-	// no stored job has it.
-	if job.ID == "" || jobIndex(jobs, job.ID) >= 0 {
-		job.ID = fmt.Sprintf("%d", time.Now().UnixNano())
-	}
-
-	// Set enabled by default
-	job.Enabled = true
-
-	// Calculate next run
-	job.NextRun = nextRunFor(job, time.Now())
-
-	// Add new job
-	jobs = append(jobs, job)
-
-	// Save to file
 	jobsPath, err := getScheduledJobsPath()
 	if err != nil {
 		return fmt.Errorf("failed to get jobs path: %w", err)
 	}
-
-	data, err := json.MarshalIndent(jobs, "", "  ")
+	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal jobs: %w", err)
 	}
-
 	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
 		return fmt.Errorf("failed to write jobs file: %w", err)
 	}
-
-	writeInfoLog(fmt.Sprintf("Scheduled job saved: %s (next run: %s)", job.Name, job.NextRun))
-
-	// Note: For automatic execution after reboot, use the MSI installer
-	// which installs NimbusBackup as a Windows Service
-
 	return nil
+}
+
+// SaveScheduledJob saves a new scheduled job
+func (a *App) SaveScheduledJob(job ScheduledJob) error {
+	writeInfoLog(fmt.Sprintf("SaveScheduledJob called for: %s", job.Name))
+	job.Name = strings.TrimSpace(job.Name)
+	err := a.modifyScheduledJobs(func(jobs []ScheduledJob) ([]ScheduledJob, error) {
+		if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
+			return nil, err
+		}
+		// The service names a new job; an id the caller sent is kept only
+		// when no stored job has it.
+		if job.ID == "" || jobIndex(jobs, job.ID) >= 0 {
+			job.ID = fmt.Sprintf("%d", time.Now().UnixNano())
+		}
+		job.Enabled = true
+		job.NextRun = nextRunFor(job, time.Now())
+		return append(jobs, job), nil
+	})
+	if err == nil {
+		writeInfoLog(fmt.Sprintf("Scheduled job saved: %s (next run: %s)", job.Name, job.NextRun))
+	}
+	return err
 }
 
 // GetScheduledJobs returns all scheduled jobs
@@ -132,76 +145,59 @@ func (a *App) ListScheduledJobs() ([]ScheduledJob, error) {
 // UpdateScheduledJob updates an existing scheduled job
 func (a *App) UpdateScheduledJob(job ScheduledJob) error {
 	writeInfoLog(fmt.Sprintf("UpdateScheduledJob called for: %s", job.Name))
-
-	// Load existing jobs
-	jobs, err := a.GetScheduledJobs()
-	if err != nil {
-		return fmt.Errorf("failed to load jobs: %w", err)
-	}
-
-	// Find and update the job
-	i := jobIndex(jobs, job.ID)
-	if i < 0 {
-		return fmt.Errorf("%s :: %s", errJobNotFound, job.ID)
-	}
 	job.Name = strings.TrimSpace(job.Name)
-	if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
-		return err
+	err := a.modifyScheduledJobs(func(jobs []ScheduledJob) ([]ScheduledJob, error) {
+		i := jobIndex(jobs, job.ID)
+		if i < 0 {
+			return nil, fmt.Errorf("%s :: %s", errJobNotFound, job.ID)
+		}
+		if err := validateLocalJob(job, jobs, managedJobNames()); err != nil {
+			return nil, err
+		}
+		// Preserve what the service owns: enabled, and when it last ran.
+		job.Enabled = jobs[i].Enabled
+		job.LastRun = jobs[i].LastRun
+		job.NextRun = nextRunFor(job, time.Now())
+		jobs[i] = job
+		return jobs, nil
+	})
+	if err == nil {
+		writeInfoLog(fmt.Sprintf("Scheduled job updated: %s (next run: %s)", job.Name, job.NextRun))
 	}
-	// Preserve what the service owns: enabled, and when it last ran.
-	job.Enabled = jobs[i].Enabled
-	job.LastRun = jobs[i].LastRun
-	job.NextRun = nextRunFor(job, time.Now())
-	jobs[i] = job
-
-	// Save to file
-	jobsPath, err := getScheduledJobsPath()
-	if err != nil {
-		return fmt.Errorf("failed to get jobs path: %w", err)
-	}
-
-	data, err := json.MarshalIndent(jobs, "", "  ")
-	if err != nil {
-		return fmt.Errorf("failed to marshal jobs: %w", err)
-	}
-
-	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
-		return fmt.Errorf("failed to write jobs file: %w", err)
-	}
-
-	writeInfoLog(fmt.Sprintf("Scheduled job updated: %s (next run: %s)", job.Name, job.NextRun))
-	return nil
+	return err
 }
 
 // DeleteScheduledJob removes a scheduled job by ID
 func (a *App) DeleteScheduledJob(jobID string) error {
 	writeInfoLog(fmt.Sprintf("DeleteScheduledJob called for ID: %s", jobID))
-
-	jobs, err := a.GetScheduledJobs()
-	if err != nil {
-		return err
-	}
-
-	// Filter out the job to delete
-	filtered := []ScheduledJob{}
-	for _, job := range jobs {
-		if job.ID != jobID {
-			filtered = append(filtered, job)
+	return a.modifyScheduledJobs(func(jobs []ScheduledJob) ([]ScheduledJob, error) {
+		kept := []ScheduledJob{}
+		for _, job := range jobs {
+			if job.ID != jobID {
+				kept = append(kept, job)
+			}
 		}
-	}
+		return kept, nil
+	})
+}
 
-	// Save updated list
-	jobsPath, err := getScheduledJobsPath()
+// setJobTimes records when a job ran and when it runs next. An empty lastRun
+// leaves the recorded one alone. Unknown ids (managed jobs) change nothing.
+func (a *App) setJobTimes(jobID, lastRun string, nextRun func(ScheduledJob) string) {
+	err := a.modifyScheduledJobs(func(jobs []ScheduledJob) ([]ScheduledJob, error) {
+		i := jobIndex(jobs, jobID)
+		if i < 0 {
+			return nil, nil
+		}
+		if lastRun != "" {
+			jobs[i].LastRun = lastRun
+		}
+		jobs[i].NextRun = nextRun(jobs[i])
+		return jobs, nil
+	})
 	if err != nil {
-		return err
+		writeWarnLog(fmt.Sprintf("Could not record the job's run times: %v", err))
 	}
-
-	data, err := json.MarshalIndent(filtered, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return writeServiceOnlyFile(jobsPath, data)
 }
 
 // jobIndex is the position of the job with this id, or -1.
@@ -277,12 +273,15 @@ func (a *App) executeJob(job ScheduledJob, requestID string, trigger api.RunTrig
 		}
 		rid, err := requestLocalRun(job.Name, directorySources(job.BackupType, job.BackupDirs))
 		if err != nil {
-			writeWarnLog(fmt.Sprintf("Job %s not started: %v", job.Name, err))
+			a.jobDidNotStart(job, err)
 			return
 		}
 		requestID = rid
 	}
 
+	runningJobsMutex.Lock()
+	delete(notStartedJobs, job.ID)
+	runningJobsMutex.Unlock()
 	writeInfoLog(fmt.Sprintf("Executing scheduled job: %s", job.Name))
 
 	// Default to "fastest" if compression not set in job
@@ -293,18 +292,18 @@ func (a *App) executeJob(job ScheduledJob, requestID string, trigger api.RunTrig
 
 	// Control plane: open a run under the job's DISPLAY name (must match the
 	// inventory name so a success clears the server's missed-backup latch).
-	// attachControlPlaneHooks picks this up at BackupOptions construction.
-	announceLocalRunAs(job, requestID, trigger)
+	handoff := announceRun(job.ID, job.Name, job.BackupID, job.BackupType, requestID, trigger)
 
-	err := a.runJob(
-		job.BackupType,
-		job.BackupDirs,
-		job.DiskTargets, // persistent targets for machine backups; empty for directory backups
-		job.ExcludeList,
-		job.BackupID,
-		job.UseVSS,
-		compression,
-	)
+	err := a.runBackupPipeline(backupRequest{
+		BackupType:  job.BackupType,
+		BackupDirs:  job.BackupDirs,
+		DiskTargets: job.DiskTargets, // persistent targets for machine backups; empty for directory backups
+		ExcludeList: job.ExcludeList,
+		BackupID:    job.BackupID,
+		UseVSS:      job.UseVSS,
+		Compression: compression,
+		Handoff:     handoff,
+	})
 
 	// The service pipeline records the single authoritative history entry.
 	// A scheduler must never add a second "success" to an asynchronous call.
@@ -312,21 +311,40 @@ func (a *App) executeJob(job ScheduledJob, requestID string, trigger api.RunTrig
 		writeErrorLog(fmt.Sprintf("Scheduled job error: %v", err))
 	}
 
-	// Update job's last run and calculate next run
-	// Re-read from file to pick up any changes made by the GUI while backup was running
-	jobs, _ := a.GetScheduledJobs()
-	for i, j := range jobs {
-		if j.ID == job.ID {
-			jobs[i].LastRun = time.Now().Format(time.RFC3339)
-			jobs[i].NextRun = nextRunFor(j, time.Now())
-			break
-		}
-	}
+	a.setJobTimes(job.ID, time.Now().Format(time.RFC3339), func(j ScheduledJob) string {
+		return nextRunFor(j, time.Now())
+	})
+}
 
-	// Save updated jobs
-	jobsPath, _ := getScheduledJobsPath()
-	data, _ := json.MarshalIndent(jobs, "", "  ")
-	if err := writeServiceOnlyFile(jobsPath, data); err != nil {
-		writeWarnLog(fmt.Sprintf("Warning: Failed to save updated jobs: %v", err))
+// startRetryAfter is how long a scheduled job waits after the control server
+// could not be asked.
+const startRetryAfter = 5 * time.Minute
+
+// jobDidNotStart records a scheduled run that was due and did not start. It
+// shows in the machine's history as the failure it is. A server that answered
+// "no" is asked again at the next occurrence; one that could not be reached is
+// asked again shortly, so a short outage at 02:00 does not cost the night.
+func (a *App) jobDidNotStart(job ScheduledJob, cause error) {
+	writeWarnLog(fmt.Sprintf("Job %s not started: %v", job.Name, cause))
+	var refused *controlplane.RefusedError
+	answered := errors.As(cause, &refused)
+	next := func(j ScheduledJob) string {
+		at := nextRunFor(j, time.Now())
+		retry := time.Now().Add(startRetryAfter)
+		if t, err := time.Parse(time.RFC3339, at); !answered && (err != nil || t.After(retry)) {
+			return retry.Format(time.RFC3339)
+		}
+		return at
+	}
+	a.setJobTimes(job.ID, "", next)
+	runningJobsMutex.Lock()
+	recorded := notStartedJobs[job.ID]
+	notStartedJobs[job.ID] = true
+	runningJobsMutex.Unlock()
+	if recorded {
+		return // one entry until it does start, not one for every retry
+	}
+	if reg := currentRunRegistry(); reg != nil {
+		reg.CompleteNotStarted(api.TriggerSchedule, job.ID, job.Name, normalizeRunKind(job.BackupType), handshakeError(cause).Error())
 	}
 }

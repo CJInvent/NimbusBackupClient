@@ -78,7 +78,7 @@ func TestPipelineCallsTheGateBeforeExecuting(t *testing.T) {
 	// backing up has to be visible in the portal — silence and success look
 	// identical from a dashboard, which is the whole reason the gate exists.
 	mustPrecede(t, src, "backup_pipeline.go",
-		"attachControlPlaneHooks(&opts)", "a.resolveBackupKeyForRun(runUUID)",
+		"attachControlPlaneHooks(&opts, req.Handoff.reporter)", "a.resolveBackupKeyForRun(runUUID)",
 		"a refusal before the reporters are attached is an invisible one")
 	if !strings.Contains(src, "cpFinish(keyErr)") || !strings.Contains(src, "runFinish(keyErr)") {
 		t.Error("a gate refusal no longer finalizes the run; it would sit in 'preparing' forever")

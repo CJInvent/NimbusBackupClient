@@ -17,29 +17,19 @@ import (
 // attachRunRegistry wires the engine's hooks into the registry and returns a
 // finalizer to call once the engine returns.
 //
-// It ADOPTS an existing preparing run — one opened by the scheduler above, or
-// by the API server when the GUI posted /backup — rather than opening a second
-// one. Only a run nobody announced (a portal command, or a code path added
-// later that forgets) gets a fresh entry, and it is labelled TriggerService
-// rather than silently called manual.
-func attachRunRegistry(opts *BackupOptions, runUUID string) func(error) {
+// runID is the run that was opened when somebody decided to back up
+// (announceRun, or the API server when the console posted /backup). A run
+// nobody announced gets a fresh entry, labeled TriggerService rather than
+// silently called manual.
+func attachRunRegistry(opts *BackupOptions, runUUID, runID string) func(error) {
 	reg := currentRunRegistry()
 	if reg == nil {
 		return func(error) {} // service not yet wired
 	}
 
-	// Two-tier lookup, mirroring takeRunReporter's cpReporters-then-pending
-	// fallback, and needed for the same reason. StartBackup substitutes the
-	// hostname when it is handed an empty backup id, so a run the API server
-	// opened from a POST with no id carries "" while opts carries the
-	// resolved hostname. Matching only on the resolved id would open a
-	// SECOND run for every such backup: one stuck in preparing forever, one
-	// with the real progress.
-	runID, adopted := reg.AdoptPreparing(opts.BackupID)
-	if !adopted {
-		runID, adopted = reg.AdoptPreparing("")
-	}
-	if adopted {
+	if runID != "" {
+		// The pipeline substitutes the hostname for an empty backup id, so
+		// the announced run learns the resolved one here.
 		reg.SetBackupID(runID, opts.BackupID)
 	} else {
 		runID = reg.Begin(api.TriggerService, "", "", opts.BackupID, normalizeRunKind(opts.BackupType))

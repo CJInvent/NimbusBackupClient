@@ -16,12 +16,9 @@ import (
 // was the store's only writer. Fixing the other three without this one would
 // have produced a correct endpoint reporting nothing.
 //
-// Deliberately shaped as a mirror of registerRunReporter / takeRunReporter /
-// attachControlPlaneHooks in controlplane_glue.go. That pattern already solves
-// exactly this problem for the control plane — the site that DECIDES to run is
-// not the site that constructs BackupOptions — and it is proven in production.
-// A second, differently-shaped mechanism for the same handoff would be a thing
-// to keep in step forever.
+// The site that DECIDES to run is not the site that constructs BackupOptions.
+// What the first knows travels to the second as a runHandoff
+// (announce_run_service.go), one for both records of the run.
 //
 // The registry is installed by service.go (SetRunRegistry). Until it is (a
 // test, or the moments before the service starts) runRegistry is nil and
@@ -47,11 +44,11 @@ func currentRunRegistry() *api.RunRegistry {
 	return runRegistry
 }
 
-// normalizeRunKind maps the engine's backup-type vocabulary to the two words
-// the status panel shows. "vm" is the engine's name for a whole-machine image;
-// showing that word to a technician looking at a workstation would be wrong.
+// normalizeRunKind maps a backup type to the two words the status panel shows.
+// "vm" is the engine's name for a whole-machine image and "machine" is the
+// job's; showing "vm" to a technician looking at a workstation would be wrong.
 func normalizeRunKind(backupType string) string {
-	if backupType == "vm" {
+	if backupType == "vm" || backupType == "machine" {
 		return "machine"
 	}
 	return "directory"

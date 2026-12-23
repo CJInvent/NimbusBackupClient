@@ -41,44 +41,48 @@ const (
 
 var catalog_magic = []byte{145, 253, 96, 249, 196, 103, 88, 213}
 
-// Windows system folders to exclude automatically from backups
-// These folders contain VSS snapshots, recycle bin, and other system data
-// that should not be included in file-mode backups
-var excludedSystemFolders = []string{
-	"System Volume Information", // VSS snapshots storage
-	"$RECYCLE.BIN",              // Windows recycle bin
-	"Recovery",                  // Windows recovery partition data
-}
+// Folder names Windows reserves on every volume and share: shadow copy storage
+// and the recycle bin (a redirected folder has its own). Left out wherever they
+// appear.
+var reservedSystemFolders = []string{"System Volume Information", "$RECYCLE.BIN"}
 
-// Windows system files to exclude automatically from backups
-// These are large paging/hibernation files that should not be backed up
-var excludedSystemFiles = []string{
-	"pagefile.sys",      // Windows page file
-	"hiberfil.sys",      // Hibernation file
-	"swapfile.sys",      // Windows swap file
-	"DumpStack.log.tmp", // Crash dump temporary file
-}
+// Names that are the system's only at the root of a volume: the recovery
+// environment and the paging, hibernation and crash dump files. Anywhere else
+// they are a person's own. A user's folder called "Recovery" used to be left
+// out of a backup that was then reported as complete.
+var volumeRootSystemNames = []string{"Recovery", "pagefile.sys", "hiberfil.sys", "swapfile.sys", "DumpStack.log.tmp"}
 
-// shouldSkipSystemFolder checks if a folder should be automatically excluded
-// Uses case-insensitive comparison for Windows compatibility
-func shouldSkipSystemFolder(name string) bool {
-	for _, excluded := range excludedSystemFolders {
-		if strings.EqualFold(name, excluded) {
+func hasName(list []string, name string) bool {
+	for _, n := range list {
+		if strings.EqualFold(n, name) {
 			return true
 		}
 	}
 	return false
 }
 
-// shouldSkipSystemFile checks if a file should be automatically excluded
-// Uses case-insensitive comparison for Windows compatibility
-func shouldSkipSystemFile(name string) bool {
-	for _, excluded := range excludedSystemFiles {
-		if strings.EqualFold(name, excluded) {
-			return true
-		}
+// isVolumeRoot reports whether a selected path is the root of a volume:
+// "C:", "C:\\", "\\?\Volume{...}\".
+func isVolumeRoot(p string) bool {
+	p = strings.TrimRight(strings.TrimPrefix(normExcludePath(p), "//?/"), "/")
+	if len(p) == 2 && p[1] == ':' {
+		return true
 	}
-	return false
+	return strings.HasPrefix(p, "volume{") && !strings.Contains(p, "/")
+}
+
+// skipSystemEntry reports whether an entry of dir is Windows' own rather than
+// data. ExcludeRoot is the path the user selected; under VSS the walked root is
+// a shadow copy path and says nothing about which volume it is.
+func (a *PXARArchive) skipSystemEntry(dir, name string, isDir bool) bool {
+	if isDir && hasName(reservedSystemFolders, name) {
+		return true
+	}
+	selected := a.ExcludeRoot
+	if selected == "" {
+		selected = a.root
+	}
+	return dir == a.root && isVolumeRoot(selected) && hasName(volumeRootSystemNames, name)
 }
 
 // normExcludePath lowercases, converts backslashes to forward slashes and trims a
@@ -296,6 +300,9 @@ type PXARArchive struct {
 	// device (cloud sync or tiered-storage placeholders, R1). Also in
 	// SkippedFiles; not read errors (V4-BETA-FIXES §13.2).
 	OnlineOnlyFiles []string
+	// FilesArchived counts the source's own files written to the archive;
+	// injected files (WriteVirtualFile) are not among them.
+	FilesArchived int
 
 	// entryAttrs overrides platformEntryAttrs (tests only).
 	entryAttrs entryAttrsFunc
@@ -618,7 +625,7 @@ func (a *PXARArchive) WriteDir(path string, dirname string, toplevel bool) (Cata
 
 		if file.IsDir() {
 			// Skip Windows system folders (VSS snapshots, recycle bin, etc.)
-			if shouldSkipSystemFolder(file.Name()) {
+			if a.skipSystemEntry(path, file.Name(), true) {
 				skipMsg := fmt.Sprintf("System folder (auto-excluded): %s", filepath.Join(path, file.Name()))
 				a.SkippedFiles = append(a.SkippedFiles, skipMsg)
 				continue
@@ -641,7 +648,7 @@ func (a *PXARArchive) WriteDir(path string, dirname string, toplevel bool) (Cata
 			})
 		} else {
 			// Skip Windows system files (pagefile, hiberfil, etc.)
-			if shouldSkipSystemFile(file.Name()) {
+			if a.skipSystemEntry(path, file.Name(), false) {
 				skipMsg := fmt.Sprintf("System file (auto-excluded): %s", filepath.Join(path, file.Name()))
 				a.SkippedFiles = append(a.SkippedFiles, skipMsg)
 				continue
@@ -924,6 +931,7 @@ func (a *PXARArchive) WriteFile(path string, basename string) (CatalogFile, erro
 	if err := a.Flush(); err != nil {
 		return CatalogFile{}, err
 	}
+	a.FilesArchived++
 
 	return CatalogFile{
 		Name:  basename,

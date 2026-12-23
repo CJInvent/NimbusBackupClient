@@ -363,10 +363,10 @@ the linter.
 | Now service-only | Why |
 |---|---|
 | `backup_pipeline.go` | the engine (§3.1) |
-| `scheduler_run.go` | the loop drivers: `StartScheduler`, `checkAndRunScheduledJobs`, `HandleStartupRun`, `CleanupAbandonedJobs`, `RecalculateNextRuns`. The GUI edits jobs; the service runs them |
+| `scheduler_run.go` | the loop drivers: `StartScheduler`, `checkAndRunScheduledJobs`, `HandleStartupRun`, `localJobDue`. The GUI edits jobs; the service runs them |
 | `controlplane_runreport.go` | `attachControlPlaneHooks` and its helpers — a front end that cannot run a backup has nothing to report |
 | `runs_attach.go` | hooking the engine into the run registry |
-| `api_callbacks.go` | the engine → local-API progress relay, plus the callbacks map that used to sit on `App` |
+| `announce_run_service.go` | `announceRun`: opens both records of a run when somebody decides to run it, and hands them to the pipeline as a `runHandoff` value |
 | `pipeline_support.go` | backup cancellation, and the post-backup Exchange trigger |
 | `exchange_post_windows.go` | the tasks that run `diskshadow.exe` and PowerShell against live Exchange databases. `windows && service`: both tags load-bearing |
 | `service.go`, `service_main.go` | the Windows service host. `service.go` was `windows` only, so the GUI binary contained the whole service |
@@ -447,10 +447,11 @@ steps 1-2 are additive and independently shippable.
 
 1. ~~**Run registry + `/runs/active` + `/runs/recent` in the service**, and
    register scheduler-triggered runs in it.~~ **Done.** `api.RunRegistry` is
-   the single store; `gui/runs_glue.go` opens a record beside
-   `registerRunReporter` when the scheduler decides to run, and
-   `attachRunRegistry` adopts it at `BackupOptions` construction rather than
-   opening a second one. A scheduled backup is now observable at
+   the single store; `announceRun` opens a record beside the control plane's
+   reporter when something decides to run, and `attachRunRegistry` reports
+   into that same record. Both travel to the pipeline inside the request
+   (`runHandoff`), never through a shared slot: two jobs due in the same
+   minute once swapped slots, and the failed one was reported as a success. A scheduled backup is now observable at
    `/runs/active` from the moment it is scheduled, minutes before the first
    chunk uploads. `/status` reports a real `ActiveJobs` and a stamped
    version instead of `0` and the literal `"0.1.92"`.
@@ -546,6 +547,11 @@ steps 1-2 are additive and independently shippable.
    the moment it is saved; and a missed window COLLAPSES to one run,
    because catching up on backups whose moment has passed is pointless when
    the only state anyone wants is the current one.
+
+   Local jobs follow the second rule too (`localJobDue`): however late, a
+   missed time runs once, also after a restart. A "last fired" or "next run"
+   time that lies in the future came from a clock that was ahead, and is
+   counted from now instead.
 
    `ScheduleTime` is still left empty on an adapted managed job. It is the
    legacy HH:MM field, the local scheduler keys on it, and filling it would

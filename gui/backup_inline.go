@@ -1233,6 +1233,22 @@ func runBackupInlineInternal(opts BackupOptions) (returnErr error) {
 	return nil
 }
 
+// archivedNothing refuses a backup that holds none of the source's files: a
+// folder emptied, a volume no longer mounted there, or exclusions that match
+// everything. Finalizing it would report a success every night while retention
+// removed the last snapshots that do hold the data. Nothing is finalized, so
+// those stay.
+//
+// It counts files, not bytes: the archive always holds a header and the
+// injected metadata, so its size is never zero. A folder whose files are all
+// online-only is not refused; V4-BETA-FIXES §13.2 accepts and reports that.
+func archivedNothing(archive *pbscommon.PXARArchive, dir string) error {
+	if archive.FilesArchived > 0 || len(archive.OnlineOnlyFiles) > 0 {
+		return nil
+	}
+	return fmt.Errorf("no file was backed up from %s: it is empty or could not be read, or every file is excluded", dir)
+}
+
 func backupDirectory(ctx context.Context, client *pbscommon.PBSClient, newchunk, reusechunk, failedchunk *atomic.Uint64, backupdir string, usevss bool, progress func(float64, string), onStats func(*BackupProgressStats), excludeList []string, onPhase func(string), onMilestone func(checkpoint, level, message string), onWriterFailures func([]string)) error {
 	writeBackupLog(fmt.Sprintf("Starting backup of %s", backupdir))
 	originalPath := backupdir
@@ -1436,9 +1452,8 @@ func backupReal(ctx context.Context, client *pbscommon.PBSClient, newchunk, reus
 		client.ExcludedFiles = append(client.ExcludedFiles, logicalExcluded...)
 	}
 
-	// Guard: if WriteDir produced 0 data, the backup dir was effectively empty or inaccessible
-	if pxarChunk.pos == 0 && len(pxarChunk.currentChunk) == 0 {
-		return fmt.Errorf("backup produced 0 bytes for %s — directory may be empty, inaccessible, or all files were excluded", backupdir)
+	if err := archivedNothing(archive, originalPath); err != nil {
+		return err
 	}
 
 	if err = pxarChunk.EOF(client); err != nil {

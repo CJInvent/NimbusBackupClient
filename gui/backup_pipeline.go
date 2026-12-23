@@ -66,13 +66,16 @@ type backupRequest struct {
 	BackupID    string
 	UseVSS      bool
 	Compression string
+	// Handoff is this run's reporter, registry entry and grant, opened when
+	// somebody decided to run it (announceRun).
+	Handoff runHandoff
 }
 
 // resolvedBackup is a request after normalization and validation: everything
 // the option assembly needs, with nothing left to decide.
 type resolvedBackup struct {
-	// backupID keys this run's reporter, registry entry and grant (the
-	// job's own id); in data path mode it is NOT what PBS sees.
+	// backupID is the job's own id; in data path mode it is NOT what PBS
+	// sees.
 	backupID string
 	// Data path mode only: the ids the server assigned in the grant, which
 	// replace backupID on the wire (docs/V4-PBS-OPACITY.md §9.1 on the
@@ -131,11 +134,10 @@ func (a *App) resolveBackupRequest(req backupRequest) (*resolvedBackup, error) {
 	// required" in service mode (audit M-01/M-04, reported in production).
 	//
 	// PROXY MODE: the target is the grant this run was authorized with
-	// (docs/V4-DATAPATH-PROXY.md §13.3), keyed exactly as the run reporter
-	// is. No grant, no run: this machine holds no PBS credential to fall
-	// back on, by design.
+	// (docs/V4-DATAPATH-PROXY.md §13.3). No grant, no run: this machine
+	// holds no PBS credential to fall back on, by design.
 	if datapathProxy() {
-		g := takeRunGrant(req.BackupID)
+		g := req.Handoff.grant
 		if g == nil {
 			return nil, errNoGrant
 		}
@@ -215,8 +217,8 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 		}
 		rejected := BackupOptions{BackupID: req.BackupID, BackupType: kind, BackupDirs: req.BackupDirs,
 			RequestedDisks: req.DiskTargets, ExcludeList: req.ExcludeList, UseVSS: req.UseVSS}
-		cpFinish, rejectedUUID := attachControlPlaneHooks(&rejected)
-		runFinish := attachRunRegistry(&rejected, rejectedUUID)
+		cpFinish, rejectedUUID := attachControlPlaneHooks(&rejected, req.Handoff.reporter)
+		runFinish := attachRunRegistry(&rejected, rejectedUUID, req.Handoff.localID)
 		cpFinish(err)
 		runFinish(err)
 		return err
@@ -259,14 +261,6 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 				lastRelayedMsg = message
 				writeInfoLog(fmt.Sprintf("Pipeline relay: %q delivered at %.1f%%", message, pct))
 			}
-			a.notifyProgressCallbacks(pct, message)
-		},
-
-		OnStats: func(stats *BackupProgressStats) {
-			if stats == nil {
-				return
-			}
-			a.notifyStatsCallbacks(stats.BytesDone, stats.BytesTotal, stats.NewChunks, stats.ReusedChunks)
 		},
 
 		OnComplete: func(success bool, message string) {
@@ -274,8 +268,6 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 			if success {
 				a.maybeRunExchangePostBackup()
 			}
-
-			a.notifyCompleteCallbacks(success, message)
 
 			if success && req.BackupType == "directory" {
 				a.config.LastBackupDirs = req.BackupDirs
@@ -293,10 +285,10 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 	// is never reported as finished at all — to the portal or to the local
 	// status panel.
 	opts.RequestedDisks = req.DiskTargets
-	cpFinish, runUUID := attachControlPlaneHooks(&opts)
-	runFinish := attachRunRegistry(&opts, runUUID)
-	// AFTER the hooks: they find this run's reporter and registry entry by
-	// the job's own id. What PBS sees is the server's (data path mode).
+	cpFinish, runUUID := attachControlPlaneHooks(&opts, req.Handoff.reporter)
+	runFinish := attachRunRegistry(&opts, runUUID, req.Handoff.localID)
+	// AFTER the hooks: both records carry the job's own id. What PBS sees is
+	// the server's (data path mode).
 	if r.pbsMachineID != "" {
 		opts.BackupID = r.pbsMachineID
 	}
@@ -331,9 +323,9 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	opts.Ctx = ctx
-	a.setBackupCancel(cancel)
+	forget := trackBackupCancel(req.Handoff.localID, cancel)
 	defer func() {
-		a.setBackupCancel(nil)
+		forget()
 		cancel()
 	}()
 

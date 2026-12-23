@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // How a finished run is reported to the control plane, decided in one pure
 // place. Untagged on purpose: the reporter that acts on it
@@ -28,6 +31,11 @@ func decideRunReport(s *BackupStatus, writerSummary string) (runReportKind, stri
 		return reportFailed, firstLine(s.Message)
 	case len(s.SkippedReadError) > 0 || len(s.Directories) > 0 && anyDirFailed(s.Directories):
 		summary := firstLine(s.Message)
+		// The count first: "Backup completed in 3s" says nothing about why
+		// this is a warning, and one unreadable file must not read like 5000.
+		if n := len(s.SkippedReadError); n > 0 {
+			summary = fmt.Sprintf("%d files or folders could not be read; %s", n, summary)
+		}
 		if writerSummary != "" {
 			summary = writerSummary + "; " + summary
 		}

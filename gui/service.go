@@ -95,9 +95,6 @@ func (s *NimbusService) run() {
 		trimSnapshotTreeCache(30 * 24 * time.Hour)
 	}()
 
-	// Recalculate stale nextRun values (e.g. after service restart or missed window)
-	s.app.RecalculateNextRuns()
-
 	// Start the scheduler
 	s.app.StartScheduler()
 

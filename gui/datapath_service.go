@@ -17,13 +17,6 @@ import (
 // plus the DataPath the PBS client carries (machine certificate, fallbacks).
 // Service-only: only the service runs an engine.
 
-// runGrantsByBackup / pendingRunGrant hold a grant bound to an announced run,
-// keyed exactly like the run reporter (registerRunReporter / takeRunReporter).
-var (
-	runGrantsByBackup = map[string]*controlplane.Grant{}
-	pendingRunGrant   *controlplane.Grant
-)
-
 // errNoGrant: proxy mode and nothing authorized this operation.
 var errNoGrant = errors.New("this machine backs up only through the control server's data path, and no grant came with this run")
 
@@ -56,36 +49,17 @@ func grantTarget(g *controlplane.Grant) (*Config, error) {
 		Datastore: g.Datastore, Namespace: g.Namespace, DataPath: dp}, nil
 }
 
-// bindRunGrant moves a request's grant to the run being announced for it.
-func bindRunGrant(requestID, backupID string) {
+// takeRequestGrant is the grant that came with a request, handed out once; nil
+// when none did (standalone, direct mode, or a refused request).
+func takeRequestGrant(requestID string) *controlplane.Grant {
+	if requestID == "" {
+		return nil
+	}
 	runGrantsMu.Lock()
 	defer runGrantsMu.Unlock()
-	g, ok := runGrantsByRequest[requestID]
-	if !ok {
-		return
-	}
+	g := runGrantsByRequest[requestID]
 	delete(runGrantsByRequest, requestID)
-	if backupID != "" {
-		runGrantsByBackup[backupID] = g
-		return
-	}
-	pendingRunGrant = g
-}
-
-// takeRunGrant is the grant for the run being built, or nil.
-func takeRunGrant(backupID string) *controlplane.Grant {
-	runGrantsMu.Lock()
-	defer runGrantsMu.Unlock()
-	if g, ok := runGrantsByBackup[backupID]; ok && backupID != "" {
-		delete(runGrantsByBackup, backupID)
-		return g
-	}
-	if pendingRunGrant != nil {
-		g := pendingRunGrant
-		pendingRunGrant = nil
-		return g
-	}
-	return nil
+	return g
 }
 
 // ------------------------------------------------------ the browse grant

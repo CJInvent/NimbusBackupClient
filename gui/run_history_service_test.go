@@ -21,7 +21,7 @@ func TestRunHistoryKeepsScheduledIdentityAndRefusal(t *testing.T) {
 	t.Cleanup(func() { SetRunRegistry(previous) })
 	id := reg.Begin(api.TriggerSchedule, "job-1", "Nightly", "test-id", "machine")
 	opts := BackupOptions{BackupID: "test-id", BackupType: "vm", BackupDirs: []string{`\\.\PhysicalDrive0`}, UseVSS: true}
-	finish := attachRunRegistry(&opts, "")
+	finish := attachRunRegistry(&opts, "", id)
 	if run, _ := reg.Get(id); run.JobName != "Nightly" || len(run.BackupDirs) != 1 || !run.UseVSS {
 		t.Fatalf("the adopted run lost its name or did not record its request: %+v", run)
 	}
@@ -49,16 +49,16 @@ func TestRunHistoryValidationFailureTerminatesAnnouncedRun(t *testing.T) {
 	}))
 	defer server.Close()
 	previousRegistry := currentRunRegistry()
-	previousClient, previousPending := cpClient, cpPendingRep
-	defer func() { SetRunRegistry(previousRegistry); cpClient = previousClient; cpPendingRep = previousPending }()
+	previousClient := cpClient
+	defer func() { SetRunRegistry(previousRegistry); cpClient = previousClient }()
 	cpClient = &controlplane.Client{BaseURL: server.URL, AgentID: 1, Secret: "test-only"}
 	pending := cpClient.NewRun("Nightly", "machine")
-	cpPendingRep = pending
 	reg := api.NewRunRegistry()
 	SetRunRegistry(reg)
 	id := reg.Begin(api.TriggerSchedule, "job-1", "Nightly", "validation-proof", "machine")
 	app := &App{} // No configuration: validation fails before engine/hook setup.
-	err := app.runBackupPipeline(backupRequest{BackupType: "machine", BackupID: "validation-proof"})
+	err := app.runBackupPipeline(backupRequest{BackupType: "machine", BackupID: "validation-proof",
+		Handoff: runHandoff{reporter: pending, localID: id}})
 	if err == nil {
 		t.Fatal("invalid request unexpectedly succeeded")
 	}
@@ -73,8 +73,5 @@ func TestRunHistoryValidationFailureTerminatesAnnouncedRun(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no terminal server report")
-	}
-	if cpPendingRep != nil {
-		t.Fatal("failed reporter leaked into the next run")
 	}
 }

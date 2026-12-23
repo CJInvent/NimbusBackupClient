@@ -17,6 +17,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A backup that failed, held nothing or never ran no longer looks like one
+  that worked** (security review of 2026-12-22):
+  - Two jobs due in the same minute could swap results, so the failed one was
+    reported as a success. Each run now carries its own identity. Any backup
+    that ended also closed a console-started one still waiting; Stop marked
+    every run as cancelled.
+  - A local job that missed its time by two minutes never ran again until the
+    service restarted. It now runs once, however late, also after a restart,
+    and a start the control server could not answer is tried again after five
+    minutes and appears in the history.
+  - A clock that ran ahead for a moment silenced jobs until that date.
+  - An emptied or unmounted folder, or exclusions that match everything, is a
+    failed backup and stores nothing, so it no longer pushes out good ones.
+  - A folder called "Recovery", or a file named like a Windows page file, was
+    left out at any depth. Only the ones at the root of a volume are.
+  - One failed read of the job list erased every local job.
+  - A server changed or deleted in Setup on an upgraded install stayed in use.
+  - A warning tells the control server how many files could not be read.
+  - Image jobs were listed as folder backups in the local history.
+
 ### Security
 - **Every dependency to latest, against the advisories of 2026-12-22.** Go
   1.27.5 (six standard-library advisories in 1.27.4, in `net/http`,

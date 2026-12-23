@@ -3,16 +3,26 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 )
 
 // Cancellation state used to live on App. It moved here with the methods when
 // they became service-only: the GUI cannot run a backup, so it has nothing to
 // cancel — its StopBackup asks the service over the local API.
+//
+// One entry per run in progress, oldest first. With a single slot, the first of
+// two overlapping runs to finish cleared the other's, and Stop did nothing.
 var (
-	backupMu     sync.Mutex
-	backupCancel context.CancelFunc
+	backupMu      sync.Mutex
+	backupCancels []*runCancel
 )
+
+// runCancel stops one run. runID is its entry in the local registry.
+type runCancel struct {
+	runID  string
+	cancel context.CancelFunc
+}
 
 // Pipeline support: the parts of App that only mean something in a process
 // that actually runs backups.
@@ -23,31 +33,40 @@ var (
 // start one — StopBackup in the GUI asks the SERVICE to cancel, over the
 // local API.
 
-// setBackupCancel stores (or clears, with nil) the cancel func of the backup
-// running in this process. Held under backupMu so a concurrent StopBackup sees
-// a consistent value.
-func (a *App) setBackupCancel(cancel context.CancelFunc) {
+// trackBackupCancel registers a run's cancel func and returns what removes it
+// again when the run ends.
+func trackBackupCancel(runID string, cancel context.CancelFunc) (forget func()) {
+	entry := &runCancel{runID: runID, cancel: cancel}
 	backupMu.Lock()
-	backupCancel = cancel
-	backupMu.Unlock()
+	defer backupMu.Unlock()
+	backupCancels = append(backupCancels, entry)
+	return func() {
+		backupMu.Lock()
+		defer backupMu.Unlock()
+		backupCancels = slices.DeleteFunc(backupCancels, func(e *runCancel) bool { return e == entry })
+	}
 }
 
-// CancelActiveBackup signals the backup running in THIS process to stop, if any,
-// and reports whether one was running. Cancellation is cooperative: the engine's
+// CancelActiveBackup signals the backup running in THIS process to stop (the one
+// started last, when a second is waiting or running beside it), if any, answers
+// which run that is, and reports whether one was running. Cancellation is cooperative: the engine's
 // reader loop observes the cancelled context and returns an error BEFORE the PBS
 // index is committed (so the incomplete backup is discarded server-side), and the
 // deferred VSS Release then deletes the shadow copy and its symlink. A stop
 // therefore leaves no scraps, wherever in the stream it lands.
-func (a *App) CancelActiveBackup() bool {
+func (a *App) CancelActiveBackup() (runID string, stopping bool) {
 	backupMu.Lock()
-	cancel := backupCancel
-	backupMu.Unlock()
-	if cancel != nil {
-		cancel()
-		writeInfoLog("Backup: cancel requested for in-progress backup")
-		return true
+	var active *runCancel
+	if n := len(backupCancels); n > 0 {
+		active = backupCancels[n-1]
 	}
-	return false
+	backupMu.Unlock()
+	if active != nil {
+		active.cancel()
+		writeInfoLog("Backup: cancel requested for in-progress backup")
+		return active.runID, true
+	}
+	return "", false
 }
 
 // maybeRunExchangePostBackup runs the app-aware Exchange tasks after a
