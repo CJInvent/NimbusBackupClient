@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (CVE-2026-97044), Wails 2.17.4, Vite 8.4.5. Six `getlantern/*` helpers of
   the tray library stay where it pins them: newer ones pull OpenTelemetry and
   zap into the console, and none has an advisory.
+- `.gitlab-ci.yml` rewritten: it built a GUI that no longer exists, with Go
+  1.25. It now runs the repository's own gate scripts and publishes nothing.
 - CI scans what ships: `govulncheck` covers every module, the three CLIs
   included, in the Windows view as well as the Linux one; `npm audit` blocks;
   the MSI refuses to build with WiX older than 3.14.1 (CVE-2024-29187,

@@ -123,6 +123,9 @@ jobs:
             exit 1
           }
 
+      - name: GitLab and the local gates name the same versions
+        run: scripts/ci-pins-check.sh
+
       - name: Assert every module declares the same Go language version
         run: |
           set -euo pipefail
@@ -845,52 +848,7 @@ jobs:
           done
 
       - name: govulncheck
-        env:
-          GOWORK: off
-        run: |
-          # Every module, discovered rather than listed. The list this replaces
-          # left out directorybackup, machinebackup and nbd, whose binaries
-          # ship in every release.
-          mapfile -t modules < <(find . -name go.mod -not -path './console/frontend/node_modules/*' -printf '%P\n' | xargs -n1 dirname | sort)
-          if [ ${#modules[@]} -eq 0 ]; then
-            echo "::error::no Go modules found - the discovery is wrong, not the repository"
-            exit 1
-          fi
-          fail=0
-          for m in "${modules[@]}"; do
-          # Both views, because the Windows one is what ships: a linux scan of
-          # the service never sees its _windows.go files. Two exceptions, each
-          # a program that exists for one OS only: the console (whose Windows
-          # view links Wails' desktop code and the tray) and nbd (Linux ioctl).
-          views="linux windows"; tags=""
-          case "$m" in
-            console) views=windows; tags="-tags=desktop,wv2runtime.error,production" ;;
-            nbd)     views=linux ;;
-          esac
-          for goos in $views; do
-            echo "::group::govulncheck $m ($goos)"
-            # Must stay an `if` CONDITION: Actions runs steps under `set -e`,
-            # so capturing $? from a failing command aborts the step before the
-            # reporting below can run. govulncheck exits 3 on findings.
-            if ( cd "$m" && go mod download >/dev/null 2>&1; CGO_ENABLED=0 GOOS="$goos" govulncheck $tags ./... ) > vuln.txt 2>&1; then
-              cat vuln.txt
-              echo "OK   $m ($goos)"
-            else
-              cat vuln.txt
-              # Surface the ID and the fix, not just "something is wrong":
-              # workflow log blobs are not always reachable, and the whole
-              # point of this job is to replace inference with an answer.
-              grep -E '^Vulnerability #|Found in:|Fixed in:|^  Module:' vuln.txt \
-                | sed 's/^ *//' \
-                | while read -r l; do echo "::error::$m ($goos): $l"; done
-              echo "::error::govulncheck found reachable vulnerabilities in $m ($goos)"
-              fail=1
-            fi
-            rm -f vuln.txt
-            echo "::endgroup::"
-          done
-          done
-          exit $fail
+        run: scripts/govulncheck.sh
 
   # Build CLI for all platforms
   build-cli:
