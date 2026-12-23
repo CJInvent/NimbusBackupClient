@@ -130,7 +130,7 @@ func TestWeekendGapIsRespected(t *testing.T) {
 
 func TestJobTimezoneIsHonoured(t *testing.T) {
 	if _, err := time.LoadLocation("America/New_York"); err != nil {
-		t.Skip("tzdata unavailable")
+		t.Fatalf("managed schedules require bundled IANA timezones: %v", err)
 	}
 	// 02:00 New York is 06:00 UTC. At 03:00 UTC the job is NOT yet due —
 	// which is the whole point of carrying a zone rather than a wall clock.
@@ -144,5 +144,27 @@ func TestJobTimezoneIsHonoured(t *testing.T) {
 	}
 	if due, _, _ := dueManagedJobs(jobs, state, at("2026-08-06 06:30:00")); len(due) != 1 {
 		t.Error("did not fire at 06:30 UTC, which is past 02:00 New York")
+	}
+}
+
+func TestManagedTimezoneIncludesSeasonalOffsets(t *testing.T) {
+	j := job(1, "NY nightly", "*-*-* 02:00")
+	j.Timezone = "America/New_York"
+	loc := managedJobLocation(j)
+	for _, tc := range []struct {
+		date string
+		want int
+	}{
+		{"2026-01-15T12:00:00Z", -5 * 60 * 60},
+		{"2026-08-15T12:00:00Z", -4 * 60 * 60},
+	} {
+		at, err := time.Parse(time.RFC3339, tc.date)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, offset := at.In(loc).Zone()
+		if offset != tc.want {
+			t.Errorf("%s offset = %d; want %d", tc.date, offset, tc.want)
+		}
 	}
 }

@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	// Windows hosts generally have no IANA zone database. Managed schedules
+	// need their server-supplied zone even on a clean machine without Go.
+	_ "time/tzdata"
 
 	"controlplane"
 )
