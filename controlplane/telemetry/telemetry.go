@@ -510,6 +510,7 @@ func (r *Run) Report(now time.Time) *Report {
 	}
 	r.mu.Unlock()
 	for i, d := range disks {
+		d.coarsen(MaxReportRegions / len(disks))
 		if p := d.Profile(); p != nil {
 			p.ReaderBlocked, p.CPUHot = round2(confs[i].blocked), round2(confs[i].hot)
 			p.Polluted = confs[i].blocked > 0.5 || confs[i].hot > 0.5

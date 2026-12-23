@@ -29,10 +29,19 @@ const maxKeyAttempts = 2
 // currentBackupKeyAd reports the advertisement in force and whether anything is
 // known at all. (nil, true) is "the org does not encrypt"; (nil, false) is "we
 // have not been told".
-func currentBackupKeyAd() (*controlplane.BackupKeyAd, bool) {
+//
+// controlServer is the configured address. With one and no agent (enrollment
+// failed, or the machine is between two servers) what this machine recorded
+// still holds: it backed up in the clear because the object was missing.
+func currentBackupKeyAd(controlServer string) (*controlplane.BackupKeyAd, bool) {
 	cpMu.Lock()
 	ag := cpAgent
 	cpMu.Unlock()
+	if ag == nil && controlServer != "" {
+		if ad, err := adFromPersistedState(); err == nil && ad != nil {
+			return ad, true
+		}
+	}
 	if ag == nil {
 		// No control plane in this process: a standalone install. The project
 		// ships and is supported without NimbusControl, so this is a product,
@@ -54,7 +63,11 @@ func currentBackupKeyAd() (*controlplane.BackupKeyAd, bool) {
 // omitting it is the trivial evasion the audit flags, so an honest agent sends
 // it.
 func (a *App) resolveBackupKeyForRun(runUUID string) (key []byte, escrow []byte, err error) {
-	ad, known := currentBackupKeyAd()
+	server := ""
+	if a.config != nil {
+		server = a.config.ControlServerURL
+	}
+	ad, known := currentBackupKeyAd(server)
 	if !known {
 		ad, err = adFromPersistedState()
 		if err != nil {

@@ -2,6 +2,8 @@ package main
 
 import (
 	"controlplane/telemetry"
+	"slices"
+	"sync"
 	"time"
 
 	"nimbusbackup/gui/api"
@@ -101,10 +103,43 @@ func attachRunRegistry(opts *BackupOptions, runUUID, runID string) func(error) {
 		}
 	}
 
+	// VSS writers that failed: the same fact, and the same verdict, as the
+	// control server gets (attachControlPlaneHooks).
+	var writersMu sync.Mutex
+	var writers []string
+	prevWriters := opts.OnVSSWriterFailures
+	opts.OnVSSWriterFailures = func(names []string) {
+		writersMu.Lock()
+		for _, n := range names {
+			if !slices.Contains(writers, n) {
+				writers = append(writers, n)
+			}
+		}
+		writersMu.Unlock()
+		if prevWriters != nil {
+			prevWriters(names)
+		}
+	}
+	writerSummary := func() string {
+		writersMu.Lock()
+		defer writersMu.Unlock()
+		if len(writers) == 0 {
+			return ""
+		}
+		return vssWriterSummary(writers)
+	}
+
 	prevResult := opts.OnResult
 	opts.OnResult = func(s *BackupStatus) {
 		if s != nil {
-			reg.Complete(runID, s.Outcome != OutcomeFailed, s.Message)
+			switch kind, summary := decideRunReport(s, writerSummary()); kind {
+			case reportSuccess:
+				reg.Complete(runID, true, s.Message)
+			case reportWarning:
+				reg.CompleteWarning(runID, summary)
+			default:
+				reg.Complete(runID, false, s.Message)
+			}
 		}
 		if prevResult != nil {
 			prevResult(s)
@@ -123,6 +158,10 @@ func attachRunRegistry(opts *BackupOptions, runUUID, runID string) func(error) {
 		}
 		if err != nil {
 			reg.Complete(runID, false, err.Error())
+			return
+		}
+		if w := writerSummary(); w != "" {
+			reg.CompleteWarning(runID, w)
 			return
 		}
 		reg.Complete(runID, true, "Backup completed successfully")

@@ -101,4 +101,5 @@ export default {
   err_NB4002: "This processor or its microcode cannot mitigate branch-target speculation (Spectre v2). Apply the manufacturer's latest BIOS or UEFI firmware.",
   err_NB4003: "Windows Update has not succeeded recently, so security and microcode updates may not be arriving",
   err_NB4004: "A protected configuration file was changed outside the service and was restored. If you did not do this, ask your administrator.",
+  err_NB4005: "The backup service's own files on this computer are damaged, or an ordinary user account created or can change them. Ask your administrator to check the service log.",
 }

@@ -37,6 +37,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A server changed or deleted in Setup on an upgraded install stayed in use.
   - A warning tells the control server how many files could not be read.
   - Image jobs were listed as folder backups in the local history.
+- A backup that was stored but is not whole (unreadable files, a failed
+  folder, VSS writers) is a warning in the history, the seven-day panel, the
+  notice and the tray. It was a green "Succeeded".
+- An image backup of more than about 4.4 TiB could never report its success:
+  its measurements made the report larger than the control server accepts. They
+  are now limited over the whole run, and dropped before the result is.
+- A run's result is kept until the control server itself confirms it. A
+  maintenance page, a web filter or a sign-in redirect counted as delivery.
+  A wrong clock or a power cut no longer drops stored results.
+- A master key that was out of reach for a moment at start no longer costs the
+  stored PBS secret at the next save. A damaged `config.json` is kept, logged
+  and reported ([NB-4005]) instead of making an enrolled machine a new one.
+- An answer still on its way from a control server this machine has left is
+  ignored; it could replace the jobs and the PBS target.
+- A folder archive that is cut short is an error, not a complete restore.
 - **The command-line tools tell a scheduled task the truth.** `directorybackup`
   exited 0 after a failed backup and printed no reason. Now: 0 complete, 1
   failed, 3 stored but not complete (unreadable files, VSS writers), with the
@@ -47,6 +62,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert mails with several recipients named them in one malformed address.
 
 ### Security
+- **The service's data folder belongs to SYSTEM and Administrators only**, set
+  before anything in it is read. Any user could create files there: a planted
+  provisioning profile enrolled an unconfigured computer at that user's own
+  server, whose "update" the service then installed as SYSTEM. What an ordinary
+  account created there is removed unread, or reported ([NB-4005]).
+- The installer started `taskkill` by its bare name from the root of the drive
+  with the most free space, where users can often write. It uses the full path.
+- A machine whose recorded rule says "encrypt" keeps to it while it has a
+  control server but no enrollment. Encryption going from required to off is
+  logged and reported.
+- The PBS session gives up on a peer that accepts the connection and stays
+  silent. Indexes, archives, catalogs and chunks from the storage can no longer
+  crash the service, loop for ever or exhaust its memory, and a restore job
+  that fails that way ends alone.
+- Alternate stream names that hold a path are refused on restore.
 - **Every dependency to latest, against the advisories of 2026-12-22.** Go
   1.27.5 (six standard-library advisories in 1.27.4, in `net/http`,
   `mime/multipart` and `encoding/json`), `golang.org/x/net` 0.65.0

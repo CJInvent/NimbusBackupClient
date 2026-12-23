@@ -91,7 +91,7 @@ func TestAttachReadsTheSnapshotNotTheMachineSetting(t *testing.T) {
 	src := sourceOf(t, "restorekey_attach.go")
 	mustContain(t, src, "restorekey_attach.go", "pbscommon.ManifestKeyFingerprint(manifest)",
 		"the snapshot's own manifest is the only correct source for which key it needs")
-	for _, forbidden := range []string{"persistedEncryption()", "currentBackupKeyAd()", "backupKeyStorage()"} {
+	for _, forbidden := range []string{"persistedEncryption()", "currentBackupKeyAd(", "backupKeyStorage()"} {
 		if strings.Contains(src, forbidden) {
 			t.Errorf("restorekey_attach.go consults %s — that is this machine's CURRENT state, "+
 				"not the state of the snapshot being restored", forbidden)

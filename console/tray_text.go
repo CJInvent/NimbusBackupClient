@@ -18,6 +18,7 @@ type trayState struct {
 	Percent      int        // its percentage
 	LastAt       *time.Time // when the newest finished run ended
 	LastOK       bool       // and whether it succeeded
+	LastWarn     bool       // it was stored, but is not whole
 	NextAt       *time.Time // the next scheduled run, if any
 	StorageFault bool       // the storage identity holds a real fault
 	ServiceDown  bool       // the service does not answer
@@ -35,7 +36,8 @@ var trayStrings = map[string]map[string]string{
 		"open": "Open {product}", "openTip": "Open the {product} window",
 		"close": "Close (backups keep running)", "closeTip": "Close this window and the tray icon; the backup service keeps running",
 		"running": "Backing up: {pct}%", "lastOK": "Last backup OK, {ago}", "lastFailed": "Last backup failed, {ago}",
-		"never": "No backup yet", "next": "next {when}", "storage": "Disks need attention",
+		"lastWarn": "Last backup incomplete, {ago}",
+		"never":    "No backup yet", "next": "next {when}", "storage": "Disks need attention",
 		"down": "The backup service is not answering",
 		"now":  "just now", "min": "{n} min ago", "hour": "{n} h ago", "day": "{n} d ago",
 	},
@@ -43,7 +45,8 @@ var trayStrings = map[string]map[string]string{
 		"open": "Ouvrir {product}", "openTip": "Ouvrir la fenêtre {product}",
 		"close": "Fermer (les sauvegardes continuent)", "closeTip": "Fermer cette fenêtre et l'icône ; le service de sauvegarde continue",
 		"running": "Sauvegarde : {pct} %", "lastOK": "Dernière sauvegarde réussie, {ago}", "lastFailed": "Dernière sauvegarde échouée, {ago}",
-		"never": "Aucune sauvegarde pour l'instant", "next": "prochaine {when}", "storage": "Les disques demandent votre attention",
+		"lastWarn": "Dernière sauvegarde incomplète, {ago}",
+		"never":    "Aucune sauvegarde pour l'instant", "next": "prochaine {when}", "storage": "Les disques demandent votre attention",
 		"down": "Le service de sauvegarde ne répond pas",
 		"now":  "à l'instant", "min": "il y a {n} min", "hour": "il y a {n} h", "day": "il y a {n} j",
 	},
@@ -51,7 +54,8 @@ var trayStrings = map[string]map[string]string{
 		"open": "Abrir {product}", "openTip": "Abrir la ventana de {product}",
 		"close": "Cerrar (las copias siguen)", "closeTip": "Cerrar esta ventana y el icono; el servicio de copias sigue funcionando",
 		"running": "Copiando: {pct} %", "lastOK": "Última copia correcta, {ago}", "lastFailed": "Última copia fallida, {ago}",
-		"never": "Aún no hay copias", "next": "próxima {when}", "storage": "Los discos requieren atención",
+		"lastWarn": "Última copia incompleta, {ago}",
+		"never":    "Aún no hay copias", "next": "próxima {when}", "storage": "Los discos requieren atención",
 		"down": "El servicio de copias no responde",
 		"now":  "ahora mismo", "min": "hace {n} min", "hour": "hace {n} h", "day": "hace {n} d",
 	},
@@ -116,7 +120,9 @@ func trayLines(lang string, s trayState, now time.Time) (status, tooltip string)
 		status = trayWord(lang, "never")
 	default:
 		key := "lastFailed"
-		if s.LastOK {
+		if s.LastWarn {
+			key = "lastWarn"
+		} else if s.LastOK {
 			key = "lastOK"
 		}
 		status = fill(trayWord(lang, key), "ago", trayAgo(lang, *s.LastAt, now))

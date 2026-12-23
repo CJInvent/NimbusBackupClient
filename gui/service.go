@@ -54,6 +54,8 @@ func (s *NimbusService) Start(svc service.Service) error {
 func (s *NimbusService) run() {
 	writeInfoLog("NimbusBackup service running")
 
+	secureDataDir() // before anything in it is read
+
 	// This process IS the service: it executes backups and restores itself.
 	s.app = &App{
 		config: LoadConfig(),

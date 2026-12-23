@@ -234,13 +234,8 @@ func (q *logQueue) persistLocked() {
 	if err != nil {
 		return
 	}
-	tmp := q.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0600); err != nil {
+	if err := atomicWriteFile(q.path, data, 0600); err != nil {
 		fmt.Fprintf(os.Stderr, "log queue: write failed: %v\n", err)
-		return
-	}
-	if err := os.Rename(tmp, q.path); err != nil {
-		fmt.Fprintf(os.Stderr, "log queue: rename failed: %v\n", err)
 	}
 }
 

@@ -166,6 +166,10 @@ func TestPolicyMaxAgeExpiresUnconfirmedGrant(t *testing.T) {
 // and run reporting carry the agent secret and the inventory.
 func TestCertPinningAppliesToAllCalls(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/agent/v1/runs" {
+			_, _ = w.Write(runAck(r))
+			return
+		}
 		_ = json.NewEncoder(w).Encode(CheckinResponse{CheckinSeconds: 120})
 	}))
 	defer srv.Close()

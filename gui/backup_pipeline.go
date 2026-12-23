@@ -160,6 +160,7 @@ func (a *App) resolveBackupRequest(req backupRequest) (*resolvedBackup, error) {
 			}
 		}
 	} else {
+		a.config.openSecrets()
 		out.pbs = a.config.EffectivePBS()
 	}
 	if err := out.pbs.Validate(); err != nil {

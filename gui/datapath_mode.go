@@ -94,7 +94,7 @@ func forgetPBSCredential(cfg *Config) bool {
 	had := cfg.BaseURL != "" || cfg.AuthID != "" || cfg.Secret != "" || cfg.Datastore != "" ||
 		cfg.Namespace != "" || cfg.CertFingerprint != "" || cfg.PBSCredentialFor != nil ||
 		cfg.PBSRefusedAt != 0 || len(cfg.PBSServers) > 0 || cfg.DefaultPBSID != ""
-	cfg.BaseURL, cfg.AuthID, cfg.Secret = "", "", ""
+	cfg.BaseURL, cfg.AuthID, cfg.Secret, cfg.sealedSecret = "", "", "", ""
 	cfg.Datastore, cfg.Namespace, cfg.CertFingerprint = "", "", ""
 	cfg.PBSCredentialFor, cfg.PBSRefusedAt = nil, 0
 	cfg.PBSServers, cfg.DefaultPBSID = nil, ""

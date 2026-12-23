@@ -40,8 +40,10 @@ export default {
   panelNoRuns: "Sin backups en los últimos siete días.",
   panelDayOk: "{total} correcto(s)",
   panelDayFailed: "{failed} de {total} con error",
+  panelDayIncomplete: "{incomplete} de {total} incompleta(s)",
   panelDuration: "Duración",
   panelInProgress: "En curso",
   panelSucceeded: "Correcto",
+  panelIncomplete: "Incompleta",
   panelFailed: "Error",
 }

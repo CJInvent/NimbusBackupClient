@@ -25,6 +25,10 @@ type CatalogEntry struct {
 const (
 	catalogMaxDepth   = 4096
 	catalogMaxEntries = 50_000_000
+	// catalogMinEntry is the least an entry takes: its type, its name's length
+	// and one byte of name. Directories that share a child table would turn a
+	// few bytes into millions of entries.
+	catalogMinEntry = 3
 )
 
 // catalogDirRef points at a child directory's table within the catalog buffer.
@@ -200,8 +204,8 @@ func walkCatalog(data []byte, dirStart uint64, prefix string, depth int, entries
 	}
 
 	for _, f := range files {
-		if len(*entries) >= catalogMaxEntries {
-			return fmt.Errorf("catalog exceeds %d entries", catalogMaxEntries)
+		if len(*entries) >= min(catalogMaxEntries, len(data)/catalogMinEntry) {
+			return fmt.Errorf("catalog has more entries than its %d bytes can hold", len(data))
 		}
 		*entries = append(*entries, CatalogEntry{
 			Path:    joinArchivePath(prefix, f.name),
@@ -218,8 +222,8 @@ func walkCatalog(data []byte, dirStart uint64, prefix string, depth int, entries
 		if d.start >= dirStart {
 			return fmt.Errorf("catalog dir %q at %d does not precede parent at %d", d.name, d.start, dirStart)
 		}
-		if len(*entries) >= catalogMaxEntries {
-			return fmt.Errorf("catalog exceeds %d entries", catalogMaxEntries)
+		if len(*entries) >= min(catalogMaxEntries, len(data)/catalogMinEntry) {
+			return fmt.Errorf("catalog has more entries than its %d bytes can hold", len(data))
 		}
 		p := joinArchivePath(prefix, d.name)
 		*entries = append(*entries, CatalogEntry{Path: p, IsDir: true})

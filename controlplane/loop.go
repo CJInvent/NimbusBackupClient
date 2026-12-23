@@ -36,6 +36,9 @@ type Status struct {
 type Agent struct {
 	Client *Client
 
+	// retired is set when this agent is no longer the machine's (Retire).
+	retired atomic.Bool
+
 	// BuildInventory produces the current job list every cycle so the
 	// server's missed-backup expectations always track reality.
 	BuildInventory func() Inventory
@@ -349,9 +352,16 @@ func (a *Agent) nextWait(now time.Time) time.Duration {
 	return NextAligned(now, int(a.interval.Load()), int(a.checkinOffset.Load()))
 }
 
+// Retire ends this agent's say over the machine: nothing it is still waiting
+// for is applied, and it checks in no more.
+func (a *Agent) Retire() { a.retired.Store(true) }
+
 // CheckinNow performs one check-in cycle (also callable out-of-band, e.g.
 // right after a config change, without waiting for the ticker).
 func (a *Agent) CheckinNow() {
+	if a.retired.Load() {
+		return
+	}
 	// BEFORE the lock, and bounded: a third party's slowness must neither
 	// hold the check-in lock nor delay the check-in beyond the lookup's own
 	// timeout. Failure just omits the field this cycle.
@@ -384,6 +394,12 @@ func (a *Agent) CheckinNow() {
 
 	t0 := time.Now()
 	resp, err := a.Client.Checkin(req)
+	if a.retired.Load() {
+		// The machine moved to another server, or this one was removed, while
+		// the answer was on its way. It must not configure what replaced it.
+		logf(LogInfo, "a late check-in answer from a control server this machine has left was ignored")
+		return
+	}
 	a.recordAttempt(err)
 	if err != nil {
 		// WARN, once per distinct failure: an outage used to write this line

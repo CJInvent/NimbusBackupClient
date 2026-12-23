@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -32,10 +34,11 @@ const (
 	InterruptedByStopText  = "Interrupted: the backup service stopped during the run (service stop, restart, shutdown or upgrade)"
 )
 
-// inflightMaxAge: a record this old is dropped rather than delivered. A run
-// the server has not heard about in 30 days is history nobody will act on,
-// and the file must not grow without bound on a machine that never reconnects.
-const inflightMaxAge = 30 * 24 * time.Hour
+// inflightMaxRecords bounds the file on a machine that never reconnects: past
+// it the oldest records go. A count and not an age, because an age is judged by
+// a clock that can be wrong: one check-in with the clock two months ahead used
+// to drop a failure from the minute before.
+const inflightMaxRecords = 1000
 
 type inflightRecord struct {
 	// Report is the run's identity as first reported (non-terminal).
@@ -95,12 +98,16 @@ func (s *InflightRuns) load() (map[string]*inflightRecord, error) {
 	if err != nil {
 		return recs, err
 	}
-	if len(b) == 0 {
-		return recs, nil
-	}
 	if err := json.Unmarshal(b, &recs); err != nil {
-		return map[string]*inflightRecord{}, fmt.Errorf("run records %s unreadable: %w", s.path, err)
+		// Damaged (an empty file is what a power cut leaves): set aside, so
+		// that it is said once and new runs are recorded again.
+		if rerr := os.Rename(s.path, s.path+".damaged"); rerr != nil {
+			return nil, fmt.Errorf("run records %s are damaged and cannot be set aside: %w", s.path, rerr)
+		}
+		logf(LogError, "run records: %s was damaged (%v) and is kept beside it as .damaged; results that had not been delivered are lost, and a run cut off by the last restart may stay running on the server", s.path, err)
+		return map[string]*inflightRecord{}, nil
 	}
+	maps.DeleteFunc(recs, func(_ string, r *inflightRecord) bool { return r == nil })
 	return recs, nil
 }
 
@@ -111,8 +118,23 @@ func (s *InflightRuns) save(recs map[string]*inflightRecord) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	// A random name, created new: a fixed one could be put there beforehand.
+	f, err := os.CreateTemp(filepath.Dir(s.path), ".runs-")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }() // no-op once renamed
+	_, err = f.Write(b)
+	// Flushed before the rename, or a power cut can leave an empty file under
+	// the final name: the case these records exist for.
+	if serr := f.Sync(); err == nil {
+		err = serr
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return err
 	}
 	return os.Rename(tmp, s.path)
@@ -125,7 +147,10 @@ func (s *InflightRuns) save(recs map[string]*inflightRecord) error {
 func (s *InflightRuns) update(f func(map[string]*inflightRecord) bool) {
 	recs, err := s.load()
 	if err != nil {
+		// Unread is not empty: writing now would drop what is there.
 		s.warnOnce(err)
+		f(map[string]*inflightRecord{})
+		return
 	}
 	if !f(recs) {
 		return
@@ -221,8 +246,8 @@ func (s *InflightRuns) InterruptActive(reason string) []RunReport {
 
 // pending returns what R6 must send now for owner: stored terminals as they
 // are, and a failed "Interrupted" terminal (stored first) for every run with
-// none that is not active here. Records past inflightMaxAge, and records of
-// another identity, are dropped.
+// none that is not active here. Records past inflightMaxRecords, and records
+// of another identity, are dropped.
 func (s *InflightRuns) pending(owner string) []RunReport {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -230,13 +255,15 @@ func (s *InflightRuns) pending(owner string) []RunReport {
 	now := s.now().UTC()
 	s.update(func(recs map[string]*inflightRecord) bool {
 		changed := false
-		for uuid, r := range recs {
-			if now.Sub(r.RecordedAt) > inflightMaxAge {
-				logf(LogWarn, "run %s: record older than 30 days dropped undelivered (status %s)", uuid, statusOf(r))
+		if over := len(recs) - inflightMaxRecords; over > 0 {
+			oldest := slices.SortedFunc(maps.Keys(recs), func(a, b string) int { return recs[a].RecordedAt.Compare(recs[b].RecordedAt) })
+			for _, uuid := range oldest[:over] {
+				logf(LogWarn, "run %s: more than %d undelivered records; the oldest dropped (status %s)", uuid, inflightMaxRecords, statusOf(recs[uuid]))
 				delete(recs, uuid)
-				changed = true
-				continue
 			}
+			changed = true
+		}
+		for uuid, r := range recs {
 			if r.Owner != owner {
 				logf(LogWarn, "run %s: recorded under a previous control-server identity; dropped undelivered (status %s)", uuid, statusOf(r))
 				delete(recs, uuid)
@@ -269,14 +296,15 @@ func statusOf(r *inflightRecord) RunStatus {
 // SetInflight attaches the durable store to this client's run reports.
 func (c *Client) SetInflight(s *InflightRuns) { c.inflight = s }
 
-// terminalSettled: the server has the report (2xx), or refused it for a
-// reason retrying cannot change (4xx other than 429).
+// terminalSettled: the server has the report, or refused it itself for a reason
+// that sending it again cannot change (400, 409). Any other answer, a 403 or
+// 404 included, can come from something in front of it, and keeps the report.
 func terminalSettled(err error) bool {
 	if err == nil {
 		return true
 	}
 	var he *httpError
-	return asHTTPError(err, &he) && he.status != 429 && he.status >= 400 && he.status < 500
+	return asHTTPError(err, &he) && he.ours && (he.status == 400 || he.status == 409)
 }
 
 // DeliverPendingRuns is R6. Safe to call from any goroutine; a second call

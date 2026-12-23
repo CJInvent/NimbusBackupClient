@@ -51,6 +51,7 @@
 
     <!-- Installation directory -->
     <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="System64Folder" />
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="NimbusBackup" />
       </Directory>
@@ -235,16 +236,20 @@
     <CustomAction Id="SetKeepConfigYes" Property="KEEP_CONFIG" Value="1" />
 
     <!-- Custom action to kill all GUI processes before upgrade -->
+    <!-- By its full path, and started from the system folder. TARGETDIR is the
+         root of whichever drive has the most free space, users can often write
+         there, and cmd looks in its own folder first: a taskkill.exe left there
+         ran as SYSTEM. Return="ignore" covers "nothing to kill". -->
     <CustomAction Id="KillGUIProcesses"
-                  Directory="TARGETDIR"
-                  ExeCommand='cmd.exe /c "taskkill /F /IM NimbusBackup.exe /T 2&gt;nul || exit 0"'
+                  Directory="System64Folder"
+                  ExeCommand='"[System64Folder]taskkill.exe" /F /IM NimbusBackup.exe /T'
                   Execute="immediate"
                   Impersonate="no"
                   Return="ignore" />
 
     <!-- Custom action to delete config directory -->
     <CustomAction Id="DeleteConfigFolder"
-                  Directory="TARGETDIR"
+                  Directory="System64Folder"
                   ExeCommand='cmd.exe /c "if exist "%ProgramData%\NimbusBackup" rmdir /s /q "%ProgramData%\NimbusBackup""'
                   Execute="deferred"
                   Impersonate="no"

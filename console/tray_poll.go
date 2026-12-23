@@ -42,7 +42,7 @@ func (c *Console) traySlow(s *trayState, now time.Time) {
 		for _, r := range resp.Runs {
 			if r.State == api.RunDone && !r.EndedAt.IsZero() {
 				at := r.EndedAt
-				s.LastAt, s.LastOK = &at, r.Success
+				s.LastAt, s.LastOK, s.LastWarn = &at, r.Success, r.Warning
 				break
 			}
 		}

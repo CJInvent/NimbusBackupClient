@@ -32,10 +32,11 @@ export function rollupByDay(runs) {
     const d = new Date(r.started_at)
     if (Number.isNaN(d.getTime())) continue
     const key = localDayKey(d)
-    const cur = days.get(key) || { key, total: 0, failed: 0, running: 0, last: null }
+    const cur = days.get(key) || { key, total: 0, failed: 0, warnings: 0, running: 0, last: null }
     cur.total++
     if (r.state !== 'done') cur.running++
     else if (!r.success) cur.failed++
+    else if (r.warning) cur.warnings++
     if (!cur.last || r.started_at.localeCompare(cur.last) === 1) cur.last = r.started_at
     days.set(key, cur)
   }

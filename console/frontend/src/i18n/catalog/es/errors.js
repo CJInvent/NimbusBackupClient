@@ -101,4 +101,5 @@ export default {
   err_NB4002: "Este procesador o su microcódigo no puede mitigar la especulación de destinos de salto (Spectre v2). Aplique el BIOS o UEFI más reciente del fabricante.",
   err_NB4003: "Windows Update no se ha completado recientemente: puede que las actualizaciones de seguridad y microcódigo no lleguen",
   err_NB4004: "Un archivo de configuración protegido fue modificado fuera del servicio y se restauró. Si no fue usted, avise a su administrador.",
+  err_NB4005: "Los archivos del servicio de copias de seguridad de este equipo están dañados, o una cuenta de usuario normal los creó o puede modificarlos. Pida a su administrador que revise el registro del servicio.",
 }

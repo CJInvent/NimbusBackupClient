@@ -100,7 +100,18 @@ func (c *Client) http() *http.Client {
 			}
 		}
 		c.httpc = &http.Client{
-			Timeout:   60 * time.Second,
+			Timeout: 60 * time.Second,
+			// The server never redirects a POST. Following one turns it into
+			// a GET of another page, whose 200 reads as "received".
+			CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+				if via[0].Method != http.MethodGet {
+					return http.ErrUseLastResponse
+				}
+				if len(via) >= 10 {
+					return errors.New("stopped after 10 redirects")
+				}
+				return nil
+			},
 			Transport: &http.Transport{TLSClientConfig: tlsCfg, ForceAttemptHTTP2: true},
 		}
 	})
@@ -205,8 +216,35 @@ func (c *Client) ReportKeyStatus(rep KeyStatusReport) (*KeyStatusResponse, error
 // ReportRun posts a phase change. Safe to retry: the server upserts by
 // RunUUID and its state machine is forward-only.
 func (c *Client) ReportRun(r RunReport) error {
-	return c.post("/api/agent/v1/runs", r, nil, true)
+	// Measurements never decide whether the result arrives: a report the
+	// server would refuse for its size goes without them.
+	if r.Telemetry != nil {
+		if b, err := json.Marshal(r); err == nil && len(b) > maxRunReportBytes {
+			logf(LogWarn, "run %s: the report is %d bytes with its telemetry, over what the server accepts; sent without it", r.RunUUID, len(b))
+			r.Telemetry = nil
+		}
+	}
+	var ack struct {
+		OK      bool   `json:"ok"`
+		RunUUID string `json:"run_uuid"`
+	}
+	if err := c.post("/api/agent/v1/runs", r, &ack, true); err != nil {
+		return err
+	}
+	// Anything in front of the server can answer 200: a maintenance page, a
+	// web filter, a sign-in page. Only the server names the run back.
+	if !ack.OK || !strings.EqualFold(ack.RunUUID, r.RunUUID) {
+		return errNotAcknowledged
+	}
+	return nil
 }
+
+// maxRunReportBytes leaves room under the server's 256 KiB request limit.
+const maxRunReportBytes = 200 << 10
+
+// errNotAcknowledged: the answer to a run report did not come from the control
+// server, so the report is kept.
+var errNotAcknowledged = errors.New("controlplane: the answer to the run report is not the control server's")
 
 // PostRunEvent appends one granular milestone line to a run's checkpoint
 // timeline (POST /api/agent/v1/runs/{uuid}/events) -- detail ReportRun's
@@ -264,6 +302,9 @@ type httpError struct {
 	// wait. Matching on the English sentence instead would make a typo fix on
 	// the server a fleet-wide behavior change.
 	code string
+	// ours: the body was the server's own {"error": ...}, not somebody
+	// else's page.
+	ours bool
 }
 
 func (e *httpError) Error() string { return fmt.Sprintf("controlplane: HTTP %d: %s", e.status, e.msg) }
@@ -373,10 +414,11 @@ func (c *Client) onceCtx(ctx context.Context, path string, body []byte, out inte
 			Code  string `json:"code"`
 		}
 		_ = json.Unmarshal(data, &e)
-		if e.Error == "" {
+		ours := e.Error != ""
+		if !ours {
 			e.Error = http.StatusText(resp.StatusCode)
 		}
-		return &httpError{status: resp.StatusCode, msg: e.Error, code: e.Code}
+		return &httpError{status: resp.StatusCode, msg: e.Error, code: e.Code, ours: ours}
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {

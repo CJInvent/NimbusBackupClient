@@ -297,3 +297,36 @@ func TestTheServerInSetupIsTheOneBackupsUse(t *testing.T) {
 		t.Errorf("a deleted server is still backed up to after a restart: %s", got)
 	}
 }
+
+// A backup with unreadable files is not a plain success on the machine's own
+// screen either.
+func TestAnIncompleteBackupIsAWarningInTheConsole(t *testing.T) {
+	reg := withRunRegistry(t)
+	run := func(status *BackupStatus, writers []string, err error) api.Run {
+		id := reg.Begin(api.TriggerSchedule, "j", "Nightly", "H", "directory")
+		o := BackupOptions{BackupID: "H", BackupType: "host"}
+		finish := attachRunRegistry(&o, "", id)
+		if writers != nil {
+			o.OnVSSWriterFailures(writers)
+		}
+		if status != nil {
+			o.OnResult(status)
+		}
+		finish(err)
+		r, _ := reg.Get(id)
+		return r
+	}
+	partial := &BackupStatus{Outcome: OutcomePartial, Message: "Backup completed in 3s", SkippedReadError: make([]FileIssue, 5000)}
+	if r := run(partial, nil, errors.New("partial")); !r.Warning || !strings.Contains(r.Message, "5000") {
+		t.Errorf("5000 unreadable files: %+v", r)
+	}
+	if r := run(nil, []string{"SqlServerWriter"}, nil); !r.Warning || !strings.Contains(r.Message, "SqlServerWriter") {
+		t.Errorf("a failed writer in an image backup: %+v", r)
+	}
+	if r := run(&BackupStatus{Outcome: OutcomeVerifiedSuccess, Message: "ok"}, nil, nil); r.Warning || !r.Success {
+		t.Errorf("a good backup: %+v", r)
+	}
+	if r := run(&BackupStatus{Outcome: OutcomeFailed, Message: "disk"}, nil, errors.New("disk")); r.Warning || r.Success {
+		t.Errorf("a failed backup: %+v", r)
+	}
+}

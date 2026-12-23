@@ -58,6 +58,11 @@ func applyBackupKeyFromCheckin(ad *controlplane.BackupKeyAd) {
 		}
 		return
 	}
+	// Going from required to off is rare and legitimate only when somebody
+	// changed the organization's setting, so it is never silent.
+	if state, _, err := persistedEncryption(); err == nil && state == encStateOn {
+		writeWarnLog("[BackupKey] WARNING: the control server says this organization no longer encrypts backups; until now it did. New backups from this computer are NOT encrypted")
+	}
 	if err := recordEncryptionOff(); err != nil {
 		writeWarnLog(fmt.Sprintf("[BackupKey] WARNING: could not record that encryption is disabled: %v", err))
 	}

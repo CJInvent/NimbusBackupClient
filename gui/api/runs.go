@@ -115,6 +115,10 @@ type Run struct {
 
 	Success bool   `json:"success"`
 	Error   string `json:"error,omitempty"`
+	// Warning: a backup was stored (Success is true) and it is not whole:
+	// files could not be read, a folder failed, or VSS writers did. Message
+	// says what. It is never shown as a plain success.
+	Warning bool `json:"warning,omitempty"`
 
 	// BackupDirs and UseVSS are what the run was asked to back up, recorded
 	// when the engine's options are built (SetRequest), so the console's
@@ -345,6 +349,16 @@ func (r *RunRegistry) Complete(runID string, success bool, message string) {
 	if r.complete(runID, success, message) {
 		r.persist()
 	}
+}
+
+// CompleteWarning ends a run whose backup was stored but is not whole.
+func (r *RunRegistry) CompleteWarning(runID, message string) {
+	r.mu.Lock()
+	if run, ok := r.runs[runID]; ok && run.State != RunDone {
+		run.Warning = true
+	}
+	r.mu.Unlock()
+	r.Complete(runID, true, message)
 }
 
 // complete records the outcome and reports whether it changed anything.

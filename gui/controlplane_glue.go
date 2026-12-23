@@ -278,6 +278,9 @@ func (a *App) StopControlPlane() {
 		close(cpStop)
 		cpStop = nil
 	}
+	if cpAgent != nil {
+		cpAgent.Retire()
+	}
 	cpAgent, cpClient = nil, nil
 	a.stopPBSPoller()
 }

@@ -50,7 +50,7 @@ func fakeServer(t *testing.T) (*httptest.Server, *atomic.Int64) {
 			_, _ = w.Write([]byte(`{"error":"Too many requests"}`))
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
+		_, _ = w.Write(runAck(r))
 	})
 
 	mux.HandleFunc("/api/agent/v1/commands/1/result", func(w http.ResponseWriter, r *http.Request) {
@@ -167,7 +167,7 @@ func TestRunReporterEvent(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/agent/v1/runs", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
+		_, _ = w.Write(runAck(r))
 	})
 	mux.HandleFunc("/api/agent/v1/runs/", func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path

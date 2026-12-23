@@ -86,6 +86,14 @@ func parseDIDXIndex(archiveName string, indexBytes []byte) (*didxIndex, error) {
 		}
 		prev = idx.offsets[i]
 	}
+	// Readers size buffers from the total, so no entry may claim more than a
+	// chunk can hold.
+	for i := 0; i < chunkCount; i++ {
+		if start, end := idx.chunkRange(i); end-start > MaxChunkBytes {
+			return nil, fmt.Errorf("index %q: entry %d claims a chunk of %d bytes; the largest is %d — corrupt or hostile index",
+				archiveName, i, end-start, MaxChunkBytes)
+		}
+	}
 
 	if chunkCount > 0 {
 		idx.total = idx.offsets[chunkCount-1]

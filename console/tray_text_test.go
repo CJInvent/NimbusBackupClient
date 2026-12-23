@@ -23,6 +23,10 @@ func TestTrayLines(t *testing.T) {
 	if status, tip := trayLines("en", idle, now); status != "Last backup OK, 2 h ago, next Thu 02:00" || !strings.HasPrefix(tip, "Nimbus Backup: ") {
 		t.Errorf("idle: %q / %q", status, tip)
 	}
+	incomplete := trayState{LastAt: &last, LastOK: true, LastWarn: true}
+	if status, _ := trayLines("en", incomplete, now); !strings.HasPrefix(status, "Last backup incomplete") {
+		t.Errorf("an incomplete backup reads %q", status)
+	}
 	failed := trayState{LastAt: &last, LastOK: false}
 	if status, _ := trayLines("fr", failed, now); status != "Dernière sauvegarde échouée, il y a 2 h" {
 		t.Errorf("failed (fr): %q", status)

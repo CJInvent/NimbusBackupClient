@@ -63,7 +63,8 @@ export default function useBackupRun(notify, setJobHistory, t) {
               setBackupPhase('')
               setProgress(done.success ? 100 : 0)
               setBackupStats({ startTime: null, lastUpdate: null, lastPercent: 0, speed: 0, eta: null, bytesDone: 0, bytesTotal: 0, newChunks: 0, reusedChunks: 0, failedChunks: 0, currentDir: '' })
-              if (done.success) notify.ok(done.message || t('runSucceeded'))
+              if (done.warning) notify.warn(done.message)
+              else if (done.success) notify.ok(done.message || t('runSucceeded'))
               else notify.error(done.error || done.message || t('runFailed'))
               // Job history is NOT appended here. The service's run
               // registry is the history (lib/history.js), and the history

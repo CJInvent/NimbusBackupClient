@@ -1379,6 +1379,15 @@ func nextEndpointWorthTrying(err error) bool {
 	return true
 }
 
+// Limits on opening a session. The data path itself allows PBS 25 seconds to
+// answer. Variables only so that a test need not wait.
+var (
+	sessionDialTimeout    = 15 * time.Second
+	sessionUpgradeTimeout = 40 * time.Second
+)
+
+const maxUpgradeHeader = 16 << 10
+
 // openSession dials one endpoint, sends the HTTP/1.1 upgrade and returns the
 // socket the HTTP/2 transport takes over.
 //
@@ -1387,8 +1396,15 @@ func nextEndpointWorthTrying(err error) bool {
 // Here an http 1.1 request to authenticate, start the backup and require upgrade to HTTP2 is done then the socket is passed to
 // http2.Transport handler
 func (pbs *PBSClient) openSession(network, addr, fingerprint string, reader bool) (net.Conn, error) {
-	conn, err := tls.Dial(network, addr, pbs.tlsConfigFor(fingerprint))
+	// The dialer's timeout covers the TLS handshake too. Without it a peer that
+	// accepts the connection and says nothing held the run for good: no other
+	// endpoint was tried, and Stop had nothing to close.
+	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: sessionDialTimeout}, network, addr, pbs.tlsConfigFor(fingerprint))
 	if err != nil {
+		return nil, err
+	}
+	if err := conn.SetDeadline(time.Now().Add(sessionUpgradeTimeout)); err != nil {
+		_ = conn.Close()
 		return nil, err
 	}
 	// A session that was not opened leaves no socket behind: the next
@@ -1448,9 +1464,12 @@ func (pbs *PBSClient) openSession(network, addr, fingerprint string, reader bool
 		//fmt.Println(buf)
 		b2 := make([]byte, 1)
 		nbytes, err := conn.Read(b2)
-		if err != nil || nbytes == 0 {
+		if err != nil {
 			debugf("Connection unexpectedly closed")
-			return nil, err
+			return nil, fmt.Errorf("the backup server did not answer the session request: %w", err)
+		}
+		if len(buf) > maxUpgradeHeader {
+			return nil, errors.New("the answer to the session request is not a backup server's: its header does not end")
 		}
 		buf = append(buf, b2[:nbytes]...)
 
@@ -1503,6 +1522,10 @@ func (pbs *PBSClient) openSession(network, addr, fingerprint string, reader bool
 
 	debugf("Upgraderesp: %s", string(buf))
 	debugf("Successfully upgraded to HTTP/2.")
+	// From here on HTTP/2 pings watch the connection.
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		return nil, err
+	}
 	opened = true
 	if pbs.UploadLimitBytesPerSec > 0 {
 		return &rateLimitedConn{Conn: conn, limit: pbs.UploadLimitBytesPerSec, last: time.Now()}, nil
@@ -1603,10 +1626,10 @@ func (pbs *PBSClient) DownloadPreviousToBytes(archivename string) ([]byte, error
 	q.Add("archive-name", archivename)
 
 	req, err := http.NewRequest("GET", pbs.BaseURL+"/previous?"+q.Encode(), nil)
-	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	resp2, err := pbs.Client.Do(req)
 	if err != nil {
 		debugf("Error making request: %v", err)
@@ -1630,10 +1653,10 @@ func (pbs *PBSClient) DownloadToBytes(archivename string) ([]byte, error) { //In
 	q.Add("file-name", archivename)
 
 	req, err := http.NewRequest("GET", pbs.BaseURL+"/download?"+q.Encode(), nil)
-	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	resp2, err := pbs.Client.Do(req)
 	if err != nil {
 		debugf("Error making request: %v", err)
@@ -1723,16 +1746,22 @@ func parseFIDXIndex(data []byte) (*ChunkSet, error) {
 	return ret, nil
 }
 
+// ErrChunkDamaged marks a chunk that ARRIVED and cannot be the one asked for:
+// it is cut short, does not decrypt or decompress, or has another content.
+// Asking again is no use; the backup itself is damaged. A chunk that did not
+// arrive is another error.
+var ErrChunkDamaged = errors.New("the stored chunk is damaged")
+
 func (pbs *PBSClient) GetChunkData(digest string) ([]byte, error) {
 	q := &url.Values{}
 
 	q.Add("digest", digest)
 
 	req, err := http.NewRequest("GET", pbs.BaseURL+"/chunk?"+q.Encode(), nil)
-	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Add("Authorization", fmt.Sprintf("PBSAPIToken=%s:%s", pbs.AuthID, pbs.Secret))
 	resp2, err := pbs.Client.Do(req)
 	if err != nil {
 		debugf("Error making request: %v", err)
@@ -1752,27 +1781,23 @@ func (pbs *PBSClient) GetChunkData(digest string) ([]byte, error) {
 	// Guard against a truncated/error body (proxy 502, reset mid-restore): the
 	// blob magic + CRC header is 12 bytes, so ret[:8]/ret[12:] would panic.
 	if len(ret) < 12 {
-		return nil, fmt.Errorf("short chunk response for %s: %d bytes", digest, len(ret))
+		return nil, fmt.Errorf("%w: short chunk response for %s: %d bytes", ErrChunkDamaged, digest, len(ret))
 	}
 
 	if slices.Equal(ret[:8], blobUncompressedMagic) {
 		return ret[12:], nil
 	} else if slices.Equal(ret[:8], blobCompressedMagic) {
-		rd1 := bytes.NewReader(ret[12:])
-		dec, err := zstd.NewReader(rd1)
-
+		out, err := chunkDecoder.DecodeAll(ret[12:], nil)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: chunk %s does not decompress: %w", ErrChunkDamaged, digest, err)
 		}
-		defer dec.Close()
-		ret2 := make([]byte, 0)
-		ret2, err = dec.DecodeAll(ret[12:], ret2)
-		if err != nil {
-			return nil, err
-		}
-		return ret2, nil
+		return out, nil
 	} else if pbs.crypt != nil {
-		return pbs.crypt.DecodeEncryptedBlob(ret)
+		out, err := pbs.crypt.decodeEncryptedBlob(ret, chunkDecoder)
+		if err != nil {
+			return nil, fmt.Errorf("%w: chunk %s: %w", ErrChunkDamaged, digest, err)
+		}
+		return out, nil
 	} else {
 		// Named precisely. "Not supported" was true when nothing here could
 		// decrypt; now the likely cause is a client configured without the

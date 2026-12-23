@@ -17,6 +17,7 @@ type PBSServer struct {
 	Datastore       string `json:"datastore"`
 	Namespace       string `json:"namespace"`
 	Description     string `json:"description,omitempty"` // Optional description
+	sealedSecret    string // Secret as the file held it (sealForDisk)
 }
 
 // Validate checks if the PBS server configuration is valid
