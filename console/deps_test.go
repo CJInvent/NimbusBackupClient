@@ -132,6 +132,7 @@ func TestTheShippedTagsAreTheBuildsTags(t *testing.T) {
 	}
 	workflow := read("../.github/workflows/build-and-release.yml")
 	gates := read("../scripts/local-gates.sh")
+	scan := read("../scripts/govulncheck.sh")
 
 	build := ""
 	for _, line := range strings.Split(workflow, "\n") {
@@ -149,13 +150,16 @@ func TestTheShippedTagsAreTheBuildsTags(t *testing.T) {
 		t.Errorf("Build GUI's `wails build` does not pass -webview2 error, so it ships the downloader:\n%s", build)
 	}
 	// The compile view, govulncheck and the local vet line name the tags.
-	if n := strings.Count(workflow, shippedTags); n < 2 {
-		t.Errorf("the workflow names %q %d times; Compile Views and govulncheck both should", shippedTags, n)
+	if !strings.Contains(workflow, shippedTags) {
+		t.Errorf("the workflow's Compile Views does not vet the console with %q", shippedTags)
+	}
+	if !strings.Contains(scan, shippedTags) {
+		t.Errorf("scripts/govulncheck.sh does not scan the console with %q", shippedTags)
 	}
 	if !strings.Contains(gates, shippedTags) {
 		t.Errorf("scripts/local-gates.sh does not vet the console with %q", shippedTags)
 	}
-	for name, text := range map[string]string{"the workflow": workflow, "scripts/local-gates.sh": gates} {
+	for name, text := range map[string]string{"the workflow": workflow, "scripts/local-gates.sh": gates, "scripts/govulncheck.sh": scan} {
 		if strings.Contains(text, "wv2runtime.download") {
 			t.Errorf("%s still names wv2runtime.download", name)
 		}
