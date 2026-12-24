@@ -12,6 +12,7 @@ export default {
   panelMgmtServer: "Serveur de gestion",
   panelDetails: "Détails",
   panelStorage: "Stockage de sauvegarde",
+  panelStorageProxyUnknown: "L’état du stockage de sauvegarde est indisponible en mode proxy.",
   panelStorageNotAssigned: "Le stockage de sauvegarde n'est pas encore attribué.",
   panelStorageReachable: "Joignable",
   panelStorageUnreachable: "Injoignable",

@@ -12,6 +12,7 @@ export default {
   panelMgmtServer: "Servidor de gestión",
   panelDetails: "Detalles",
   panelStorage: "Almacenamiento de copias",
+  panelStorageProxyUnknown: "El estado del almacenamiento de copias no está disponible en modo proxy.",
   panelStorageNotAssigned: "Aún no se ha asignado el almacenamiento de copias.",
   panelStorageReachable: "Accesible",
   panelStorageUnreachable: "No accesible",

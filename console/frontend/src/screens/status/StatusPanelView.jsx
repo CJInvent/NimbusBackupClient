@@ -41,7 +41,7 @@ export default function StatusPanelView({ version, hostname, conns, active, rece
             ]}
             details={cp.configured ? [cp.server_host, cp.last_error ? localizeMessage(t, cp.last_error) : null] : null}
           />
-          <StorageTiles pbs={pbs} managed={managed} />
+          <StorageTiles pbs={pbs} managed={managed} proxyMode={!!(conns && conns.proxy_mode)} />
         </div>
       </section>
 

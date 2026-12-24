@@ -223,12 +223,16 @@ func TestConnectionsReportsReachabilityAsTriState(t *testing.T) {
 				{ID: "new", Name: "Never probed", Reachable: nil},
 			},
 			ControlPlane: ControlPlaneConnection{Configured: true, Connected: true},
+			ProxyMode:    true,
 		}
 	})
 
 	var out ConnectionsResponse
 	if code := getJSON(t, ts, "/connections", &out); code != http.StatusOK {
 		t.Fatalf("/connections = %d, want 200", code)
+	}
+	if !out.ProxyMode {
+		t.Error("proxy mode did not survive the JSON round trip")
 	}
 	if len(out.PBS) != 3 {
 		t.Fatalf("got %d destinations, want 3", len(out.PBS))

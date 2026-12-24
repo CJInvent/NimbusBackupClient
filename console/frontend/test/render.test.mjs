@@ -203,6 +203,16 @@ test('finding 4: storage not assigned yet is neutral, with no welcome box', asyn
   assert.doesNotMatch(text, /Welcome|first PBS server|PBS/)
 })
 
+// Proxy clients intentionally store no direct PBS target.
+test('proxy storage status is unknown without disclosing destination details', async () => {
+  const [name, file, props] = cases.find(x => x[0] === 'StatusPanelView (managed, storage not assigned yet)')
+  for (const pbs of [[], [{ id: 'secret-server', host: 'secret-host', datastore: 'secret-datastore', reachable: true }]]) {
+    const { text } = await render([name, file, { ...props, conns: { ...props.conns, proxy_mode: true, pbs } }])
+    assert.match(text, /Backup storage status is unavailable in proxy mode/)
+    assert.doesNotMatch(text, /not been assigned|secret-server|secret-host|secret-datastore|Reachable/)
+  }
+})
+
 // The seven-day rollup groups by THIS computer's days (3.2): a 22:00 run in
 // Chicago belongs to that evening, not to the next UTC day.
 test('the day rollup uses local days', async () => {

@@ -57,6 +57,7 @@ type ControlPlaneConnection struct {
 // panel renders it as one thing and two requests could disagree with each
 // other about what time it is.
 type ConnectionsResponse struct {
+	ProxyMode    bool                   `json:"proxy_mode"`
 	PBS          []PBSConnection        `json:"pbs"`
 	ControlPlane ControlPlaneConnection `json:"control_plane"`
 	ServerTime   time.Time              `json:"server_time"`

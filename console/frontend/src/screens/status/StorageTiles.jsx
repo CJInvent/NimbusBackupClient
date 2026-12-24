@@ -7,10 +7,13 @@ import { formatDateTime } from '../../lib/format'
 // it was last checked, and nothing that names the server (R1); "not assigned
 // yet" is neutral, not an error (ENR R3). Standalone: the servers this
 // person configured, by name and host.
-export default function StorageTiles({ pbs, managed }) {
+export default function StorageTiles({ pbs, managed, proxyMode }) {
   const { t, language } = useTranslation()
   const checked = (p) => (p.checked_at ? `${t('panelChecked')} ${formatDateTime(p.checked_at, language)}` : t('panelNeverChecked'))
   if (managed) {
+    if (proxyMode) {
+      return <ConnectionTile title={t('panelStorage')} state="unknown" lines={[t('panelStorageProxyUnknown')]} />
+    }
     if (pbs.length === 0) {
       return <ConnectionTile title={t('panelStorage')} state="unknown" lines={[t('panelStorageNotAssigned')]} />
     }

@@ -12,6 +12,7 @@ export default {
   panelMgmtServer: "Management server",
   panelDetails: "Details",
   panelStorage: "Backup storage",
+  panelStorageProxyUnknown: "Backup storage status is unavailable in proxy mode.",
   panelStorageNotAssigned: "Backup storage has not been assigned yet.",
   panelStorageReachable: "Reachable",
   panelStorageUnreachable: "Not reachable",

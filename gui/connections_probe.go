@@ -142,7 +142,7 @@ func (a *App) connectionsSnapshot() api.ConnectionsResponse {
 	copy(pbs, connCached)
 	connMu.RUnlock()
 
-	out := api.ConnectionsResponse{PBS: pbs, ServerTime: time.Now()}
+	out := api.ConnectionsResponse{PBS: pbs, ServerTime: time.Now(), ProxyMode: datapathProxy()}
 
 	if a.config != nil && a.config.ControlServerURL != "" {
 		out.ControlPlane.Configured = true
