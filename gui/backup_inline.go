@@ -212,14 +212,23 @@ func GenerateBackupID(hostname, path string) string {
 	// Remove any characters not allowed by PBS backup-id format
 	// PBS requires: ^[A-Za-z0-9_][A-Za-z0-9._\-]*$
 	var sanitized []byte
+	dropped := false
 	for _, c := range []byte(cleanPath) {
 		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' {
 			sanitized = append(sanitized, c)
+		} else {
+			dropped = true
 		}
 	}
 	cleanPath = string(sanitized)
 
 	cleanPath = strings.Trim(cleanPath, "_")
+	if dropped {
+		// Two folders whose names differ only in characters PBS does not
+		// allow (accents, other scripts) must not become one group.
+		sum := sha256.Sum256([]byte(filepath.Clean(path)))
+		cleanPath = strings.TrimLeft(cleanPath+"_"+hex.EncodeToString(sum[:4]), "_")
+	}
 
 	if cleanPath == "" {
 		return hostname
@@ -744,8 +753,10 @@ func RunBackupInline(opts BackupOptions) (returnErr error) {
 	// backup-id), so PBS retention treats successive runs of the same folder as one
 	// series. Previously all selected folders shared one backup-id (derived from the
 	// first), landing as separate snapshots in a single group — which makes prune
-	// keep/drop the wrong folders. A single selected directory keeps the caller's
-	// backup-id (which may have been set explicitly, e.g. by a scheduled job).
+	// keep/drop the wrong folders. A single selected directory follows the same
+	// rule: it used to keep the plain backup-id, so every one-folder job on a
+	// computer landed in one group and pruning kept one job's snapshots and
+	// removed the other's.
 	if opts.SourceIDs != nil {
 		for _, dir := range opts.BackupDirs {
 			if opts.SourceIDs[dir] == "" {
@@ -756,6 +767,12 @@ func RunBackupInline(opts BackupOptions) (returnErr error) {
 	if len(opts.BackupDirs) <= 1 {
 		if opts.SourceIDs != nil {
 			opts.BackupID = opts.SourceIDs[opts.BackupDirs[0]]
+		} else {
+			base := opts.BackupID
+			if base == "" {
+				base = hostname
+			}
+			opts.BackupID = GenerateBackupID(base, opts.BackupDirs[0])
 		}
 		return runBackupInlineInternal(opts)
 	}

@@ -72,8 +72,10 @@ func (a *App) CancelActiveBackup() (runID string, stopping bool) {
 // maybeRunExchangePostBackup runs the app-aware Exchange tasks after a
 // successful backup, but only when Exchange is present AND the operator enabled
 // awareness. Best-effort and fully logged: an Exchange task failure is recorded
-// but never retroactively fails an already-successful backup.
-func (a *App) maybeRunExchangePostBackup() {
+// but never retroactively fails an already-successful backup. It runs after
+// the result has been reported, and run says what the backup held: the logs
+// are cleared only when that includes the databases (exchangeRun.holds).
+func (a *App) maybeRunExchangePostBackup(run exchangeRun) {
 	aware, truncate := a.exchangeSettings()
 	if !aware && !truncate {
 		return
@@ -85,5 +87,5 @@ func (a *App) maybeRunExchangePostBackup() {
 	}
 	writeInfoLog(fmt.Sprintf("[Exchange] Running post-backup tasks for Exchange %s (health=%v, truncateLogs=%v)",
 		version, aware, truncate))
-	runExchangePostBackup(version, aware, truncate)
+	runExchangePostBackup(version, aware, truncate, run)
 }

@@ -266,10 +266,6 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 
 		OnComplete: func(success bool, message string) {
 			writeInfoLog(fmt.Sprintf("[Backup Complete] success=%v - %s", success, message))
-			if success {
-				a.maybeRunExchangePostBackup()
-			}
-
 			if success && req.BackupType == "directory" {
 				a.config.LastBackupDirs = req.BackupDirs
 				if err := a.config.Save(); err != nil {
@@ -286,6 +282,14 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 	// is never reported as finished at all — to the portal or to the local
 	// status panel.
 	opts.RequestedDisks = req.DiskTargets
+	// What the Exchange step needs to know about this run, collected from the
+	// engine's own callbacks before the reporters wrap them.
+	held := exchangeRun{Machine: req.BackupType == "machine", VSS: req.UseVSS, Dirs: req.BackupDirs, Excludes: req.ExcludeList}
+	if held.Machine {
+		held.Disks = targetDirs
+	}
+	opts.OnResult = func(s *BackupStatus) { held.Outcome = s.Outcome }
+	opts.OnVSSWriterFailures = func(writers []string) { held.WriterFailures = append(held.WriterFailures, writers...) }
 	cpFinish, runUUID := attachControlPlaneHooks(&opts, req.Handoff.reporter)
 	runFinish := attachRunRegistry(&opts, runUUID, req.Handoff.localID)
 	// AFTER the hooks: both records carry the job's own id. What PBS sees is
@@ -358,5 +362,10 @@ func (a *App) runBackupPipeline(req backupRequest) (resultErr error) {
 
 	cpFinish(err)
 	runFinish(err)
+	// After the result is out: these commands can take minutes, and a finished
+	// backup must not look like one still running.
+	if err == nil {
+		a.maybeRunExchangePostBackup(held)
+	}
 	return err
 }

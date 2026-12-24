@@ -239,10 +239,10 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 
 	// The console sends no backup id any more (GUI audit 3.6, OPQ 3.4): this
 	// machine's name keys a manual run here, and in data path mode the grant
-	// names the ids PBS sees.
-	if req.BackupID == "" {
-		req.BackupID, _ = os.Hostname()
-	}
+	// names the ids PBS sees. One that is sent is ignored: any signed-in user
+	// may call this, and with another job's id could push that job's real
+	// snapshots out of its retention.
+	req.BackupID, _ = os.Hostname()
 
 	// ASK BEFORE ANSWERING (V4-RUN-AUDIT 1.3a, GUI audit S9): the local gate
 	// and the server's handshake run before this request is answered, so a

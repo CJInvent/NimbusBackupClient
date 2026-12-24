@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Each folder job backs up into its own group** when a computer backs up
+  directly to PBS. One-folder jobs all used the group named after the
+  computer, so pruning could keep one job's snapshots and delete the other's.
+  The first backup after this update starts a new group per folder. The old
+  group stays restorable and is not pruned by new backups: remove it on PBS
+  once it is no longer needed. Through NimbusControl's data path nothing
+  changes.
+- **Exchange logs are cleared only after a backup that holds the databases**:
+  an image of every disk they are on, or a shadow-copy backup of their folders
+  with nothing left out. Before, a backup of any folder did it. The log says
+  which condition was not met. The step now runs after the result is reported
+  and ends after 15 minutes if Exchange does not answer.
 - **A backup that failed, held nothing or never ran no longer looks like one
   that worked** (security review of 2026-12-22):
   - Two jobs due in the same minute could swap results, so the failed one was
