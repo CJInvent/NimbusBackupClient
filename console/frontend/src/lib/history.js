@@ -31,7 +31,7 @@ export function runToHistoryRow(run) {
     timestamp: (done && run.ended_at) || run.started_at,
     startedAt: run.started_at || '',
     endedAt: done ? (run.ended_at || '') : '',
-    status: !done ? 'running' : run.success ? 'success' : 'failed',
+    status: !done ? 'running' : !run.success ? 'failed' : run.warning ? 'warning' : 'success',
     message: run.success ? (run.message || '') : (run.error || run.message || ''),
     bytes: run.bytes_done || 0,
     backupType: run.backup_type || 'directory',

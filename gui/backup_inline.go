@@ -212,14 +212,23 @@ func GenerateBackupID(hostname, path string) string {
 	// Remove any characters not allowed by PBS backup-id format
 	// PBS requires: ^[A-Za-z0-9_][A-Za-z0-9._\-]*$
 	var sanitized []byte
+	dropped := false
 	for _, c := range []byte(cleanPath) {
 		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' {
 			sanitized = append(sanitized, c)
+		} else {
+			dropped = true
 		}
 	}
 	cleanPath = string(sanitized)
 
 	cleanPath = strings.Trim(cleanPath, "_")
+	if dropped {
+		// Two folders whose names differ only in characters PBS does not
+		// allow (accents, other scripts) must not become one group.
+		sum := sha256.Sum256([]byte(filepath.Clean(path)))
+		cleanPath = strings.TrimLeft(cleanPath+"_"+hex.EncodeToString(sum[:4]), "_")
+	}
 
 	if cleanPath == "" {
 		return hostname
@@ -744,8 +753,10 @@ func RunBackupInline(opts BackupOptions) (returnErr error) {
 	// backup-id), so PBS retention treats successive runs of the same folder as one
 	// series. Previously all selected folders shared one backup-id (derived from the
 	// first), landing as separate snapshots in a single group — which makes prune
-	// keep/drop the wrong folders. A single selected directory keeps the caller's
-	// backup-id (which may have been set explicitly, e.g. by a scheduled job).
+	// keep/drop the wrong folders. A single selected directory follows the same
+	// rule: it used to keep the plain backup-id, so every one-folder job on a
+	// computer landed in one group and pruning kept one job's snapshots and
+	// removed the other's.
 	if opts.SourceIDs != nil {
 		for _, dir := range opts.BackupDirs {
 			if opts.SourceIDs[dir] == "" {
@@ -756,6 +767,12 @@ func RunBackupInline(opts BackupOptions) (returnErr error) {
 	if len(opts.BackupDirs) <= 1 {
 		if opts.SourceIDs != nil {
 			opts.BackupID = opts.SourceIDs[opts.BackupDirs[0]]
+		} else {
+			base := opts.BackupID
+			if base == "" {
+				base = hostname
+			}
+			opts.BackupID = GenerateBackupID(base, opts.BackupDirs[0])
 		}
 		return runBackupInlineInternal(opts)
 	}
@@ -1233,6 +1250,22 @@ func runBackupInlineInternal(opts BackupOptions) (returnErr error) {
 	return nil
 }
 
+// archivedNothing refuses a backup that holds none of the source's files: a
+// folder emptied, a volume no longer mounted there, or exclusions that match
+// everything. Finalizing it would report a success every night while retention
+// removed the last snapshots that do hold the data. Nothing is finalized, so
+// those stay.
+//
+// It counts files, not bytes: the archive always holds a header and the
+// injected metadata, so its size is never zero. A folder whose files are all
+// online-only is not refused; V4-BETA-FIXES §13.2 accepts and reports that.
+func archivedNothing(archive *pbscommon.PXARArchive, dir string) error {
+	if archive.FilesArchived > 0 || len(archive.OnlineOnlyFiles) > 0 {
+		return nil
+	}
+	return fmt.Errorf("no file was backed up from %s: it is empty or could not be read, or every file is excluded", dir)
+}
+
 func backupDirectory(ctx context.Context, client *pbscommon.PBSClient, newchunk, reusechunk, failedchunk *atomic.Uint64, backupdir string, usevss bool, progress func(float64, string), onStats func(*BackupProgressStats), excludeList []string, onPhase func(string), onMilestone func(checkpoint, level, message string), onWriterFailures func([]string)) error {
 	writeBackupLog(fmt.Sprintf("Starting backup of %s", backupdir))
 	originalPath := backupdir
@@ -1436,9 +1469,8 @@ func backupReal(ctx context.Context, client *pbscommon.PBSClient, newchunk, reus
 		client.ExcludedFiles = append(client.ExcludedFiles, logicalExcluded...)
 	}
 
-	// Guard: if WriteDir produced 0 data, the backup dir was effectively empty or inaccessible
-	if pxarChunk.pos == 0 && len(pxarChunk.currentChunk) == 0 {
-		return fmt.Errorf("backup produced 0 bytes for %s — directory may be empty, inaccessible, or all files were excluded", backupdir)
+	if err := archivedNothing(archive, originalPath); err != nil {
+		return err
 	}
 
 	if err = pxarChunk.EOF(client); err != nil {

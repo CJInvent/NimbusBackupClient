@@ -27,6 +27,8 @@ type Config struct {
 	Secret          string `json:"secret,omitempty"`
 	Datastore       string `json:"datastore,omitempty"`
 	Namespace       string `json:"namespace,omitempty"`
+	// sealedSecret is Secret as the file held it (sealForDisk).
+	sealedSecret string
 
 	// PBSCredentialFor names the credential Secret belongs to: the agent id,
 	// auth-id and generation that ARRIVED WITH the secret in the
@@ -177,7 +179,15 @@ func LoadConfig() *Config {
 	hardenExistingFile(configPath)
 
 	if err := json.Unmarshal(data, config); err != nil {
-		return config
+		// Not "no configuration": an enrolled machine that came up like a new
+		// one stopped checking in and lost its settings at the next save,
+		// without a word. The file is kept for repair.
+		reportStatePosture("config-damaged")
+		writeErrorLog(fmt.Sprintf("[Config] config.json is damaged and could not be read (%v). It is kept as config.json.damaged; this computer runs without its settings, and no backup that needs them will run, until they are entered again or the file is restored", err))
+		if err := os.Rename(configPath, configPath+".damaged"); err != nil {
+			writeErrorLog(fmt.Sprintf("[Config] could not set the damaged config.json aside: %v", err))
+		}
+		return &Config{UseVSS: true, PBSServers: make(map[string]*PBSServer)}
 	}
 
 	// ==================== SECRETS AT REST (Phase 2) ====================
@@ -191,9 +201,11 @@ func LoadConfig() *Config {
 		}
 		return decryptSecret(v)
 	}
+	config.sealedSecret = config.Secret
 	config.Secret = migrate(config.Secret)
 	for _, s := range config.PBSServers {
 		if s != nil {
+			s.sealedSecret = s.Secret
 			s.Secret = migrate(s.Secret)
 		}
 	}
@@ -256,7 +268,7 @@ func (c *Config) Save() error {
 	// backup engines need the real values to authenticate to PBS), while the
 	// file on disk only ever sees encv1 envelopes.
 	onDisk := *c
-	onDisk.Secret = encryptSecret(c.Secret)
+	onDisk.Secret = sealForDisk(c.Secret, c.sealedSecret)
 	if c.PBSServers != nil {
 		onDisk.PBSServers = make(map[string]*PBSServer, len(c.PBSServers))
 		for id, s := range c.PBSServers {
@@ -264,7 +276,7 @@ func (c *Config) Save() error {
 				continue
 			}
 			sc := *s
-			sc.Secret = encryptSecret(s.Secret)
+			sc.Secret = sealForDisk(s.Secret, s.sealedSecret)
 			onDisk.PBSServers[id] = &sc
 		}
 	}
@@ -275,6 +287,29 @@ func (c *Config) Save() error {
 	}
 
 	return writeServiceOnlyFile(configPath, data)
+}
+
+// sealForDisk is what the file holds for a secret: the value sealed, or the
+// envelope that was read when it could not be opened. The master key can be out
+// of reach for a moment (a TPM busy at boot); the empty value this left in
+// memory used to be saved over the real one, and the PBS token was gone.
+func sealForDisk(plain, sealed string) string {
+	if plain == "" && isEncryptedSecret(sealed) && decryptSecret(sealed) == "" {
+		return sealed
+	}
+	return encryptSecret(plain)
+}
+
+// openSecrets tries again to open what could not be opened at start.
+func (c *Config) openSecrets() {
+	if c.Secret == "" && isEncryptedSecret(c.sealedSecret) {
+		c.Secret = decryptSecret(c.sealedSecret)
+	}
+	for _, s := range c.PBSServers {
+		if s != nil && s.Secret == "" && isEncryptedSecret(s.sealedSecret) {
+			s.Secret = decryptSecret(s.sealedSecret)
+		}
+	}
 }
 
 func (c *Config) Validate() error {
@@ -333,13 +368,22 @@ func (c *Config) Validate() error {
 
 // ==================== MULTI-PBS HELPER METHODS ====================
 
-// EffectivePBS returns a Config whose legacy PBS fields (BaseURL, AuthID, etc.)
-// are guaranteed to reflect the active PBS server. If the legacy fields are
-// already set, the receiver is returned as-is. Otherwise, the default entry
-// from PBSServers is promoted into a shallow copy so callers that still read
-// legacy fields work seamlessly with multi-PBS configurations.
+// serverAssignedPBS reports whether the top-level PBS fields are the target the
+// control server gave this machine (direct mode).
+func (c *Config) serverAssignedPBS() bool {
+	return c.ControlAgentID != 0 && c.PBSCredentialFor != nil && c.BaseURL != ""
+}
+
+// EffectivePBS returns a Config whose top-level PBS fields (BaseURL, AuthID,
+// etc.) are the server backups go to.
+//
+// The control server's assignment wins. Without one the list wins, because the
+// list is what Setup shows and edits: the top-level fields of an upgraded
+// install, or of a machine that left its control server, are a copy nothing
+// edits. They used to win whenever they were set, so a server changed in Setup
+// was shown and tested there while backups kept going to the old one.
 func (c *Config) EffectivePBS() *Config {
-	if c.BaseURL != "" || len(c.PBSServers) == 0 {
+	if c.serverAssignedPBS() || len(c.PBSServers) == 0 {
 		return c
 	}
 	pbs, err := c.GetPBSServer("")
@@ -442,6 +486,12 @@ func (c *Config) DeletePBSServer(id string) error {
 		} else {
 			c.DefaultPBSID = ""
 		}
+	}
+	// With the list empty the top-level copy would be used again, and copied
+	// back into the list at the next start.
+	if len(c.PBSServers) == 0 && !c.serverAssignedPBS() {
+		c.BaseURL, c.AuthID, c.Secret, c.sealedSecret = "", "", "", ""
+		c.Datastore, c.Namespace, c.CertFingerprint = "", "", ""
 	}
 
 	return c.Save()

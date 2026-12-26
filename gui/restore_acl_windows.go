@@ -71,8 +71,8 @@ func applyNTFSSecurity(path string, sd []byte) (string, error) {
 // this is simply the "path:stream" filename syntax. Fails cleanly on
 // non-NTFS destinations — the caller surfaces that as a per-file warning.
 func writeADS(path, stream string, data []byte) error {
-	if stream == "" {
-		return fmt.Errorf("empty stream name")
+	if err := checkStreamName(stream); err != nil {
+		return err
 	}
 	f, err := os.Create(path + ":" + stream)
 	if err != nil {

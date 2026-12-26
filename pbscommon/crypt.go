@@ -289,6 +289,10 @@ func (c *CryptConfig) encodeEncrypted(payload []byte, magic [8]byte) ([]byte, er
 // exists at all. A recovery path nobody has exercised is a recovery path
 // nobody has.
 func (c *CryptConfig) DecodeEncryptedBlob(blob []byte) ([]byte, error) {
+	return c.decodeEncryptedBlob(blob, blobDecoder)
+}
+
+func (c *CryptConfig) decodeEncryptedBlob(blob []byte, dec *zstd.Decoder) ([]byte, error) {
 	const headerLen = EncryptedHeaderLen
 	if len(blob) < headerLen {
 		return nil, fmt.Errorf("blob too short: %d bytes, header alone is %d", len(blob), headerLen)
@@ -336,10 +340,9 @@ func (c *CryptConfig) DecodeEncryptedBlob(blob []byte) ([]byte, error) {
 
 	// DECOMPRESS AFTER DECRYPTING, never the other way round. The zstd frame
 	// is inside the ciphertext, so nothing can be decompressed before the AEAD
-	// tag has been checked — which is also what stops this being a decompression
-	// bomb served by anyone who can write to the datastore.
+	// tag has been checked.
 	if compressed {
-		out, err := blobDecoder.DecodeAll(payload, nil)
+		out, err := dec.DecodeAll(payload, nil)
 		if err != nil {
 			// Distinct from the decrypt failure above: the key was right and
 			// the tag verified, so the bytes are ours and the problem is the
@@ -355,15 +358,24 @@ func (c *CryptConfig) DecodeEncryptedBlob(blob []byte) ([]byte, error) {
 // blobDecoder is shared: klauspost's DecodeAll is safe for concurrent use, and
 // a per-call decoder allocates window state on a path that runs once per chunk.
 //
-// Constructed with no limit override because the ciphertext it reads has
-// already been authenticated by the time we get here.
-var blobDecoder = func() *zstd.Decoder {
-	d, err := zstd.NewReader(nil)
+// Each has a ceiling on what one frame may become. The AEAD tag proves who
+// wrote the bytes, not that they are harmless: a machine holds its own key, and
+// the server and the recovery media read what it wrote.
+var (
+	blobDecoder  = newZstdDecoder(256 << 20)     // side-cars and manifests
+	chunkDecoder = newZstdDecoder(MaxChunkBytes) // archive and disk chunks
+)
+
+// MaxChunkBytes is the largest chunk PBS accepts.
+const MaxChunkBytes = 16 << 20
+
+func newZstdDecoder(limit uint64) *zstd.Decoder {
+	d, err := zstd.NewReader(nil, zstd.WithDecoderMaxMemory(limit))
 	if err != nil {
 		panic("pbscommon: zstd decoder: " + err.Error())
 	}
 	return d
-}()
+}
 
 // BlobCRC computes the CRC32 PBS uses over a blob's payload.
 //

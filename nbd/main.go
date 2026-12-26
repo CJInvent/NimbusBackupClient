@@ -147,7 +147,7 @@ func main() {
 			Secret:          *secretFlag,
 			Datastore:       *datastoreFlag,
 			Namespace:       *namespaceFlag,
-			Insecure:        true,
+			Insecure:        *certFingerprintFlag != "", // a pin replaces the CA check; without one the certificate must be valid
 		}
 		client.Manifest.BackupID = parts[1]
 		client.Manifest.BackupType = parts[0]
@@ -159,7 +159,10 @@ func main() {
 
 		client.Connect(true, parts[0])
 		data, err := client.DownloadToBytes(parts[3])
-		fmt.Println(len(data))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Cannot read the backup index: "+err.Error())
+			os.Exit(1)
+		}
 		nbdStart(client, data, *nbdFlag)
 		return
 	}
@@ -168,11 +171,13 @@ func main() {
 	loading_modal := tview.NewModal().SetText("Connecting to server...")
 	error_modal := tview.NewModal()
 	txt_pbs_server := tview.NewInputField().SetLabel("PBS Server").SetPlaceholder("https://1.2.3.4:8007").SetFieldWidth(30)
+	txt_fingerprint := tview.NewInputField().SetLabel("Certificate fingerprint").SetPlaceholder("empty: the certificate must be valid").SetFieldWidth(60)
 	txt_api_token := tview.NewInputField().SetLabel("API Token").SetPlaceholder("root@pam!yourtoken").SetFieldWidth(30)
 	txt_secret := tview.NewInputField().SetLabel("PBS Secret").SetPlaceholder("a-b-c-d").SetFieldWidth(30)
 	dataset_namespace := tview.NewInputField().SetLabel("Dataset / Namespace").SetPlaceholder("dataset/namespace1/namespace2").SetFieldWidth(30)
 
 	txt_pbs_server.SetText(*baseURLFlag)
+	txt_fingerprint.SetText(*certFingerprintFlag)
 	txt_api_token.SetText(*authIDFlag)
 	txt_secret.SetText(*secretFlag)
 	dataset_namespace.SetText((*datastoreFlag) + "/" + (*namespaceFlag))
@@ -180,6 +185,7 @@ func main() {
 	snaproot := tview.NewTreeNode("/").SetColor(tcell.ColorDarkRed)
 	snaplist := tview.NewTreeView().SetRoot(snaproot)
 	form := tview.NewForm().AddFormItem(txt_pbs_server).
+		AddFormItem(txt_fingerprint).
 		AddFormItem(txt_api_token).
 		AddFormItem(txt_secret).
 		AddFormItem(dataset_namespace).
@@ -188,12 +194,12 @@ func main() {
 			ns := strings.Split(dataset_namespace.GetText(), "/")
 			client = &pbscommon.PBSClient{
 				BaseURL:         txt_pbs_server.GetText(),
-				CertFingerPrint: *certFingerprintFlag, //"ea:7d:06:f9:87:73:a4:72:d0:e8:05:a4:b3:3d:95:d7:0a:26:dd:6d:5c:ca:e6:99:83:e4:11:3b:5f:10:f4:4b",
+				CertFingerPrint: strings.TrimSpace(txt_fingerprint.GetText()),
 				AuthID:          txt_api_token.GetText(),
 				Secret:          txt_secret.GetText(),
 				Datastore:       ns[0],
 				Namespace:       strings.Join(ns[1:], "/"),
-				Insecure:        true,
+				Insecure:        strings.TrimSpace(txt_fingerprint.GetText()) != "",
 			}
 
 			snap, err := client.ListSnapshots()

@@ -101,4 +101,5 @@ export default {
   err_NB4002: "Ce processeur ou son microcode ne peut pas atténuer la spéculation sur les cibles de branchement (Spectre v2). Appliquez le dernier BIOS ou UEFI du fabricant.",
   err_NB4003: "Windows Update n'a pas réussi récemment : les mises à jour de sécurité et de microcode n'arrivent peut-être pas",
   err_NB4004: "Un fichier de configuration protégé a été modifié en dehors du service et a été restauré. Si ce n'est pas vous, prévenez votre administrateur.",
+  err_NB4005: "Les fichiers du service de sauvegarde sur cet ordinateur sont endommagés, ou un compte utilisateur ordinaire les a créés ou peut les modifier. Demandez à votre administrateur de consulter le journal du service.",
 }

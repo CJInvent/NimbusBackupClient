@@ -115,6 +115,10 @@ type Run struct {
 
 	Success bool   `json:"success"`
 	Error   string `json:"error,omitempty"`
+	// Warning: a backup was stored (Success is true) and it is not whole:
+	// files could not be read, a folder failed, or VSS writers did. Message
+	// says what. It is never shown as a plain success.
+	Warning bool `json:"warning,omitempty"`
 
 	// BackupDirs and UseVSS are what the run was asked to back up, recorded
 	// when the engine's options are built (SetRequest), so the console's
@@ -347,6 +351,16 @@ func (r *RunRegistry) Complete(runID string, success bool, message string) {
 	}
 }
 
+// CompleteWarning ends a run whose backup was stored but is not whole.
+func (r *RunRegistry) CompleteWarning(runID, message string) {
+	r.mu.Lock()
+	if run, ok := r.runs[runID]; ok && run.State != RunDone {
+		run.Warning = true
+	}
+	r.mu.Unlock()
+	r.Complete(runID, true, message)
+}
+
 // complete records the outcome and reports whether it changed anything.
 func (r *RunRegistry) complete(runID string, success bool, message string) bool {
 	r.mu.Lock()
@@ -368,6 +382,13 @@ func (r *RunRegistry) complete(runID string, success bool, message string) bool 
 		run.Percent = 100
 	}
 	return true
+}
+
+// CompleteNotStarted records a run that was due and could not start, as the
+// failed run it is. Without it a refused schedule leaves no trace here.
+func (r *RunRegistry) CompleteNotStarted(trigger RunTrigger, jobID, jobName, backupType, reason string) {
+	id := r.begin(trigger, jobID, jobName, "", backupType)
+	r.Complete(id, false, reason)
 }
 
 // Get returns a copy of one run.
@@ -479,31 +500,4 @@ func sortNewestFirst(runs []Run) {
 	sort.SliceStable(runs, func(i, j int) bool {
 		return runs[i].StartedAt.After(runs[j].StartedAt)
 	})
-}
-
-// AdoptPreparing hands back the id of the newest run for backupID that is
-// still in RunPreparing, marking nothing — the caller becomes its reporter.
-//
-// WHY ADOPTION RATHER THAN A SECOND Begin: a run is created the moment
-// something DECIDES to back up (the scheduler waking, the API accepting a
-// POST), because the gap before the first chunk uploads is minutes on a large
-// volume and a status panel blank through it is the bug this all started
-// from. But the engine's hooks are only attached later, at BackupOptions
-// construction. If that second site called Begin, every backup would appear
-// twice: once preparing forever, once with the real progress.
-//
-// Matching on the newest preparing run for a backup id mirrors the accepted
-// trade-off already documented in registerRunReporter's cpReporters map, and
-// rests on the same fact: this agent serializes backups, so two runs sharing a
-// backup id AND both sitting in preparing is not a state the product reaches.
-func (r *RunRegistry) AdoptPreparing(backupID string) (string, bool) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for i := len(r.order) - 1; i >= 0; i-- {
-		run, ok := r.runs[r.order[i]]
-		if ok && run.State == RunPreparing && run.BackupID == backupID {
-			return run.RunID, true
-		}
-	}
-	return "", false
 }

@@ -13,43 +13,17 @@ import (
 // Service-only, split out of controlplane_glue.go once the GUI stopped
 // containing a backup engine (docs/V4-PIPELINE.md §3.1). A front end that
 // cannot run a backup has nothing to report, and leaving this shared left the
-// GUI build carrying a reporter, a pending-handoff slot and five helpers that
+// GUI build carrying a reporter and helpers that
 // nothing in that build could ever call.
 //
 // controlplane_glue.go keeps enrollment, the check-in loop, command handling
 // and the policy gates, because the GUI still READS those.
 
-// ---------------------------------------------------------------------------
-
-// takeRunReporter is called from attachControlPlaneHooks at BackupOptions
-// construction. A manual backup with no registered reporter gets an ad-hoc
-// one so manual runs still show up in the portal.
-func takeRunReporter(backupID, backupType string) *controlplane.RunReporter {
-	if cpClient == nil {
-		return nil
-	}
-	cpReportersMu.Lock()
-	defer cpReportersMu.Unlock()
-	if rep, ok := cpReporters[backupID]; ok && backupID != "" {
-		delete(cpReporters, backupID)
-		return rep
-	}
-	if cpPendingRep != nil {
-		rep := cpPendingRep
-		cpPendingRep = nil
-		return rep
-	}
-	rep := cpClient.NewRun("Manual backup", backupType)
-	rep.SetTrigger("manual")
-	rep.Preparing()
-	return rep
-}
-
 // attachControlPlaneHooks decorates a fully-built BackupOptions with phase
 // and result reporting, and returns a FINALIZER the caller must invoke with
 // the engine's error return:
 //
-//	finish, runUUID := attachControlPlaneHooks(&opts)
+//	finish, runUUID := attachControlPlaneHooks(&opts, reporter)
 //	err := RunMachineBackup(opts)
 //	finish(err)
 //
@@ -81,12 +55,7 @@ func takeRunReporter(backupID, backupType string) *controlplane.RunReporter {
 // That makes it impossible for ANY engine, present or future, to leave a
 // run dangling in a non-terminal state -- the failure mode here was silence,
 // and silence is exactly what a monitoring product must never produce.
-func attachControlPlaneHooks(opts *BackupOptions) (func(error), string) {
-	kind := "directory"
-	if opts.BackupType == "vm" {
-		kind = "machine"
-	}
-	rep := takeRunReporter(opts.BackupID, kind)
+func attachControlPlaneHooks(opts *BackupOptions, rep *controlplane.RunReporter) (func(error), string) {
 	if rep == nil {
 		return func(error) {}, "" // control plane not configured
 	}

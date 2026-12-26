@@ -241,14 +241,18 @@ func parseFIDX(raw []byte) (*FIDXReaderAt, error) {
 	if !slices.Equal(hdr.Magic[:], fidxMagic) {
 		return nil, fmt.Errorf("invalid FIDX magic %v", hdr.Magic)
 	}
-	if hdr.ChunkSize == 0 {
-		return nil, fmt.Errorf("invalid FIDX chunk size 0")
+	if hdr.ChunkSize == 0 || hdr.ChunkSize > MaxChunkBytes {
+		return nil, fmt.Errorf("invalid FIDX chunk size %d", hdr.ChunkSize)
 	}
 	// Number of chunks covering Size bytes at ChunkSize each, final partial
 	// chunk included: ceil(Size / ChunkSize).
 	n := hdr.Size / hdr.ChunkSize
 	if hdr.Size%hdr.ChunkSize != 0 {
 		n++
+	}
+	// Compared with what was received before anything is sized from it.
+	if n > uint64(rdr.Len())/32 {
+		return nil, fmt.Errorf("digest table truncated: the header claims %d chunks, %d are present", n, rdr.Len()/32)
 	}
 	digests := make([]string, 0, n)
 	h := make([]byte, 32)
@@ -346,14 +350,14 @@ func (r *FIDXReaderAt) fetchAndCache(ci int) ([]byte, error) {
 	// remainder is addressable through this reader anyway.
 	want := r.chunkSpan(ci)
 	if uint64(len(chunk)) < want {
-		return nil, fmt.Errorf("chunk %s (index %d): got %d bytes, need %d", digest, ci, len(chunk), want)
+		return nil, fmt.Errorf("%w: chunk %s (index %d): got %d bytes, need %d", ErrChunkDamaged, digest, ci, len(chunk), want)
 	}
 	sum := sha256.Sum256(chunk)
 	if r.pbs != nil {
 		sum = r.pbs.ChunkDigest(chunk)
 	}
 	if hex.EncodeToString(sum[:]) != digest {
-		return nil, fmt.Errorf("chunk %s (index %d): content hash mismatch", digest, ci)
+		return nil, fmt.Errorf("%w: chunk %s (index %d): content hash mismatch", ErrChunkDamaged, digest, ci)
 	}
 	r.cache.put(ci, chunk)
 

@@ -93,13 +93,13 @@ func (r *DIDXReaderAt) chunkAt(ci int) ([]byte, error) {
 	}
 	start, end := r.idx.chunkRange(ci)
 	if uint64(len(chunk)) != end-start {
-		return nil, fmt.Errorf("chunk %s (index %d): decompressed size %d != expected %d", digest, ci, len(chunk), end-start)
+		return nil, fmt.Errorf("%w: chunk %s (index %d): decompressed size %d != expected %d", ErrChunkDamaged, digest, ci, len(chunk), end-start)
 	}
 	// PBS dynamic-index digests include the active identity key; a mismatch
 	// means a corrupted or tampered chunk — fail rather than serve wrong data.
 	sum := r.pbs.ChunkDigest(chunk)
 	if hex.EncodeToString(sum[:]) != digest {
-		return nil, fmt.Errorf("chunk %s (index %d): content hash mismatch", digest, ci)
+		return nil, fmt.Errorf("%w: chunk %s (index %d): content hash mismatch", ErrChunkDamaged, digest, ci)
 	}
 	r.cache.put(ci, chunk)
 

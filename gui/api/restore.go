@@ -34,7 +34,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"sync"
 )
@@ -311,6 +313,14 @@ func (s *Server) handleRestoreJobStart(w http.ResponseWriter, r *http.Request) {
 	params := call.Params
 	go func() {
 		defer release()
+		// A crafted archive or image must not take the service down, and a
+		// running backup with it.
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[API] restore job %s panicked: %v\n%s", job.id, r, debug.Stack())
+				s.restoreJobs.finish(job.id, nil, fmt.Errorf("the backup's content could not be processed: %v", r))
+			}
+		}()
 		result, err := h.RestoreJob(job.ctx, jc, op.Name, params, func(pct float64, msg string, done, total int64, bps float64, eta int) {
 			s.restoreJobs.progress(job.id, pct, msg, done, total, bps, eta)
 		})

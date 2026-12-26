@@ -237,4 +237,5 @@
     padding: 8px 10px;
 }
 .panel-day.is-ok      { border-top-color: var(--nc-ok); }
+.panel-day.is-warning { border-top-color: var(--nc-warn); }
 .panel-day.is-failed  { border-top-color: var(--nc-err); }

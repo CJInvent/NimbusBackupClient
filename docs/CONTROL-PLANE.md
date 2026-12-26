@@ -30,10 +30,10 @@ phase posting, terminal latch, log-tail clipping keeps the END).
   `"running"` **inside the VSS callback** (shadow copy confirmed) or at
   read-start for non-VSS; errors before VSS confirmation are wrapped with
   the `vssCreateFailedMarker` sentinel → reported as `vss_failed`.
-- `scheduler.go`: `registerRunReporter(job.BackupID, job.Name, …)` before
-  `StartBackup` so run reports carry the same name as inventory (required
+- `scheduler.go`: `announceRun(job.ID, job.Name, …)` before the pipeline, so
+  run reports carry the same name as inventory (required
   for the server to clear the missed-backup latch).
-- Both `BackupOptions` sites call `attachControlPlaneHooks(&opts)` — wraps
+- Both `BackupOptions` sites call `attachControlPlaneHooks(&opts, reporter)` — wraps
   `OnResult` (terminal classification: success/warning/failed/vss_failed
   + PBS triple from `BackupStatus.BackupID/BackupTime`) without disturbing
   existing consumers.
@@ -178,5 +178,5 @@ per-disk 1 GiB region read times for image backups. Wiring:
    sums). Wire real uploaded-byte accounting later if billing wants it.
 4. GUI settings page for the control-server fields + surfacing
    `ErrRestoreDisabled` nicely; the enforcement itself already works.
-5. Manual backups without a registered reporter appear as `manual:<id>` —
-   two simultaneous no-BackupID jobs could swap labels (commented in glue).
+5. ~~Two simultaneous jobs without a backup id could swap labels.~~ Fixed
+   2026-12-23: each run carries its own reporter (`runHandoff`).

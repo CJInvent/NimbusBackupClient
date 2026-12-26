@@ -81,3 +81,9 @@ test('how long a run took', () => {
   assert.equal(runSeconds(live, Date.parse('2026-10-17T07:01:30Z')), 90)
   assert.equal(runSeconds({ startedAt: '' }), null)
 })
+
+test('a backup that was stored but is not whole is a warning, never a plain success', () => {
+  const row = runToHistoryRow({ ...failed, success: true, warning: true, error: '', message: '5000 files or folders could not be read' })
+  assert.equal(row.status, 'warning')
+  assert.equal(row.message, '5000 files or folders could not be read')
+})

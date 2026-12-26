@@ -22,6 +22,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func readMasterKey(t *testing.T) masterKeyFile {
@@ -228,20 +230,20 @@ func TestMasterKeyFileHasTheNarrowACL(t *testing.T) {
 	assertNarrowACL(t, path)
 }
 
+// assertNarrowACL: SYSTEM and Administrators, not one entry more, and the file
+// belongs to Administrators.
 func assertNarrowACL(t *testing.T, path string) {
 	t.Helper()
-	out, err := exec.Command("icacls", path).CombinedOutput()
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
 	if err != nil {
-		t.Fatalf("icacls %s: %v %s", path, err, out)
+		t.Fatal(err)
 	}
-	text := string(out)
-	for _, bad := range []string{"INTERACTIVE", "BUILTIN\\Users", "Everyone", "Authenticated Users"} {
-		if strings.Contains(text, bad) {
-			t.Errorf("%s still grants %s:\n%s", path, bad, text)
-		}
+	sddl := sd.String()
+	if strings.Count(sddl, "(") != 2 || !strings.Contains(sddl, "(A;;FA;;;SY)") || !strings.Contains(sddl, "(A;;FA;;;BA)") {
+		t.Errorf("%s: more or less than SYSTEM and Administrators: %s", path, sddl)
 	}
-	if !strings.Contains(text, "NT AUTHORITY\\SYSTEM") || !strings.Contains(text, "BUILTIN\\Administrators") {
-		t.Errorf("%s lost SYSTEM or Administrators:\n%s", path, text)
+	if !ownedByService(path) {
+		t.Errorf("%s does not belong to Administrators: %s", path, sddl)
 	}
 }
 

@@ -39,6 +39,7 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 .panel-run-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
 .panel-run-tile { border: 1px solid var(--nc-border); border-left-width: 4px; border-radius: var(--nc-radius); padding: 8px 10px; }
 .panel-run-tile.is-ok { border-left-color: var(--nc-ok); }
+.panel-run-tile.is-warning { border-left-color: var(--nc-warn); }
 .panel-run-tile.is-failed { border-left-color: var(--nc-err); }
 .panel-run-tile.is-running { border-left-color: var(--nc-run); }
 .panel-run-title { font-weight: 600; }
@@ -113,6 +114,7 @@ html[data-font="easyread"] { --nc-font: "OpenDyslexic", "Segoe UI", system-ui, A
 .run-tiles { display: flex; flex-direction: column; gap: 8px; }
 .run-tile { padding: 10px 12px; background: var(--nc-panel-head); border: 1px solid var(--nc-border); border-left: 3px solid var(--nc-border); border-radius: var(--nc-radius); }
 .run-success { border-left-color: var(--nc-ok); }
+.run-warning { border-left-color: var(--nc-warn); }
 .run-failed { border-left-color: var(--nc-err); }
 .run-running { border-left-color: var(--nc-accent); }
 .run-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }

@@ -8,6 +8,7 @@ package controlplane
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,7 +16,17 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"controlplane/telemetry"
 )
+
+// runAck is the server's own answer to a run report.
+func runAck(r *http.Request) []byte {
+	var rep RunReport
+	_ = json.NewDecoder(r.Body).Decode(&rep)
+	b, _ := json.Marshal(map[string]any{"ok": true, "run_uuid": rep.RunUUID})
+	return b
+}
 
 type runSink struct {
 	mu      sync.Mutex
@@ -40,7 +51,7 @@ func (s *runSink) server(t *testing.T) *httptest.Server {
 			_, _ = w.Write([]byte(`{"error":"refused"}`))
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "run_uuid": rep.RunUUID})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -274,24 +285,123 @@ func TestRecordsOfAnotherIdentityAreDroppedNotSent(t *testing.T) {
 	}
 }
 
-func TestRecordsOlderThan30DaysAreDropped(t *testing.T) {
-	sink := &runSink{}
+// One check-in with a clock that is two months ahead must not drop a failure
+// from the minute before.
+func TestAWrongClockDropsNoResult(t *testing.T) {
+	sink := &runSink{status: http.StatusServiceUnavailable}
 	srv := sink.server(t)
 	path := storePath(t)
+	fastRetries(t)
 	c := newAgentClient(srv.URL, path)
 	r := c.NewRun("J", "directory")
-	r.Preparing()
+	r.Failed("disk read failed", "")
 	waitIdle(t, r)
 
-	freshProcess(path)
-	c2 := newAgentClient(srv.URL, path)
-	c2.inflight.now = func() time.Time { return time.Now().Add(31 * 24 * time.Hour) }
-	c2.DeliverPendingRuns()
-	if got := sink.terminals(r.RunUUID()); len(got) != 0 {
-		t.Fatalf("a 31-day-old record was delivered: %+v", got)
+	c.inflight.now = func() time.Time { return time.Now().AddDate(0, 2, 0) }
+	c.DeliverPendingRuns()
+	c.inflight.now = time.Now
+	sink.setStatus(0)
+	c.DeliverPendingRuns()
+	if got := sink.terminals(r.RunUUID()); len(got) != 1 {
+		t.Fatalf("delivered %d of 1 result", len(got))
 	}
-	if len(records(t, path)) != 0 {
-		t.Error("a 31-day-old record was kept")
+}
+
+func TestOnlyTheOldestRecordsGoWhenThereAreTooMany(t *testing.T) {
+	path := storePath(t)
+	recs := map[string]*inflightRecord{}
+	base := time.Now()
+	for i := range inflightMaxRecords + 2 {
+		id := NewRunUUID()
+		if i == 0 {
+			id = "oldest"
+		}
+		recs[id] = &inflightRecord{Report: RunReport{RunUUID: id}, RecordedAt: base.Add(time.Duration(i) * time.Second), Owner: "o"}
+	}
+	b, _ := json.Marshal(recs)
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	OpenInflightRuns(path).pending("o")
+	left := records(t, path)
+	if _, ok := left["oldest"]; ok || len(left) != inflightMaxRecords {
+		t.Errorf("%d records left (want %d), oldest kept: %v", len(left), inflightMaxRecords, ok)
+	}
+}
+
+// An empty file is what a power cut leaves; a null record used to end the
+// service at every start.
+func TestDamagedRecordsAreSetAsideAndSaid(t *testing.T) {
+	for name, content := range map[string]string{"empty": "", "cut short": `{"a":{"rep`, "null record": `{"a":null}`} {
+		path := storePath(t)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		logs := captureLog(t)
+		c := newAgentClient("https://unused.test", path)
+		c.DeliverPendingRuns()
+		if name != "null record" && logs.count("ERROR", "was damaged") != 1 {
+			t.Errorf("%s: nothing said: %v", name, logs.all())
+		}
+	}
+}
+
+// Anything in front of the server can answer. Only the server's own answer
+// settles a result.
+func TestAResultIsKeptUntilTheServerItselfHasIt(t *testing.T) {
+	fastRetries(t)
+	page := func(code int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code); _, _ = w.Write([]byte(body)) }
+	}
+	for name, c := range map[string]struct {
+		h    http.HandlerFunc
+		kept bool
+	}{
+		"maintenance page":     {page(200, "<html>back soon</html>"), true},
+		"somebody else's JSON": {page(200, `{"ok":true}`), true},
+		"sign-in redirect": {func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/login" {
+				_, _ = w.Write([]byte("<html>sign in</html>"))
+				return
+			}
+			http.Redirect(w, r, "/login", http.StatusFound)
+		}, true},
+		"web filter":         {page(403, "blocked"), true},
+		"wrong backend":      {page(404, "not found"), true},
+		"refused as invalid": {page(400, `{"error":"Invalid status"}`), false},
+	} {
+		srv := httptest.NewServer(c.h)
+		path := storePath(t)
+		r := newAgentClient(srv.URL, path).NewRun("Nightly", "directory")
+		r.Failed("disk read failed", "")
+		waitIdle(t, r)
+		if got := len(records(t, path)) == 1; got != c.kept {
+			t.Errorf("%s: kept=%v, want %v", name, got, c.kept)
+		}
+		srv.Close()
+	}
+}
+
+// The final report of a large server must be one the control server accepts:
+// at most 256 KiB in all, and 64 KiB of telemetry.
+func TestALargeImageBackupCanReportItsSuccess(t *testing.T) {
+	for _, disks := range [][]int64{{1}, {16}, {4, 4}, {8, 8, 8, 8, 8, 8, 8, 8}} {
+		run := telemetry.NewRun(nil)
+		for i, tib := range disks {
+			size := tib << 40
+			g := run.AddDisk(fmt.Sprintf("v1:%064d", i), size, true)
+			for off := int64(0); off < size; off += 1 << 30 {
+				g.Record(off, 4<<20, 2500*time.Millisecond, false)
+			}
+		}
+		rep := run.Report(time.Now())
+		b, _ := json.Marshal(rep)
+		if len(b) > 64<<10 {
+			t.Errorf("disks %v TiB: %d bytes of telemetry", disks, len(b))
+		}
+		if len(rep.Disks) != len(disks) {
+			t.Errorf("disks %v TiB: %d reported", disks, len(rep.Disks))
+		}
 	}
 }
 

@@ -168,6 +168,15 @@ func dueManagedJobs(jobs []controlplane.ManagedJob, state map[string]time.Time, 
 			continue
 		}
 
+		if last.After(now) {
+			// The clock was ahead when this was recorded. Taken as it is, the
+			// job would not run again until that date.
+			writeWarnLog(fmt.Sprintf("[managed-sched] job %q last fired at %s, which is in the future; counting from now instead",
+				job.Name, last.Format(time.RFC3339)))
+			seeded[id] = now
+			continue
+		}
+
 		loc := managedJobLocation(job)
 
 		// Walk forward from the last occurrence acted on, taking the LATEST
@@ -237,7 +246,7 @@ func (a *App) checkManagedJobs() {
 	managedStateMu.Unlock()
 
 	for _, id := range sortedKeys(seeded) {
-		writeInfoLog(fmt.Sprintf("[managed-sched] %s seen for the first time; waiting for its next occurrence", id))
+		writeInfoLog(fmt.Sprintf("[managed-sched] %s: waiting for its next occurrence", id))
 	}
 
 	for _, job := range due {

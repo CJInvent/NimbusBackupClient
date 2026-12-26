@@ -122,10 +122,17 @@ func (pr *PXARReader) walk(cb walkCallback) error {
 	var pendingFileMtime uint64
 	hasPendingFile := false
 	rootSeen := false
+	rootClosed := false
 
 	for {
 		header, err := pr.readHeader()
 		if err == io.EOF {
+			// The archive ends with the root directory's own end marker.
+			// Without it the rest is missing, and a restore of what is left
+			// would report success.
+			if pr.size > 0 && !rootClosed {
+				return fmt.Errorf("the archive is cut short: it ends at %d without its end marker", pr.size)
+			}
 			break
 		}
 		if err != nil {
@@ -133,6 +140,9 @@ func (pr *PXARReader) walk(cb walkCallback) error {
 		}
 		if header.Size < 16 {
 			return fmt.Errorf("invalid header size %d at offset %d", header.Size, pr.offset)
+		}
+		if left := uint64(pr.size - pr.offset); header.Size > left {
+			return fmt.Errorf("a record at offset %d claims %d bytes, %d are left: the archive is cut short or damaged", pr.offset, header.Size, left)
 		}
 		contentSize := int64(header.Size) - 16
 
@@ -218,6 +228,7 @@ func (pr *PXARReader) walk(cb walkCallback) error {
 				pathStack = pathStack[:len(pathStack)-1]
 			} else {
 				currentPath = ""
+				rootClosed = true
 			}
 
 		default:

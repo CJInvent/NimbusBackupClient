@@ -17,7 +17,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Each folder job backs up into its own group** when a computer backs up
+  directly to PBS. One-folder jobs all used the group named after the
+  computer, so pruning could keep one job's snapshots and delete the other's.
+  The first backup after this update starts a new group per folder. The old
+  group stays restorable and is not pruned by new backups: remove it on PBS
+  once it is no longer needed. Through NimbusControl's data path nothing
+  changes.
+- **Exchange logs are cleared only after a backup that holds the databases**:
+  an image of every disk they are on, or a shadow-copy backup of their folders
+  with nothing left out. Before, a backup of any folder did it. The log says
+  which condition was not met. The step now runs after the result is reported
+  and ends after 15 minutes if Exchange does not answer.
+- **A backup that failed, held nothing or never ran no longer looks like one
+  that worked** (security review of 2026-12-22):
+  - Two jobs due in the same minute could swap results, so the failed one was
+    reported as a success. Each run now carries its own identity. Any backup
+    that ended also closed a console-started one still waiting; Stop marked
+    every run as cancelled.
+  - A local job that missed its time by two minutes never ran again until the
+    service restarted. It now runs once, however late, also after a restart,
+    and a start the control server could not answer is tried again after five
+    minutes and appears in the history.
+  - A clock that ran ahead for a moment silenced jobs until that date.
+  - An emptied or unmounted folder, or exclusions that match everything, is a
+    failed backup and stores nothing, so it no longer pushes out good ones.
+  - A folder called "Recovery", or a file named like a Windows page file, was
+    left out at any depth. Only the ones at the root of a volume are.
+  - One failed read of the job list erased every local job.
+  - A server changed or deleted in Setup on an upgraded install stayed in use.
+  - A warning tells the control server how many files could not be read.
+  - Image jobs were listed as folder backups in the local history.
+- A backup that was stored but is not whole (unreadable files, a failed
+  folder, VSS writers) is a warning in the history, the seven-day panel, the
+  notice and the tray. It was a green "Succeeded".
+- An image backup of more than about 4.4 TiB could never report its success:
+  its measurements made the report larger than the control server accepts. They
+  are now limited over the whole run, and dropped before the result is.
+- A run's result is kept until the control server itself confirms it. A
+  maintenance page, a web filter or a sign-in redirect counted as delivery.
+  A wrong clock or a power cut no longer drops stored results.
+- A master key that was out of reach for a moment at start no longer costs the
+  stored PBS secret at the next save. A damaged `config.json` is kept, logged
+  and reported ([NB-4005]) instead of making an enrolled machine a new one.
+- An answer still on its way from a control server this machine has left is
+  ignored; it could replace the jobs and the PBS target.
+- A folder archive that is cut short is an error, not a complete restore.
+- **The command-line tools tell a scheduled task the truth.** `directorybackup`
+  exited 0 after a failed backup and printed no reason. Now: 0 complete, 1
+  failed, 3 stored but not complete (unreadable files, VSS writers), with the
+  reason on stderr and in the mail. `-backupstream` closed its index twice, so
+  PBS refused it before the commit. An empty source fails.
+- `nbd` sent its API token to any certificate. It now needs a valid one or a
+  fingerprint, which the form also asks for.
+- Alert mails with several recipients named them in one malformed address.
+
 ### Security
+- **The service's data folder belongs to SYSTEM and Administrators only**, set
+  before anything in it is read. Any user could create files there: a planted
+  provisioning profile enrolled an unconfigured computer at that user's own
+  server, whose "update" the service then installed as SYSTEM. What an ordinary
+  account created there is removed unread, or reported ([NB-4005]).
+- The installer started `taskkill` by its bare name from the root of the drive
+  with the most free space, where users can often write. It uses the full path.
+- A machine whose recorded rule says "encrypt" keeps to it while it has a
+  control server but no enrollment. Encryption going from required to off is
+  logged and reported.
+- The PBS session gives up on a peer that accepts the connection and stays
+  silent. Indexes, archives, catalogs and chunks from the storage can no longer
+  crash the service, loop for ever or exhaust its memory, and a restore job
+  that fails that way ends alone.
+- Alternate stream names that hold a path are refused on restore.
 - **Every dependency to latest, against the advisories of 2026-12-22.** Go
   1.27.5 (six standard-library advisories in 1.27.4, in `net/http`,
   `mime/multipart` and `encoding/json`), `golang.org/x/net` 0.65.0
@@ -26,6 +97,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   zap into the console, and none has an advisory.
 - `.gitlab-ci.yml` rewritten: it built a GUI that no longer exists, with Go
   1.25. It now runs the repository's own gate scripts and publishes nothing.
+- **The service's own files keep no permission somebody else added.** Narrowing
+  `master.key`, the configuration and the other protected files removed inherited
+  permissions and left explicit ones for other accounts in place, and the file's
+  owner unchanged. Both are replaced now, at every start.
+- The Windows tests that other users cannot open the service's files (data
+  folder, master key, configuration, job list) now run in CI. They existed and
+  no job named them; `scripts/ci-pins-check.sh` now fails when that happens.
 - CI scans what ships: `govulncheck` covers every module, the three CLIs
   included, in the Windows view as well as the Linux one; `npm audit` blocks;
   the MSI refuses to build with WiX older than 3.14.1 (CVE-2024-29187,

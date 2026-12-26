@@ -265,7 +265,7 @@ func TestRunReporterRecoversEventAfterLostCreate(t *testing.T) {
 				return
 			}
 			known = true
-			_, _ = w.Write([]byte(`{"ok":true}`))
+			_, _ = w.Write(runAck(r))
 			return
 		}
 		if !known {

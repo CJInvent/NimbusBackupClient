@@ -72,10 +72,10 @@ func (a *App) probeConnectionsOnce() {
 	servers := cfg.PBSServers
 	out := make([]api.PBSConnection, 0, len(servers)+1)
 
-	if len(servers) == 0 {
-		// Legacy single-server config: the top-level fields ARE the
-		// destination, and a panel that showed nothing here would be wrong
-		// about a machine that is backing up perfectly well.
+	if len(servers) == 0 || cfg.serverAssignedPBS() {
+		// The top-level fields ARE the destination: a single-server config,
+		// or the server's assignment, whatever the list still holds. A panel
+		// that answered for anything else would be wrong about this machine.
 		eff := cfg.EffectivePBS()
 		if eff.Validate() == nil {
 			out = append(out, a.probeOne("default", "Default", eff.BaseURL, eff.Datastore, true, eff))

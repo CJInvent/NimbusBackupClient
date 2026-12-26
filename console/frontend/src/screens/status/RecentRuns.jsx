@@ -14,6 +14,7 @@ export default function RecentRuns({ recent }) {
   const days = rollupByDay(recent)
   const detail = recent.slice(0, DETAIL_ROWS)
   const result = (r) => (r.state !== 'done' ? t('panelInProgress')
+    : r.warning ? `${t('panelIncomplete')} · ${localizeMessage(t, r.message || '')}`
     : r.success ? t('panelSucceeded') : (r.error ? localizeMessage(t, r.error) : t('panelFailed')))
   return (
     <section className="panel-section">
@@ -23,10 +24,11 @@ export default function RecentRuns({ recent }) {
       ) : (
         <div className="panel-days">
           {days.map(d => (
-            <div className={`panel-day ${d.running ? 'is-running' : d.failed ? 'is-failed' : 'is-ok'}`} key={d.key} data-day={d.key}>
+            <div className={`panel-day ${d.running ? 'is-running' : d.failed ? 'is-failed' : d.warnings ? 'is-warning' : 'is-ok'}`} key={d.key} data-day={d.key}>
               <div className="panel-day-date">{d.key}</div>
               <div className="panel-day-count">
-                {d.failed > 0 ? t('panelDayFailed', { failed: d.failed, total: d.total }) : t('panelDayOk', { total: d.total })}
+                {d.failed > 0 ? t('panelDayFailed', { failed: d.failed, total: d.total })
+                  : d.warnings > 0 ? t('panelDayIncomplete', { incomplete: d.warnings, total: d.total }) : t('panelDayOk', { total: d.total })}
               </div>
             </div>
           ))}
@@ -36,7 +38,7 @@ export default function RecentRuns({ recent }) {
       {detail.length > 0 && (
         <div className="panel-run-tiles">
           {detail.map(r => (
-            <div className={`panel-run-tile ${r.state !== 'done' ? 'is-running' : r.success ? 'is-ok' : 'is-failed'}`} key={r.run_id}>
+            <div className={`panel-run-tile ${r.state !== 'done' ? 'is-running' : r.warning ? 'is-warning' : r.success ? 'is-ok' : 'is-failed'}`} key={r.run_id}>
               <div className="panel-run-title">{r.job_name || t('manualBackup')}</div>
               <div className="panel-run-line">{formatDateTime(r.started_at, language)} · {triggerLabel(t, r.trigger)}</div>
               <div className="panel-run-line">

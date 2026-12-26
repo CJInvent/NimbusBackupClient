@@ -27,9 +27,8 @@ import (
 	"time"
 )
 
-// stubHandler implements BackupHandler plus the optional interface the
-// server type-asserts for progress (SetProgressCallbacks). It records calls so
-// the test can assert the server actually delegated, and can be armed to fail
+// stubHandler implements BackupHandler. It records calls so the test can
+// assert the server actually delegated, and can be armed to fail
 // so error propagation is exercised.
 type stubHandler struct {
 	mu     sync.Mutex
@@ -37,12 +36,8 @@ type stubHandler struct {
 	failOn map[string]bool
 
 	// backup coordination
-	started    chan string
-	release    chan struct{}
-	onProgress func(string, float64, string)
-	onStats    func(string, uint64, uint64, uint64, uint64)
-	onComplete func(string, bool, string)
-	cbReady    chan struct{}
+	started chan string
+	release chan struct{}
 }
 
 func newStub() *stubHandler {
@@ -50,7 +45,6 @@ func newStub() *stubHandler {
 		failOn:  map[string]bool{},
 		started: make(chan string, 4),
 		release: make(chan struct{}),
-		cbReady: make(chan struct{}, 4),
 	}
 }
 
@@ -84,22 +78,6 @@ func (h *stubHandler) arm(name string) {
 	h.mu.Lock()
 	h.failOn[name] = true
 	h.mu.Unlock()
-}
-
-func (h *stubHandler) SetProgressCallbacks(
-	jobID string,
-	onProgress func(string, float64, string),
-	onStats func(string, uint64, uint64, uint64, uint64),
-	onComplete func(string, bool, string),
-) {
-	h.mu.Lock()
-	h.onProgress, h.onStats, h.onComplete = onProgress, onStats, onComplete
-	h.mu.Unlock()
-	h.record("SetProgressCallbacks")
-	select {
-	case h.cbReady <- struct{}{}:
-	default:
-	}
 }
 
 func (h *stubHandler) StartBackup(backupType string, backupDirs, diskTargets, excludeList []string, backupID string, useVSS bool, compression string) error {
@@ -491,7 +469,10 @@ func TestSmokeControlPlaneRoutes(t *testing.T) {
 // --- the progress relay ---------------------------------------------------
 
 func TestSmokeBackupProgressRoundTrip(t *testing.T) {
-	ts, h := bootSmokeServer(t)
+	h := newStub()
+	srv := NewServer(h)
+	ts := serveTest(srv)
+	t.Cleanup(ts.Close)
 
 	// The console sends no backup id (GUI audit 3.6): the machine's name
 	// keys the run.
@@ -516,12 +497,6 @@ func TestSmokeBackupProgressRoundTrip(t *testing.T) {
 		t.Fatalf("backup did not start: %+v", started)
 	}
 
-	// Wait for the service side to register its callbacks and enter StartBackup.
-	select {
-	case <-h.cbReady:
-	case <-time.After(5 * time.Second):
-		t.Fatal("SetProgressCallbacks never called — the GUI would poll a job that never reports")
-	}
 	select {
 	case <-h.started:
 	case <-time.After(5 * time.Second):
@@ -533,14 +508,10 @@ func TestSmokeBackupProgressRoundTrip(t *testing.T) {
 		t.Errorf("unknown run = %d, want 404", code)
 	}
 
-	// Drive the engine callbacks and confirm the polled JSON reflects them:
-	// this is the service -> GUI relay the whole progress UI depends on.
-	h.mu.Lock()
-	onProgress, onStats, onComplete := h.onProgress, h.onStats, h.onComplete
-	h.mu.Unlock()
-
-	onProgress(started.JobID, 42.5, "halfway")
-	onStats(started.JobID, 1024, 4096, 7, 3)
+	// The engine reports into the registry; the polled JSON must show it. This
+	// is the service -> GUI relay the whole progress UI depends on.
+	srv.runs.Progress(started.JobID, 42.5, "halfway")
+	srv.runs.Stats(started.JobID, 1024, 4096, 7, 3)
 
 	prog := pollRun(t, ts, started.JobID)
 	if !prog.Running() || prog.State == RunDone {
@@ -556,7 +527,7 @@ func TestSmokeBackupProgressRoundTrip(t *testing.T) {
 		t.Error("started_at missing")
 	}
 
-	onComplete(started.JobID, true, "Backup completed successfully")
+	srv.runs.Complete(started.JobID, true, "Backup completed successfully")
 	close(h.release)
 
 	prog = pollRun(t, ts, started.JobID)
@@ -568,9 +539,9 @@ func TestSmokeBackupProgressRoundTrip(t *testing.T) {
 	}
 }
 
-// A backup whose engine never fires callbacks must still terminate as failed
+// A backup whose engine reports no outcome must still terminate as failed
 // when StartBackup returns an error — otherwise the GUI polls "running" forever.
-func TestSmokeBackupFailureWithoutCallbacks(t *testing.T) {
+func TestSmokeBackupFailureWithoutAnOutcome(t *testing.T) {
 	ts, h := bootSmokeServer(t)
 	h.arm("StartBackup")
 
@@ -643,6 +614,36 @@ func TestSmokeHandlerErrorsPropagate(t *testing.T) {
 	}
 }
 
+// stoppingHandler stops the run it is told to.
+type stoppingHandler struct {
+	*stubHandler
+	stops string
+}
+
+func (h *stoppingHandler) CancelActiveBackup() (string, bool) { return h.stops, h.stops != "" }
+
+func TestStopClosesOnlyTheRunItStops(t *testing.T) {
+	h := &stoppingHandler{stubHandler: newStub()}
+	s := NewServer(h)
+	ts := serveTest(s)
+	t.Cleanup(ts.Close)
+	nightly := s.runs.Begin(TriggerSchedule, "1", "Nightly", "WS-01", "machine")
+	manual := s.runs.Begin(TriggerManual, "", "", "WS-01", "directory")
+
+	do(t, ts, http.MethodPost, "/backup/cancel", nil) // nothing can be stopped
+	if n := s.runs.ActiveCount(); n != 2 {
+		t.Fatalf("a stop that stopped nothing left %d of 2 runs", n)
+	}
+	h.stops = manual
+	do(t, ts, http.MethodPost, "/backup/cancel", nil)
+	if r, _ := s.runs.Get(manual); r.Running() || r.Success {
+		t.Errorf("the stopped run: %+v", r)
+	}
+	if r, _ := s.runs.Get(nightly); !r.Running() {
+		t.Errorf("the other backup was marked cancelled while it runs: %+v", r)
+	}
+}
+
 // pollRun reads one run the way the console does: /runs/{id}, which replaced
 // the deleted /backup/status/{id}.
 func pollRun(t *testing.T, ts *httptest.Server, runID string) Run {
@@ -664,6 +665,7 @@ type twoStepHandler struct {
 	*stubHandler
 	refuse error
 	ran    chan string
+	runID  string
 }
 
 func (h *twoStepHandler) PrepareManualBackup(string, []string) (string, error) {
@@ -673,7 +675,8 @@ func (h *twoStepHandler) PrepareManualBackup(string, []string) (string, error) {
 	return "req-1", nil
 }
 
-func (h *twoStepHandler) RunManualBackup(rid, _ string, _, _, _ []string, _ string, _ bool, _ string) error {
+func (h *twoStepHandler) RunManualBackup(runID, rid, _ string, _, _, _ []string, _ string, _ bool, _ string) error {
+	h.runID = runID
 	h.ran <- rid
 	return nil
 }
@@ -699,5 +702,8 @@ func TestBackupRefusedByTheHandshakeIsTheRequestsError(t *testing.T) {
 	}
 	if rid := <-h.ran; rid != "req-1" {
 		t.Errorf("the run started under %q, want the handshake's request id", rid)
+	}
+	if run, ok := s.runs.Get(h.runID); !ok || run.Trigger != TriggerManual {
+		t.Errorf("the run was not told which registry entry is its own: %q", h.runID)
 	}
 }

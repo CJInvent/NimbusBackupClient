@@ -701,9 +701,11 @@ jobs:
           # Failures are surfaced as annotations as well as log lines: workflow
           # log blobs are not always reachable, and a failure you cannot read is
           # a failure you cannot fix.
-          if go test -count=1 -v -run 'TestSecretStore' ./... > smoke.log 2>&1; then cat smoke.log; else
+          # With it, the tests that other users cannot read or change the
+          # service's files. A skip would mean the runner is no administrator.
+          if go test -count=1 -v -run 'Test(SecretStore|MasterKeyFile|ConfigAndJobsFiles|TheDataFolder)' ./... > smoke.log 2>&1 && ! grep -q '^--- SKIP' smoke.log; then cat smoke.log; else
             cat smoke.log
-            grep -E '^--- FAIL|_test\.go:[0-9]+|^# ' smoke.log | head -20 | while read -r l; do echo "::error::S7: $l"; done
+            grep -E '^--- (FAIL|SKIP)|_test\.go:[0-9]+|^# ' smoke.log | head -20 | while read -r l; do echo "::error::S7: $l"; done
             exit 1
           fi
 
@@ -717,6 +719,13 @@ jobs:
           # runtime (V4-CONSOLE D2), and runs the download as SYSTEM only
           # if Microsoft signed it.
           go test -count=1 -v -run 'Test(ImageConsumer|DirectoryConsumer|Checkin|RunHistory|VolumeMountPaths|PBSReachability|Storage|ServiceAPI|TheBootstrapper|WebView2)' ./...
+
+      - name: One console at a time (F-44)
+        shell: bash
+        working-directory: console
+        env:
+          GOWORK: off
+        run: go test -count=1 -v -run 'TestSecondCreateMutex' ./...
 
       # S10: create a real VSS snapshot through the production code path and
       # confirm the 0.2.150 diagnostics actually emit.
@@ -737,7 +746,7 @@ jobs:
           GOWORK: off
         run: |
           go mod download
-          if go test -count=1 -v -run 'TestVSS' ./... > smoke.log 2>&1; then cat smoke.log; else
+          if go test -count=1 -v ./... > smoke.log 2>&1; then cat smoke.log; else
             cat smoke.log
             grep -E '^--- FAIL|_test\.go:[0-9]+|^# ' smoke.log | head -20 | while read -r l; do echo "::error::S10: $l"; done
             exit 1

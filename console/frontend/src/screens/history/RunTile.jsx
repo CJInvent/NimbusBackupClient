@@ -5,7 +5,7 @@ import { triggerLabel } from '../../lib/context'
 import { runSeconds } from '../../lib/history'
 import Sym from '../../components/Sym'
 
-const STATE_SYM = { success: 'success', failed: 'failure', running: 'running' }
+const STATE_SYM = { success: 'success', warning: 'warning', failed: 'failure', running: 'running' }
 
 // One run in the history (3.8): its state, name and time; opened, when it
 // started and ended, how long, how it started, what was sent, the result,
@@ -22,7 +22,7 @@ export default function RunTile({ run, open, onToggle, onRunAgain, onCopy, busy 
         <span className="run-name">{name}</span>
         <span className="run-when">{formatDateTime(run.timestamp, language)}</span>
       </button>
-      {run.status === 'failed' && run.message && !open && <div className="run-msg">{localizeMessage(t, run.message)}</div>}
+      {(run.status === 'failed' || run.status === 'warning') && run.message && !open && <div className="run-msg">{localizeMessage(t, run.message)}</div>}
       {open && (
         <dl className="run-detail">
           <dt>{t('runStarted')}</dt><dd>{formatDateTime(run.startedAt, language)}</dd>

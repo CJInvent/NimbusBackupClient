@@ -81,7 +81,9 @@ func SafeJoin(root, rel string) (string, error) {
 	joined := filepath.Join(root, filepath.FromSlash(strings.ReplaceAll(rel, `\`, "/")))
 
 	cleanRoot := filepath.Clean(root)
-	if joined != cleanRoot && !strings.HasPrefix(joined, cleanRoot+string(filepath.Separator)) {
+	// A drive or filesystem root already ends in its separator.
+	prefix := strings.TrimSuffix(cleanRoot, string(filepath.Separator)) + string(filepath.Separator)
+	if joined != cleanRoot && !strings.HasPrefix(joined, prefix) {
 		return "", fmt.Errorf("unsafe path refused (escapes destination): %q", rel)
 	}
 	return joined, nil

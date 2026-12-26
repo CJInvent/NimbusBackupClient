@@ -3,78 +3,64 @@ package main
 import (
 	"strconv"
 	"strings"
-	"sync"
 
 	"controlplane"
 	"nimbusbackup/gui/api"
 )
 
-// The reporter handoff slots. Service-only, with the functions that use them:
-// only the service starts a backup locally, so only the service has a run to
-// hand off between the site that DECIDES to run and the site that builds
-// BackupOptions.
-var (
-	cpReporters   = map[string]*controlplane.RunReporter{}
-	cpPendingRep  *controlplane.RunReporter
-	cpReportersMu sync.Mutex
-)
-
-// announceLocalRun opens the two records for a backup that is about to start
-// IN THIS PROCESS: the control plane's run reporter, and the local run
-// registry the status panel reads.
+// runHandoff is what the site that DECIDES to run a backup gives the pipeline
+// that runs it: the run's own reporter, its entry in the local run registry,
+// and the data-path grant it was authorized with.
 //
-// Both are opened at the instant the scheduler decides, not when the first
-// chunk uploads — on a large volume that gap is minutes, and a panel blank
-// through it is the bug docs/V4-PIPELINE.md §2 exists to close.
-
-// registerScheduledRun records a run at the moment the SCHEDULER decides to
-// start it, which is the whole point: from here the run is visible to
-// /runs/active, minutes before the first chunk uploads.
-//
-// Called beside registerRunReporter so the two records of the same run are
-// opened together and cannot drift apart.
-func registerScheduledRun(trigger api.RunTrigger, jobID, jobName, backupID, backupType string) {
-	reg := currentRunRegistry()
-	if reg == nil {
-		return
-	}
-	reg.Begin(trigger, jobID, jobName, backupID, normalizeRunKind(backupType))
+// It travels with the request, as a value. It used to be left in shared maps
+// keyed by backup id, with one pending slot for a job that has none. Managed
+// jobs never have one, so two of them due in the same minute swapped
+// reporters: the job that failed was recorded as a success, and that false
+// success cleared its missed-backup alert.
+type runHandoff struct {
+	reporter *controlplane.RunReporter // nil on a machine with no control server
+	localID  string                    // the run in the local registry; "" when there is none
+	grant    *controlplane.Grant       // data path mode only
 }
 
-// registerRunReporter is called by executeJob (which knows the
-// job's display name) BEFORE StartBackup. backupID may be "".
-func registerRunReporter(backupID, jobName, backupType, requestID string, trigger api.RunTrigger, serverJobID int64) {
-	if cpClient == nil {
-		return
+// announceRun opens both records of a run about to start in this process: the
+// control plane's run reporter, and the registry the status panel reads.
+//
+// Both are opened at the instant something decides to run, not when the first
+// chunk uploads. On a large volume that gap is minutes, and a panel blank
+// through it is the bug docs/V4-PIPELINE.md §2 exists to close. They are
+// opened together so they cannot disagree about what started the run.
+func announceRun(jobID, jobName, backupID, backupType, requestID string, trigger api.RunTrigger) runHandoff {
+	h := runHandoff{
+		reporter: newRunReporter(jobName, backupType, requestID, trigger, managedJobServerID(jobID)),
+		grant:    takeRequestGrant(requestID),
 	}
-	// A data-path grant that came with this request goes to the same run,
-	// under the same key (datapath_grant.go).
-	if requestID != "" {
-		bindRunGrant(requestID, backupID)
+	if reg := currentRunRegistry(); reg != nil {
+		h.localID = reg.Begin(trigger, jobID, jobName, backupID, normalizeRunKind(backupType))
+	}
+	return h
+}
+
+// newRunReporter opens the control plane's record of a run, or answers nil
+// when this machine has no control server.
+func newRunReporter(jobName, backupType, requestID string, trigger api.RunTrigger, serverJobID int64) *controlplane.RunReporter {
+	if cpClient == nil {
+		return nil
 	}
 	rep := cpClient.NewRun(jobName, backupType)
+	// All before Preparing(), so even the FIRST report carries them: a run
+	// that never reaches a terminal state must still be able to say what
+	// started it and which job it belongs to. Those are the runs an operator
+	// most needs to identify.
 	if requestID != "" {
-		rep.SetRequestID(requestID) // before Preparing(), so even the FIRST report carries it
+		rep.SetRequestID(requestID)
 	}
-	// Both before Preparing() for the same reason: a run that never reaches a
-	// terminal state must still be able to say what started it and which job
-	// it belongs to. Those are the runs an operator most needs to identify.
 	rep.SetTrigger(string(trigger))
 	if serverJobID > 0 {
 		rep.SetJobID(serverJobID)
 	}
 	rep.Preparing()
-	cpReportersMu.Lock()
-	defer cpReportersMu.Unlock()
-	if backupID != "" {
-		cpReporters[backupID] = rep
-		return
-	}
-	// CAVEAT (documented, accepted): jobs without a fixed BackupID share
-	// one pending slot; two such jobs starting in the same instant could
-	// swap labels. Scheduled jobs in practice carry a BackupID — this
-	// fallback exists for ad-hoc/manual runs.
-	cpPendingRep = rep
+	return rep
 }
 
 // managedJobServerID returns the SERVER's backup_jobs.id behind a managed
@@ -93,23 +79,4 @@ func managedJobServerID(id string) int64 {
 		return 0
 	}
 	return n
-}
-
-// announceLocalRunAs opens both records of a run about to start in this
-// process, under the trigger executeJob states: a local job that asked the
-// server first carries a request id and is still the machine's own
-// schedule, not the portal.
-func announceLocalRunAs(job ScheduledJob, requestID string, trigger api.RunTrigger) {
-	// WHAT STARTED THIS is stated by executeJob, the one place that knows
-	// (a local calendar event, the portal's run_backup, or the server's own
-	// dispatch), and both records of this run -- control plane and local
-	// registry -- take it from here so they cannot disagree.
-	//
-	// registerScheduledRun used to hard-code TriggerSchedule, so a run the
-	// portal asked for was labelled scheduled in the machine's own status
-	// panel -- the same defect as on the server, in the other codebase.
-	serverJobID := managedJobServerID(job.ID)
-
-	registerRunReporter(job.BackupID, job.Name, job.BackupType, requestID, trigger, serverJobID)
-	registerScheduledRun(trigger, job.ID, job.Name, job.BackupID, job.BackupType)
 }

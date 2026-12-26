@@ -3,12 +3,18 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// exchangeTaskTimeout ends a hung Exchange shell or diskshadow, which would
+// otherwise hold up every later backup to the same destination.
+const exchangeTaskTimeout = 15 * time.Minute
 
 // Exchange post-backup tasks: database health checks and log truncation.
 //
@@ -23,13 +29,13 @@ import (
 
 // runExchangePostBackup runs the enabled app-aware tasks after a successful
 // backup. Version-independent (EMS). Best-effort; every outcome is logged.
-func runExchangePostBackup(version string, healthCheck, truncate bool) {
+func runExchangePostBackup(version string, healthCheck, truncate bool, run exchangeRun) {
 	if healthCheck {
 		ps := emsPreamble + "Get-MailboxDatabase -Status | Select-Object Name,Mounted,BackupInProgress,LastFullBackup | Format-List"
 		runExchangeCommand("database health", "powershell.exe", "-NonInteractive", "-Command", ps)
 	}
 	if truncate {
-		runExchangeLogTruncation()
+		runExchangeLogTruncation(run)
 	}
 }
 
@@ -39,13 +45,29 @@ func runExchangePostBackup(version string, healthCheck, truncate bool) {
 // the snapshotted volumes. It never deletes .log files directly (that corrupts
 // the database). The shadow is volatile - discarded immediately - because we
 // only want the truncation side effect; the databases were already captured by
-// the main backup. If anything fails, diskshadow simply does not truncate.
-func runExchangeLogTruncation() {
-	vols := exchangeVolumes()
-	if len(vols) == 0 {
-		writeWarnLog("[Exchange] log truncation skipped: could not determine Exchange volumes (no truncation performed)")
+// the main backup, which run.holds checks. If anything fails, diskshadow simply
+// does not truncate.
+func runExchangeLogTruncation(run exchangeRun) {
+	paths := exchangePaths()
+	if run.Machine {
+		disks, err := ListPhysicalDisks()
+		if err != nil {
+			writeErrorLog(fmt.Sprintf("[Exchange] log truncation skipped: cannot list the disks: %v", err))
+			return
+		}
+		for _, d := range disks {
+			for _, imaged := range run.Disks {
+				if strings.EqualFold(d.Path, imaged) {
+					run.Volumes = append(run.Volumes, d.Letters...)
+				}
+			}
+		}
+	}
+	if err := run.holds(paths); err != nil {
+		writeWarnLog(fmt.Sprintf("[Exchange] log truncation skipped, logs are kept: %v", err))
 		return
 	}
+	vols := exchangeVolumes(paths)
 
 	var sb strings.Builder
 	sb.WriteString("set context volatile\r\n")
@@ -76,32 +98,34 @@ func runExchangeLogTruncation() {
 	runExchangeCommand("log truncation (diskshadow)", "diskshadow.exe", "/s", tmpPath)
 }
 
-// exchangeVolumes returns the unique drive letters (e.g. "D:") holding Exchange
-// database and log files.
-func exchangeVolumes() []string {
+// exchangePaths returns this server's database files and log folders.
+func exchangePaths() []string {
 	ps := emsPreamble +
-		"Get-MailboxDatabase | ForEach-Object { $_.EdbFilePath.DriveName; $_.LogFolderPath.DriveName } | Sort-Object -Unique"
-	out, err := exec.Command("powershell.exe", "-NonInteractive", "-Command", ps).CombinedOutput()
+		"Get-MailboxDatabase -Server $env:COMPUTERNAME -ErrorAction Stop | ForEach-Object { 'P=' + $_.EdbFilePath.PathName; 'P=' + $_.LogFolderPath.PathName }"
+	ctx, cancel := context.WithTimeout(context.Background(), exchangeTaskTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "powershell.exe", "-NonInteractive", "-Command", ps).Output()
 	if err != nil {
-		writeErrorLog(fmt.Sprintf("[Exchange] could not query database volumes: %v", err))
+		writeErrorLog(fmt.Sprintf("[Exchange] could not query the databases: %v", err))
 		return nil
 	}
-	seen := map[string]bool{}
-	var vols []string
+	var paths []string
 	for _, line := range strings.Split(string(out), "\n") {
-		d := strings.TrimSpace(line)
-		if len(d) == 2 && d[1] == ':' && !seen[d] {
-			seen[d] = true
-			vols = append(vols, d)
+		if p, ok := strings.CutPrefix(strings.TrimSpace(line), "P="); ok {
+			paths = append(paths, p)
 		}
 	}
-	return vols
+	return paths
 }
 
 // runExchangeCommand executes one task and logs its full outcome (with exit
 // code on failure).
 func runExchangeCommand(label, name string, args ...string) {
-	out, err := exec.Command(name, args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), exchangeTaskTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 10 * time.Second // a child that keeps the pipe open
+	out, err := cmd.CombinedOutput()
 	trimmed := strings.TrimSpace(string(out))
 	if err != nil {
 		code := ""

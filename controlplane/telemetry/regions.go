@@ -12,7 +12,13 @@ const (
 	RegionBytesDefault = 1 << 30 // 1 GiB
 	MaxRegions         = 4096
 	MaxDisks           = 8
-	histBuckets        = 32 // log2 of microseconds: 1 us .. ~1.2 h
+	// MaxReportRegions is what one terminal report may carry over all its
+	// disks. At about 60 bytes each it keeps the telemetry under the 64 KiB
+	// the server stores, and the report far under the size it accepts at all:
+	// with a region per GiB, a success over about 4.4 TiB was refused and the
+	// run stayed "running" for good.
+	MaxReportRegions = 960
+	histBuckets      = 32 // log2 of microseconds: 1 us .. ~1.2 h
 )
 
 // Regions accumulates one disk's read times by region (§4.2). It is written
@@ -49,6 +55,33 @@ func NewRegions(deviceID string, sizeBytes int64, vss bool) *Regions {
 		bytes: make([]int64, n), readNs: make([]int64, n), maxNs: make([]int64, n),
 		errs: make([]int32, n), hist: make([][histBuckets]uint32, n),
 	}
+}
+
+// coarsen merges neighboring regions until at most limit are left. Called when
+// the reader has finished.
+func (g *Regions) coarsen(limit int) {
+	n := len(g.bytes)
+	if limit < 1 || n <= limit {
+		return
+	}
+	f := (n + limit - 1) / limit
+	for i := range n {
+		j := i / f
+		if i%f == 0 {
+			g.bytes[j], g.readNs[j], g.maxNs[j], g.errs[j], g.hist[j] = g.bytes[i], g.readNs[i], g.maxNs[i], g.errs[i], g.hist[i]
+			continue
+		}
+		g.bytes[j] += g.bytes[i]
+		g.readNs[j] += g.readNs[i]
+		g.maxNs[j] = max(g.maxNs[j], g.maxNs[i])
+		g.errs[j] += g.errs[i]
+		for b := range g.hist[i] {
+			g.hist[j][b] += g.hist[i][b]
+		}
+	}
+	m := (n + f - 1) / f
+	g.regionBytes *= int64(f)
+	g.bytes, g.readNs, g.maxNs, g.errs, g.hist = g.bytes[:m], g.readNs[:m], g.maxNs[:m], g.errs[:m], g.hist[:m]
 }
 
 func bucketOf(d time.Duration) int {

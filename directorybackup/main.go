@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"hash"
@@ -23,7 +24,8 @@ import (
 
 var defaultMailSubjectTemplate = "Backup {{.Status}}"
 var defaultMailBodyTemplate = `{{if .Success}}Backup complete ({{.FromattedDuration}})
-Chunks New {{.NewChunks}}, Reused {{.ReusedChunks}}.{{else}}Error occurred while working, backup may be not completed.
+Chunks New {{.NewChunks}}, Reused {{.ReusedChunks}}.{{else if .Partial}}The backup was stored but is NOT complete ({{.FromattedDuration}}).
+{{.ErrorStr}}{{else}}Error occurred while working, backup may be not completed.
 Last error is: {{.ErrorStr}}{{end}}`
 
 var didxMagic = []byte{28, 145, 78, 165, 25, 186, 179, 205}
@@ -161,7 +163,34 @@ func (c *ChunkState) Eof(client *pbscommon.PBSClient) error {
 	return nil
 }
 
+// Exit codes. A scheduled task sees nothing else, so an incomplete backup never
+// exits 0. 2 is taken: another job holds the lock.
+const (
+	exitFailed  = 1
+	exitPartial = 3
+)
+
+// incompleteError is a backup that was committed without everything it was
+// asked to hold.
+type incompleteError struct{ problems []string }
+
+func (e *incompleteError) Error() string {
+	const show = 20
+	lines := e.problems
+	more := ""
+	if len(lines) > show {
+		more = fmt.Sprintf("\n... and %d more", len(lines)-show)
+		lines = lines[:show]
+	}
+	return fmt.Sprintf("the backup was stored without %d item(s):\n%s%s", len(e.problems), strings.Join(lines, "\n"), more)
+}
+
 func main() {
+	os.Exit(run())
+}
+
+// run is the whole job; it returns the exit code so that every defer runs.
+func run() int {
 	var newchunk *atomic.Uint64 = new(atomic.Uint64)
 	var reusechunk *atomic.Uint64 = new(atomic.Uint64)
 
@@ -179,7 +208,7 @@ func main() {
 
 			flag.PrintDefaults()
 		}
-		os.Exit(1)
+		return exitFailed
 	}
 
 	L := clientcommon.Locking{}
@@ -188,7 +217,7 @@ func main() {
 	if !lock_ok {
 
 		dialog.Error("Backup jobs need to run exclusively, please wait until the previous job has finished")
-		os.Exit(2)
+		return 2
 	}
 	defer L.ReleaseProcessLock()
 
@@ -229,7 +258,22 @@ func main() {
 
 	end := time.Now()
 
+	// Decided here, before anything below can reuse err: a mail that went out
+	// does not make a failed backup a good one.
+	exitCode := 0
+	var incomplete *incompleteError
+	switch {
+	case errors.As(err, &incomplete):
+		exitCode = exitPartial
+	case err != nil:
+		exitCode = exitFailed
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Backup problem: "+err.Error())
+	}
+
 	mailCtx := clientcommon.MailCtx{
+		Partial:      incomplete != nil,
 		NewChunks:    newchunk.Load(),
 		ReusedChunks: reusechunk.Load(),
 		Error:        err,
@@ -267,7 +311,7 @@ func main() {
 		subject, err = mailCtx.BuildStr(mailSubjectTemplate)
 		if err != nil {
 			fmt.Println("Cannot use custom mail subject: " + err.Error())
-			msg, err = mailCtx.BuildStr(defaultMailSubjectTemplate)
+			subject, err = mailCtx.BuildStr(defaultMailSubjectTemplate)
 			if err != nil {
 				// this should never happen
 				panic(err)
@@ -276,18 +320,18 @@ func main() {
 		client, err := clientcommon.SetupMailClient(cfg.SMTP.Host, cfg.SMTP.Port, cfg.SMTP.Username, cfg.SMTP.Password, cfg.SMTP.Insecure)
 		if err != nil {
 			fmt.Println("Cannot connect to mail server: " + err.Error())
-			os.Exit(1)
+			return max(exitCode, exitFailed)
 		}
 		defer client.Quit()
 		for _, ccc := range cfg.SMTP.Mails {
 			err = clientcommon.SendMail(ccc.From, ccc.To, subject, msg, client)
 			if err != nil {
 				fmt.Println("Cannot send email: " + err.Error())
-				os.Exit(1)
+				return max(exitCode, exitFailed)
 			}
 		}
 	}
-
+	return exitCode
 }
 
 func backup_stream(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint64, filename string, stream io.Reader) error {
@@ -340,14 +384,15 @@ func backup_stream(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uin
 		if err == io.EOF {
 			break
 		}
+		if err != nil {
+			return fmt.Errorf("the input stream ended with an error: %w", err)
+		}
 	}
 
+	// Eof closes the index. Closing it a second time is refused by PBS, which
+	// used to end every stream backup here, before its commit.
 	if err := streamChunk.Eof(client); err != nil {
 		return fmt.Errorf("failed to finalize stream: %w", err)
-	}
-
-	if err := client.CloseDynamicIndex(streamChunk.wrid, hex.EncodeToString(streamChunk.chunkdigests.Sum(nil)), streamChunk.pos, streamChunk.chunkcount); err != nil {
-		return fmt.Errorf("failed to close stream index: %w", err)
 	}
 
 	err = client.UploadManifest()
@@ -358,7 +403,9 @@ func backup_stream(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uin
 	return client.Finish()
 }
 
-func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint64, pxarOut string, backupdir string) error {
+// backup_real uploads the archive. problems is what it could not read; the
+// archive is still good for everything else.
+func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint64, pxarOut string, backupdir string) (problems []string, err error) {
 	client.Connect(false, "host")
 	knownChunks := pbscommon.NewChunkSet()
 
@@ -367,7 +414,7 @@ func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint6
 
 	previousDidx, err := client.DownloadPreviousToBytes(archive.ArchiveName)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	fmt.Printf("Downloaded previous DIDX: %d bytes\n", len(previousDidx))
@@ -404,7 +451,7 @@ func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint6
 	if pxarOut != "" {
 		f, err = os.Create(pxarOut)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer f.Close()
 	}
@@ -418,11 +465,11 @@ func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint6
 
 	pxarChunk.wrid, err = client.CreateDynamicIndex(archive.ArchiveName)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	pcat1Chunk.wrid, err = client.CreateDynamicIndex("catalog.pcat1.didx")
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	archive.WriteCB = func(b []byte) error {
@@ -448,45 +495,59 @@ func backup_real(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint6
 	//Data to be hashed and eventuall uploaded
 
 	if _, err = archive.WriteDir(backupdir, "", true); err != nil {
-		return fmt.Errorf("failed to write directory archive: %w", err)
+		return nil, fmt.Errorf("failed to write directory archive: %w", err)
+	}
+
+	if archive.FilesArchived == 0 {
+		return nil, fmt.Errorf("no file was backed up from %s: it is empty or could not be read", backupdir)
 	}
 
 	if err = pxarChunk.Eof(client); err != nil {
-		return err
+		return nil, err
 	}
 	if err = pcat1Chunk.Eof(client); err != nil {
-		return err
+		return nil, err
 	}
 
 	err = client.UploadManifest()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return nil
+	return archive.ReadErrors, nil
 }
 
 func backup(client *pbscommon.PBSClient, newchunk, reusechunk *atomic.Uint64, pxarOut string, backupdir string, usevss bool) error {
 
 	fmt.Printf("Starting backup of %s\n", backupdir)
 	var err error
+	var problems []string
 	if usevss {
 		err = snapshot.CreateVSSSnapshot(([]string{backupdir}), func(snaps map[string]snapshot.SnapShot) error {
 			// Get first snapshot from map (Go 1.22 compatible)
 			for _, snap := range snaps {
 				backupdir = snap.FullPath
+				for _, w := range snap.WriterFailures {
+					problems = append(problems, "VSS writer failed, its data may not be consistent: "+w)
+				}
 				break
 			}
 			//Remove VSS snapshot on windows, on linux for now NOP
-			return backup_real(client, newchunk, reusechunk, pxarOut, backupdir)
-
+			unread, err := backup_real(client, newchunk, reusechunk, pxarOut, backupdir)
+			problems = append(problems, unread...)
+			return err
 		})
 	} else {
-		err = backup_real(client, newchunk, reusechunk, pxarOut, backupdir)
+		problems, err = backup_real(client, newchunk, reusechunk, pxarOut, backupdir)
 	}
 
 	if err != nil {
 		return err
 	}
-
-	return client.Finish()
+	if err := client.Finish(); err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		return &incompleteError{problems}
+	}
+	return nil
 }
