@@ -7,10 +7,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// dataDirSDDL: owned by Administrators, inheritance from ProgramData cut, full
-// control for SYSTEM and Administrators on this folder and everything below.
-const dataDirSDDL = "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
-
 func protectDataDir(dir string) error {
 	// A link in the folder's place would send the permissions, and then the
 	// service's files, wherever its maker chose.
@@ -19,23 +15,8 @@ func protectDataDir(dir string) error {
 	} else if !fi.IsDir() {
 		return fmt.Errorf("%s is a link or a file, not a folder", dir)
 	}
-	sd, err := windows.SecurityDescriptorFromString(dataDirSDDL)
-	if err != nil {
-		return err
-	}
-	owner, _, err := sd.Owner()
-	if err != nil {
-		return err
-	}
-	dacl, _, err := sd.DACL()
-	if err != nil {
-		return err
-	}
-	// SetNamedSecurityInfo also carries the change into existing entries that
-	// inherit.
-	return windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
-		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
-		owner, nil, dacl, nil)
+	// Owned by Administrators, inheritance from ProgramData cut.
+	return restrictToServiceOnly(dir)
 }
 
 // ownedByService reports whether an entry belongs to SYSTEM, Administrators or

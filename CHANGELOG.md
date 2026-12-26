@@ -97,6 +97,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   zap into the console, and none has an advisory.
 - `.gitlab-ci.yml` rewritten: it built a GUI that no longer exists, with Go
   1.25. It now runs the repository's own gate scripts and publishes nothing.
+- **The service's own files keep no permission somebody else added.** Narrowing
+  `master.key`, the configuration and the other protected files removed inherited
+  permissions and left explicit ones for other accounts in place, and the file's
+  owner unchanged. Both are replaced now, at every start.
 - The Windows tests that other users cannot open the service's files (data
   folder, master key, configuration, job list) now run in CI. They existed and
   no job named them; `scripts/ci-pins-check.sh` now fails when that happens.
