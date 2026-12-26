@@ -29,7 +29,10 @@ func TestCapturedWriterListingsParse(t *testing.T) {
 		lines := strings.Split(strings.TrimSpace(string(wantRaw)), "\n")
 		wantTotal := -1
 		if len(lines) > 0 && strings.HasPrefix(lines[0], "writers=") {
-			wantTotal, _ = strconv.Atoi(strings.TrimPrefix(lines[0], "writers="))
+			// Trimmed: Git may check the file out with Windows line endings.
+			if wantTotal, err = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(lines[0], "writers="))); err != nil {
+				t.Fatalf("%s: %v", f, err)
+			}
 			lines = lines[1:]
 		}
 		var want []string
