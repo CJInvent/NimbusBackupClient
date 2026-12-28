@@ -192,6 +192,15 @@ func dueManagedJobs(jobs []controlplane.ManagedJob, state map[string]time.Time, 
 			latest = next
 			cursor = next
 		}
+		// If the walk limit was reached before the backlog was exhausted,
+		// recording that old occurrence would make the same backlog fire
+		// again on the next scheduler tick. The current time is a safe
+		// watermark: the next occurrence after it is genuinely in the future.
+		if !latest.IsZero() {
+			if next := sched.NextOccurrence(loc, cursor); !next.IsZero() && !next.After(now) {
+				latest = now
+			}
+		}
 		if latest.IsZero() {
 			continue
 		}
