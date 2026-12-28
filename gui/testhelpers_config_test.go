@@ -45,7 +45,12 @@ func captureServiceLog(t *testing.T) func() string {
 	}
 	prev := serviceLogger
 	serviceLogger = lg
-	t.Cleanup(func() { serviceLogger = prev })
+	t.Cleanup(func() {
+		serviceLogger = prev
+		if err := lg.Close(); err != nil {
+			t.Errorf("close test logger: %v", err)
+		}
+	})
 	return func() string {
 		b, _ := os.ReadFile(path)
 		return string(b)

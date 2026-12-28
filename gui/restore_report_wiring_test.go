@@ -20,6 +20,38 @@ import (
 	"testing"
 )
 
+// restoreCaseBody isolates a case at the dispatch switch's indentation level.
+// Normalize here as well as in sourceOf so synthetic Windows fixtures exercise
+// the same boundary logic as files read from disk.
+func restoreCaseBody(src, op string) (string, bool) {
+	src = strings.ReplaceAll(src, "\r\n", "\n")
+	marker := "case " + op + ":"
+	idx := strings.Index(src, marker)
+	if idx < 0 {
+		return "", false
+	}
+	rest := src[idx+len(marker):]
+	if next := strings.Index(rest, "\n\tcase "); next >= 0 {
+		rest = rest[:next]
+	}
+	return rest, true
+}
+
+func TestRestoreCaseBodyStopsAtNextCase(t *testing.T) {
+	fixture := "switch op {\n\tcase first:\n\t\tnoReport()\n\tcase second:\n\t\treportedRestore()\n}"
+	for _, newline := range []string{"\n", "\r\n"} {
+		src := strings.ReplaceAll(fixture, "\n", newline)
+		body, found := restoreCaseBody(src, "first")
+		if !found || !strings.Contains(body, "noReport()") || strings.Contains(body, "reportedRestore(") {
+			t.Errorf("case boundary not preserved with newline %q: found=%v body=%q", newline, found, body)
+		}
+		body, found = restoreCaseBody(src, "second")
+		if !found || !strings.Contains(body, "reportedRestore(") {
+			t.Errorf("reported case not found with newline %q: found=%v body=%q", newline, found, body)
+		}
+	}
+}
+
 func TestEveryRestoreOpReportsItself(t *testing.T) {
 	src := sourceOf(t, "restore_service.go")
 
@@ -28,14 +60,9 @@ func TestEveryRestoreOpReportsItself(t *testing.T) {
 	// restore; a download is deliberately not in this list either, and if that
 	// changes it should change here in front of this comment.
 	for _, op := range []string{"api.RestoreOpRestore", "api.RestoreOpVolumeFileRestore"} {
-		idx := strings.Index(src, "case "+op+":")
-		if idx < 0 {
+		rest, found := restoreCaseBody(src, op)
+		if !found {
 			t.Fatalf("restore_service.go has no case for %s; this test is pinning nothing", op)
-		}
-		// The case body runs until the next `case` at the same level.
-		rest := src[idx+len("case "+op+":"):]
-		if next := strings.Index(rest, "\n\tcase "); next >= 0 {
-			rest = rest[:next]
 		}
 		if !strings.Contains(rest, "reportedRestore(") {
 			t.Errorf("%s restores files without reporting the restore. The release audit is then "+

@@ -75,13 +75,8 @@ func TestConfigValidation(t *testing.T) {
 }
 
 func TestConfigSaveLoad(t *testing.T) {
-	// Create temp directory for test
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	defer func() { _ = os.Setenv("HOME", oldHome) }()
-
-	// Set temp HOME for test
-	_ = os.Setenv("HOME", tmpDir)
+	// The service uses ProgramData when it is set, regardless of HOME.
+	tmpDir := isolateConfigDir(t)
 
 	config := &Config{
 		BaseURL:   "https://pbs.example.com:8007",
@@ -98,7 +93,7 @@ func TestConfigSaveLoad(t *testing.T) {
 	}
 
 	// Verify file exists
-	configPath := filepath.Join(tmpDir, ".proxmox-backup-guardian", "config.json")
+	configPath := filepath.Join(tmpDir, "NimbusBackup", "config.json")
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		t.Fatalf("Config file not created at %s", configPath)
 	}
@@ -121,18 +116,14 @@ func TestConfigSaveLoad(t *testing.T) {
 }
 
 func TestGetConfigPath(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	defer func() { _ = os.Setenv("HOME", oldHome) }()
-
-	_ = os.Setenv("HOME", tmpDir)
+	tmpDir := isolateConfigDir(t)
 
 	configPath, err := getConfigPath()
 	if err != nil {
 		t.Fatalf("getConfigPath() error = %v", err)
 	}
 
-	expectedPath := filepath.Join(tmpDir, ".proxmox-backup-guardian", "config.json")
+	expectedPath := filepath.Join(tmpDir, "NimbusBackup", "config.json")
 	if configPath != expectedPath {
 		t.Errorf("getConfigPath() = %v, want %v", configPath, expectedPath)
 	}

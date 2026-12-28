@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -234,7 +235,7 @@ func TestThePipelineWritesOnlyUnderTheGrantsIDs(t *testing.T) {
 	}
 
 	_, err = run(dirReq, both[:2])
-	if err == nil || !strings.Contains(err.Error(), d2) {
+	if err == nil || !strings.Contains(err.Error(), strconv.Quote(d2)) {
 		t.Fatalf("a directory the grant names no id for must refuse the run and say which: %v", err)
 	}
 	_, err = run(backupRequest{BackupType: "machine", DiskTargets: []string{"x"}, BackupID: "DESKTOP-01"}, both[1:])

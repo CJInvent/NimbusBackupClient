@@ -35,7 +35,7 @@ func sourceOf(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatalf("reading %s: %v", name, err)
 	}
-	return string(data)
+	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
 // mustPrecede asserts a appears before b, and that both appear at all — an
