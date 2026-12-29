@@ -98,7 +98,11 @@ func (s *InflightRuns) load() (map[string]*inflightRecord, error) {
 	if err != nil {
 		return recs, err
 	}
-	if err := json.Unmarshal(b, &recs); err != nil {
+	err = json.Unmarshal(b, &recs)
+	if err == nil && recs == nil {
+		err = errors.New("run records must be a JSON object, not null")
+	}
+	if err != nil {
 		// Damaged (an empty file is what a power cut leaves): set aside, so
 		// that it is said once and new runs are recorded again.
 		if rerr := os.Rename(s.path, s.path+".damaged"); rerr != nil {
